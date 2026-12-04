@@ -63,7 +63,7 @@ afterEach(async () => {
 })
 
 describe('wecom drafts service', () => {
-  it('lists drafts with the token header and keeps the token out of the result', async () => {
+  it('lists drafts with their messages, sends the token header and keeps the token out of the result', async () => {
     cannedResponse = {
       status: 200,
       body: JSON.stringify({
@@ -74,8 +74,19 @@ describe('wecom drafts service', () => {
             conversationId: 'conversation-1',
             senderName: '张三',
             receivedAt: '2026-12-04T10:00:00+08:00',
-            question: '在吗',
+            question: '在吗\n有空吗',
+            messages: [
+              { receivedAt: '2026-12-04T10:00:00+08:00', text: '在吗' },
+              { receivedAt: '2026-12-04T10:01:00+08:00', text: '有空吗' },
+              { text: 'dropped: no time' }
+            ],
             draft: '在的'
+          },
+          {
+            id: 'draft-before-messages',
+            receivedAt: '2026-12-04T09:00:00+08:00',
+            question: '早',
+            draft: '早上好'
           },
           { id: '../escape', question: 'dropped' }
         ]
@@ -97,8 +108,22 @@ describe('wecom drafts service', () => {
             conversationId: 'conversation-1',
             senderName: '张三',
             receivedAt: '2026-12-04T10:00:00+08:00',
-            question: '在吗',
+            question: '在吗\n有空吗',
+            messages: [
+              { receivedAt: '2026-12-04T10:00:00+08:00', text: '在吗' },
+              { receivedAt: '2026-12-04T10:01:00+08:00', text: '有空吗' }
+            ],
             draft: '在的'
+          },
+          {
+            id: 'draft-before-messages',
+            conversationId: '',
+            senderName: '',
+            receivedAt: '2026-12-04T09:00:00+08:00',
+            question: '早',
+            // Written before messages were recorded one by one: reads as a single message.
+            messages: [{ receivedAt: '2026-12-04T09:00:00+08:00', text: '早' }],
+            draft: '早上好'
           }
         ]
       }

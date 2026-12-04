@@ -4,6 +4,7 @@ import {
   WECOM_DRAFT_ID_PATTERN,
   type WecomDraft,
   type WecomDraftList,
+  type WecomDraftMessage,
   type WecomDraftsFailureCode,
   type WecomDraftsResult
 } from '../../shared/wecom/wecom-drafts-contract'
@@ -45,6 +46,22 @@ function textField(source: unknown, field: string): string {
   return typeof value === 'string' ? value : ''
 }
 
+/** A draft written before messages were recorded one by one reads as a single message. */
+function toDraftMessages(rawDraft: unknown): WecomDraftMessage[] {
+  const rawMessages = readField(rawDraft, 'messages')
+  const messages: WecomDraftMessage[] = []
+  for (const rawMessage of Array.isArray(rawMessages) ? rawMessages : []) {
+    const receivedAt = readField(rawMessage, 'receivedAt')
+    const text = readField(rawMessage, 'text')
+    if (typeof receivedAt === 'string' && typeof text === 'string') {
+      messages.push({ receivedAt, text })
+    }
+  }
+  return messages.length > 0
+    ? messages
+    : [{ receivedAt: textField(rawDraft, 'receivedAt'), text: textField(rawDraft, 'question') }]
+}
+
 function toDraftList(payload: unknown): WecomDraftList {
   const rawDrafts = readField(payload, 'drafts')
   const drafts: WecomDraft[] = []
@@ -60,6 +77,7 @@ function toDraftList(payload: unknown): WecomDraftList {
       senderName: textField(rawDraft, 'senderName'),
       receivedAt: textField(rawDraft, 'receivedAt'),
       question: textField(rawDraft, 'question'),
+      messages: toDraftMessages(rawDraft),
       draft: textField(rawDraft, 'draft')
     })
   }

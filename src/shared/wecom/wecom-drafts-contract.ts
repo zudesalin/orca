@@ -9,13 +9,21 @@ export const WECOM_DRAFTS_IPC_CHANNELS = [
 
 export const WECOM_DRAFT_ID_PATTERN = /^[A-Za-z0-9_.-]{1,120}$/
 
+/** One message the other person sent; `receivedAt` is an ISO time with an offset. */
+export type WecomDraftMessage = {
+  receivedAt: string
+  text: string
+}
+
 export type WecomDraft = {
   id: string
   conversationId: string
   senderName: string
-  /** ISO time with an offset; the panel formats it to local time. */
+  /** When the first unanswered message arrived; ISO time with an offset. */
   receivedAt: string
   question: string
+  /** The unanswered messages this draft replies to, oldest first; never empty. */
+  messages: WecomDraftMessage[]
   draft: string
 }
 
