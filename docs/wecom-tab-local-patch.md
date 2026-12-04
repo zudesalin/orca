@@ -52,3 +52,25 @@ git rebase --onto v<新版本> v<旧版本> wecom-tab-v<旧版本>   # 或新建
 ```
 
 冲突只会出现在上表的挂载点文件里，按表重做即可。之后重跑类型检查和 `src/main/wecom` 的单测。
+
+## 构建、签名（本机做法）
+
+企微 tab 只改了 JS，所以不从源码编原生助手（它们要 Swift 6 和 Rust，本机没有），而是把本仓库编出的 JS 嫁接到同版本的官方 `Orca.app` 上，再用固定的自签名证书整包重签。
+
+```sh
+source /Users/shally.xu/orca/toolchain/env.sh          # Node 24 + pnpm，不动全局 Node
+pnpm install --frozen-lockfile --registry=https://registry.npmmirror.com
+pnpm run build:electron-vite                            # 末尾编 provider-exec 会失败，可忽略：JS 已产出，助手用官方的
+pnpm run build:web-from-renderer
+node config/scripts/wecom-local-build/graft-into-official-app.mjs \
+  --official <解压出的官方 Orca.app> --dest /Users/shally.xu/orca/wecom-build/dist/Orca.app
+bash config/scripts/wecom-local-build/resign-app.sh /Users/shally.xu/orca/wecom-build/dist/Orca.app \
+  3D9520DDA664778C3910E126A76CB7980B81C3C0 \
+  ~/Library/Keychains/orca-local-signing.keychain-db \
+  /Users/shally.xu/orca/toolchain/signing/keychain-password
+```
+
+- 官方包从 `https://github.com/stablyai/orca/releases/download/v<版本>/Orca-<版本>-arm64-mac.zip` 下载，核对发布页的 sha256；嫁接脚本会拒绝版本号与本仓库 `package.json` 不一致的官方包。
+- 嫁接只替换 `out/main`、`out/preload`、`out/renderer`，其余文件（CLI、原生助手、Orca Agents.app、node_modules）保持官方原样。
+- 重签不带 hardened runtime：自签名证书没有 Team ID，带上它主程序会加载不了 Electron Framework。
+- 签名后 app 和 `Orca Agents.app` 的身份要求都是 `identifier "com.stablyai.orca" and certificate leaf = H"3d9520dd…"`，只要证书不换，重编后系统授权不失效。
