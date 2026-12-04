@@ -5,7 +5,8 @@ import { create } from 'zustand'
 import type {
   WecomDraft,
   WecomDraftList,
-  WecomDraftsResult
+  WecomDraftsResult,
+  WecomSentReply
 } from '../../../../shared/wecom/wecom-drafts-contract'
 import { countWecomPendingMessages } from './wecom-conversations'
 import { WECOM_COPY } from './wecom-copy'
@@ -18,6 +19,7 @@ export type WecomDraftNote = { tone: 'neutral' | 'success' | 'danger'; text: str
 
 type WecomDraftsState = {
   drafts: WecomDraft[]
+  sentReplies: WecomSentReply[]
   isSendToWecomEnabled: boolean
   hasLoaded: boolean
   loadError: string | null
@@ -29,6 +31,7 @@ type WecomDraftsState = {
 
 export const useWecomDraftsStore = create<WecomDraftsState>(() => ({
   drafts: [],
+  sentReplies: [],
   isSendToWecomEnabled: false,
   hasLoaded: false,
   loadError: null,
@@ -71,6 +74,7 @@ function applyDraftList(list: WecomDraftList): void {
   const liveDraftIds = new Set(list.drafts.map((draft) => draft.id))
   setState((state) => ({
     drafts: list.drafts,
+    sentReplies: list.sentReplies,
     isSendToWecomEnabled: list.isSendToWecomEnabled,
     hasLoaded: true,
     loadError: null,

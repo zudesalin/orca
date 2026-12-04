@@ -1,6 +1,6 @@
 // The bot page's WeCom tab: private chats listed by person, each opening its messages and drafted replies.
 // Two columns from 560px of panel width; below that the list and the conversation take turns.
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -12,6 +12,7 @@ import {
 } from './wecom-conversations'
 import { WECOM_COPY } from './wecom-copy'
 import { WecomDraftCard } from './WecomDraftCard'
+import { WecomSentReplyCard } from './WecomSentReplyCard'
 import {
   selectWecomConversation,
   useWecomDraftsPolling,
@@ -69,7 +70,11 @@ export default function WecomPanel(): React.JSX.Element {
   const hasLoaded = useWecomDraftsStore((state) => state.hasLoaded)
   const loadError = useWecomDraftsStore((state) => state.loadError)
   const selectedConversationKey = useWecomDraftsStore((state) => state.selectedConversationKey)
-  const conversations = useMemo(() => groupWecomConversations(drafts), [drafts])
+  const sentReplies = useWecomDraftsStore((state) => state.sentReplies)
+  const conversations = useMemo(
+    () => groupWecomConversations(drafts, sentReplies),
+    [drafts, sentReplies]
+  )
   const pendingMessageCount = countWecomPendingMessages(drafts)
   const selectedConversation =
     conversations.find(
@@ -82,6 +87,15 @@ export default function WecomPanel(): React.JSX.Element {
       selectWecomConversation(null)
     }
   }, [hasLoaded, selectedConversation, selectedConversationKey])
+
+  const pendingDraftsRef = useRef<HTMLDivElement>(null)
+  const openConversationKey = selectedConversation?.conversationKey ?? null
+  useEffect(() => {
+    // Past replies sit above: opening a conversation starts at what still needs an answer.
+    if (openConversationKey !== null) {
+      pendingDraftsRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [openConversationKey])
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col bg-background text-foreground">
@@ -147,9 +161,14 @@ export default function WecomPanel(): React.JSX.Element {
                 </span>
               </div>
               <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-3">
-                {selectedConversation.draftsOldestFirst.map((draft) => (
-                  <WecomDraftCard key={draft.id} draft={draft} />
+                {selectedConversation.sentRepliesOldestFirst.map((sentReply) => (
+                  <WecomSentReplyCard key={sentReply.id} sentReply={sentReply} />
                 ))}
+                <div ref={pendingDraftsRef}>
+                  {selectedConversation.draftsOldestFirst.map((draft) => (
+                    <WecomDraftCard key={draft.id} draft={draft} />
+                  ))}
+                </div>
               </div>
             </>
           ) : conversations.length > 0 ? (

@@ -6,7 +6,8 @@ import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chro
 import type {
   WecomDraft,
   WecomDraftList,
-  WecomDraftsResult
+  WecomDraftsResult,
+  WecomSentReply
 } from '../../../../shared/wecom/wecom-drafts-contract'
 import type { ActivityBarItem } from '../right-sidebar/activity-bar/activity-bar-buttons'
 import { getTopActivityBarLayout } from '../right-sidebar/activity-bar/activity-bar-overflow'
@@ -16,6 +17,7 @@ import { RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING } from '../right-sidebar/layou
 import { getWecomActivityItem } from './wecom-activity-item'
 import { useWecomDraftsStore } from './wecom-drafts-store'
 import WecomPanel from './WecomPanel'
+import { WecomSentReplyCard } from './WecomSentReplyCard'
 
 const SAMPLE_DRAFTS: WecomDraft[] = [
   {
@@ -55,6 +57,17 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
   }
 ]
 
+const SAMPLE_SENT_REPLIES: WecomSentReply[] = [
+  {
+    id: 'sent-1',
+    conversationId: 'conversation-zhang',
+    senderName: '张伟',
+    sentAt: '2026-12-02T17:31:00+08:00',
+    messages: [{ receivedAt: '2026-12-02T17:20:00+08:00', text: '合同盖章了吗' }],
+    reply: '盖好了，明早快递寄出。'
+  }
+]
+
 function seedWecomPanel({
   list,
   selectedConversationKey = null,
@@ -74,6 +87,7 @@ function seedWecomPanel({
   })
   useWecomDraftsStore.setState({
     drafts: list.drafts,
+    sentReplies: list.sentReplies,
     isSendToWecomEnabled: list.isSendToWecomEnabled,
     hasLoaded: true,
     loadError: result.ok ? null : result.error,
@@ -92,7 +106,11 @@ function PanelFrame({ width }: { width: number }): React.JSX.Element {
   )
 }
 
-const PENDING: WecomDraftList = { drafts: SAMPLE_DRAFTS, isSendToWecomEnabled: true }
+const PENDING: WecomDraftList = {
+  drafts: SAMPLE_DRAFTS,
+  sentReplies: SAMPLE_SENT_REPLIES,
+  isSendToWecomEnabled: true
+}
 
 export const narrowContacts = defineFixture({
   width: 350,
@@ -112,11 +130,20 @@ export const wideTwoColumns = defineFixture({
   render: () => <PanelFrame width={640} />
 })
 
+export const sentReply = defineFixture({
+  width: 350,
+  render: () => (
+    <div className="bg-background p-3 text-foreground" style={{ width: 350 }}>
+      <WecomSentReplyCard sentReply={SAMPLE_SENT_REPLIES[0]} />
+    </div>
+  )
+})
+
 export const sendNotEnabled = defineFixture({
   width: 640,
   setup: () =>
     seedWecomPanel({
-      list: { drafts: SAMPLE_DRAFTS, isSendToWecomEnabled: false },
+      list: { drafts: SAMPLE_DRAFTS, sentReplies: [], isSendToWecomEnabled: false },
       selectedConversationKey: 'conversation-li'
     }),
   render: () => <PanelFrame width={640} />
@@ -124,7 +151,8 @@ export const sendNotEnabled = defineFixture({
 
 export const noPendingDrafts = defineFixture({
   width: 350,
-  setup: () => seedWecomPanel({ list: { drafts: [], isSendToWecomEnabled: true } }),
+  setup: () =>
+    seedWecomPanel({ list: { drafts: [], sentReplies: [], isSendToWecomEnabled: true } }),
   render: () => <PanelFrame width={350} />
 })
 

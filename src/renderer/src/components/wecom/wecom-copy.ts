@@ -7,6 +7,7 @@ export const WECOM_COPY = {
   backToContacts: '返回',
   replyHeading: 'AI 起草的回复（可修改）',
   replyField: '回复草稿',
+  sentReplyLabel: '我的回复',
   copy: '复制',
   send: '发送到企微',
   markDone: '已处理',
