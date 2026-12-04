@@ -23,7 +23,11 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
     conversationId: 'conversation-zhang',
     senderName: '张伟',
     receivedAt: '2026-12-03T09:12:00+08:00',
-    question: '上周的对账单发我一份？',
+    question: '上周的对账单发我一份？\n最好是 Excel 的',
+    messages: [
+      { receivedAt: '2026-12-03T09:12:00+08:00', text: '上周的对账单发我一份？' },
+      { receivedAt: '2026-12-03T09:13:00+08:00', text: '最好是 Excel 的' }
+    ],
     draft: '好的，我整理后今天下班前发你。'
   },
   {
@@ -32,6 +36,12 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
     senderName: '张伟',
     receivedAt: '2026-12-03T09:40:00+08:00',
     question: '另外发票抬头要改一下，\n新的抬头我稍后发你。',
+    messages: [
+      {
+        receivedAt: '2026-12-03T09:40:00+08:00',
+        text: '另外发票抬头要改一下，\n新的抬头我稍后发你。'
+      }
+    ],
     draft: '收到，等你发新抬头后我这边更新。'
   },
   {
@@ -40,6 +50,7 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
     senderName: '李娜',
     receivedAt: '2026-12-03T08:05:00+08:00',
     question: '明天的评审会还开吗',
+    messages: [{ receivedAt: '2026-12-03T08:05:00+08:00', text: '明天的评审会还开吗' }],
     draft: '照常开，下午三点，会议室不变。'
   }
 ]
@@ -131,12 +142,12 @@ export const serviceUnreachable = defineFixture({
   render: () => <PanelFrame width={350} />
 })
 
-function BotPageTabs({ pendingDraftCount }: { pendingDraftCount: number }): React.JSX.Element {
+function BotPageTabs({ pendingMessageCount }: { pendingMessageCount: number }): React.JSX.Element {
   const items: ActivityBarItem[] = [
     { id: 'bot-activity', icon: House, title: 'Home', shortcut: '', labeledTab: true },
     { id: 'bot-connectors', icon: Plug, title: 'Connectors', shortcut: '', labeledTab: true },
     { id: 'bot-chats', icon: MessagesSquare, title: 'Chats', shortcut: '', labeledTab: true },
-    getWecomActivityItem({ isBot: true, pendingDraftCount }),
+    getWecomActivityItem({ isBot: true, pendingMessageCount }),
     { id: 'explorer', icon: Files, title: 'Files', shortcut: '', labeledTab: true }
   ]
   const [activeTab, setActiveTab] = useState<ActiveRightSidebarTab>('bot-activity')
@@ -172,5 +183,5 @@ function BotPageTabs({ pendingDraftCount }: { pendingDraftCount: number }): Reac
 
 export const tabBadge = defineFixture({
   width: 600,
-  render: () => <BotPageTabs pendingDraftCount={3} />
+  render: () => <BotPageTabs pendingMessageCount={4} />
 })

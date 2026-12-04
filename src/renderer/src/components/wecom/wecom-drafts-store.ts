@@ -7,6 +7,7 @@ import type {
   WecomDraftList,
   WecomDraftsResult
 } from '../../../../shared/wecom/wecom-drafts-contract'
+import { countWecomPendingMessages } from './wecom-conversations'
 import { WECOM_COPY } from './wecom-copy'
 
 const REFRESH_INTERVAL_MS = 3000
@@ -263,7 +264,7 @@ export function useWecomDraftsPolling(isActive: boolean): void {
 }
 
 /** The tab's badge: polls while the bot page's sidebar shows, whichever tab is open. */
-export function useWecomPendingDraftCount(isActive: boolean): number {
+export function useWecomPendingMessageCount(isActive: boolean): number {
   useWecomDraftsPolling(isActive)
-  return useWecomDraftsStore((state) => (isActive ? state.drafts.length : 0))
+  return useWecomDraftsStore((state) => (isActive ? countWecomPendingMessages(state.drafts) : 0))
 }

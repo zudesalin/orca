@@ -2,13 +2,13 @@ import { MessageCircle } from 'lucide-react'
 import type { ActivityBarItem } from '../right-sidebar/activity-bar/activity-bar-buttons'
 import { WECOM_COPY } from './wecom-copy'
 
-/** The bot page's WeCom tab; its badge counts the drafts awaiting a reply. */
+/** The bot page's WeCom tab; its badge counts the messages awaiting a reply. */
 export function getWecomActivityItem({
   isBot,
-  pendingDraftCount
+  pendingMessageCount
 }: {
   isBot: boolean
-  pendingDraftCount: number
+  pendingMessageCount: number
 }): ActivityBarItem {
   return {
     id: 'bot-wecom',
@@ -17,8 +17,8 @@ export function getWecomActivityItem({
     shortcut: '',
     botPageOnly: true,
     labeledTab: isBot,
-    ...(pendingDraftCount > 0
-      ? { count: pendingDraftCount, countLabel: WECOM_COPY.pendingCount(pendingDraftCount) }
+    ...(pendingMessageCount > 0
+      ? { count: pendingMessageCount, countLabel: WECOM_COPY.pendingCount(pendingMessageCount) }
       : {})
   }
 }

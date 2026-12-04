@@ -5,6 +5,7 @@ import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import {
+  countWecomPendingMessages,
   formatWecomContactTime,
   groupWecomConversations,
   type WecomConversation
@@ -27,7 +28,7 @@ function WecomContactRow({
   conversation: WecomConversation
   isSelected: boolean
 }): React.JSX.Element {
-  const pendingReplyCount = conversation.draftsOldestFirst.length
+  const pendingReplyCount = conversation.pendingMessageCount
   return (
     <button
       type="button"
@@ -51,11 +52,11 @@ function WecomContactRow({
             {conversation.senderName}
           </span>
           <span className="shrink-0 text-2xs text-muted-foreground">
-            {formatWecomContactTime(conversation.latestDraft.receivedAt)}
+            {formatWecomContactTime(conversation.latestMessage.receivedAt)}
           </span>
         </span>
         <span className="block truncate text-2xs text-muted-foreground">
-          {conversation.latestDraft.question.replace(/\s+/g, ' ')}
+          {conversation.latestMessage.text.replace(/\s+/g, ' ')}
         </span>
       </span>
     </button>
@@ -69,6 +70,7 @@ export default function WecomPanel(): React.JSX.Element {
   const loadError = useWecomDraftsStore((state) => state.loadError)
   const selectedConversationKey = useWecomDraftsStore((state) => state.selectedConversationKey)
   const conversations = useMemo(() => groupWecomConversations(drafts), [drafts])
+  const pendingMessageCount = countWecomPendingMessages(drafts)
   const selectedConversation =
     conversations.find(
       (conversation) => conversation.conversationKey === selectedConversationKey
@@ -101,9 +103,9 @@ export default function WecomPanel(): React.JSX.Element {
         >
           <div className={PANE_HEAD}>
             <span className="truncate text-sm font-semibold">{WECOM_COPY.tabName}</span>
-            {drafts.length > 0 ? (
+            {pendingMessageCount > 0 ? (
               <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
-                {WECOM_COPY.pendingCount(drafts.length)}
+                {WECOM_COPY.pendingCount(pendingMessageCount)}
               </span>
             ) : null}
           </div>
