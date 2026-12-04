@@ -1,0 +1,27 @@
+// The WeCom tab is a local, Chinese-only addition: its copy lives here, outside the upstream catalogs.
+export const WECOM_COPY = {
+  tabName: '企微',
+  unknownSender: '未知发送人',
+  noPendingDrafts: '暂无待回复的消息',
+  pickContact: '选择左侧联系人查看消息',
+  backToContacts: '返回',
+  replyHeading: 'AI 起草的回复（可修改）',
+  replyField: '回复草稿',
+  copy: '复制',
+  send: '发送到企微',
+  markDone: '已处理',
+  sendUnavailable: '发送功能未开通',
+  sending: '正在发送…',
+  copied: '已复制，去企微粘贴发送',
+  copyFailed: '复制失败，请手动全选复制',
+  saved: '修改已保存',
+  sendTimedOut: '等待超时：可能已发出，请到企微确认',
+  bridgeUnavailable: 'Orca 后台没有回应',
+  pendingCount: (count: number): string => `${count} 条待回复`,
+  contactSummary: (senderName: string, count: number): string => `${senderName}，${count} 条待回复`,
+  sendTo: (senderName: string): string => `发给 ${senderName}`,
+  loadFailed: (reason: string): string => `拿不到消息：${reason}`,
+  saveFailed: (reason: string): string => `保存失败：${reason}`,
+  sendFailed: (reason: string): string => `没有发出：${reason}`,
+  markDoneFailed: (reason: string): string => `操作失败：${reason}`
+}

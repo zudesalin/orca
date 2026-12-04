@@ -38,6 +38,8 @@ import { useBotNeedsYouCount, useBotNow } from '../../bots/use-bot-now'
 import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
 import { useCanViewTeammates } from '@/runtime/teammate-view/teammate-view-owner'
+import { getWecomActivityItem } from '../../wecom/wecom-activity-item'
+import { useWecomPendingMessageCount } from '../../wecom/wecom-drafts-store'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -92,6 +94,7 @@ export function useRightSidebarActivityItems({
   const showsPeopleTab = useCanViewTeammates(bot)
   // The same read as Activity's count, so connector reads aren't repeated for the tab.
   const connectorsNeedingOwner = needs.filter((need) => need.kind === 'connector').length
+  const wecomPendingMessageCount = useWecomPendingMessageCount(isBot)
   // Creation shows neither the prior chat's workers nor polls for them.
   const hasChatWorkers =
     useFocusedChatWorkers(rightSidebarOpen && !isBot && !creatingWorktree).workers.length > 0 &&
@@ -122,18 +125,23 @@ export function useRightSidebarActivityItems({
 
   // A bot's page labels every tab (labeledTab): Home, Connectors, Chats, Files.
   const activityItems = useMemo<ActivityBarItem[]>(() => {
-    const builtInItems = getDefaultRightSidebarActivityItems({
-      t,
-      explorerShortcut,
-      sourceControlShortcut,
-      checksShortcut,
-      portsShortcut,
-      isBot,
-      showsHomeTab,
-      needsYou,
-      connectorsNeedingOwner,
-      showsPeopleTab
-    })
+    const builtInItems = [
+      ...getDefaultRightSidebarActivityItems({
+        t,
+        explorerShortcut,
+        sourceControlShortcut,
+        checksShortcut,
+        portsShortcut,
+        isBot,
+        showsHomeTab,
+        needsYou,
+        connectorsNeedingOwner,
+        showsPeopleTab
+      }),
+      ...(isBot
+        ? [getWecomActivityItem({ isBot, pendingMessageCount: wecomPendingMessageCount })]
+        : [])
+    ]
     return [
       ...builtInItems,
       // Append plugin tabs to preserve built-in navigation positions. Checked against every built-in
@@ -160,6 +168,7 @@ export function useRightSidebarActivityItems({
     needsYou,
     connectorsNeedingOwner,
     showsPeopleTab,
+    wecomPendingMessageCount,
     languageRevision,
     t
   ])
