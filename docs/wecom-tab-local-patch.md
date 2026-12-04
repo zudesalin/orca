@@ -21,16 +21,16 @@
 
 ## 挂载点（改了官方文件，合并时逐个核对）
 
-| 文件                                                                                         | 改动                                                                                                                                           |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/shared/ui-chrome/ui-chrome-types.ts`                                                    | `STATIC_RIGHT_SIDEBAR_TABS` 末尾加 `'bot-wecom'`                                                                                               |
-| `src/renderer/src/store/slices/right-sidebar/right-sidebar-route.ts`                         | `normalizeRightSidebarRoute` 的 tab 白名单加 `'bot-wecom'`                                                                                     |
-| `src/main/persistence/applying-settings/ui-selection-normalization.ts`                       | `normalizeRightSidebarTab` 的持久化白名单加 `'bot-wecom'`                                                                                      |
-| `src/renderer/src/components/right-sidebar/activity-bar/use-right-sidebar-activity-items.ts` | 2 行 import；调 `useWecomPendingDraftCount(isBot)`；把 `getWecomActivityItem(...)` 追加到内置条目数组末尾；依赖数组加 `wecomPendingDraftCount` |
-| `src/renderer/src/components/right-sidebar/right-sidebar-panel-content.tsx`                  | 懒加载 `WecomPanel`；加一行 `effectiveTab === 'bot-wecom'` 的渲染分支                                                                          |
-| `src/main/ipc/register-core-handlers/lazy-rare-ipc-handlers.ts`                              | 1 行 import；`registerLazyRareIpcHandlers` 开头注册 `WECOM_DRAFTS_IPC_CHANNELS` 懒加载组                                                       |
-| `src/preload/index.ts`                                                                       | 1 行 import；`wecomDrafts: wecomDraftsApi`                                                                                                     |
-| `src/preload/api-types.ts`                                                                   | 1 行 import；`PreloadApi` 加 `wecomDrafts: WecomDraftsApi`                                                                                     |
+| 文件                                                                                         | 改动                                                                                                                                               |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/ui-chrome/ui-chrome-types.ts`                                                    | `STATIC_RIGHT_SIDEBAR_TABS` 末尾加 `'bot-wecom'`                                                                                                   |
+| `src/renderer/src/store/slices/right-sidebar/right-sidebar-route.ts`                         | `normalizeRightSidebarRoute` 的 tab 白名单加 `'bot-wecom'`                                                                                         |
+| `src/main/persistence/applying-settings/ui-selection-normalization.ts`                       | `normalizeRightSidebarTab` 的持久化白名单加 `'bot-wecom'`                                                                                          |
+| `src/renderer/src/components/right-sidebar/activity-bar/use-right-sidebar-activity-items.ts` | 2 行 import；调 `useWecomPendingMessageCount(isBot)`；把 `getWecomActivityItem(...)` 追加到内置条目数组末尾；依赖数组加 `wecomPendingMessageCount` |
+| `src/renderer/src/components/right-sidebar/right-sidebar-panel-content.tsx`                  | 懒加载 `WecomPanel`；加一行 `effectiveTab === 'bot-wecom'` 的渲染分支                                                                              |
+| `src/main/ipc/register-core-handlers/lazy-rare-ipc-handlers.ts`                              | 1 行 import；`registerLazyRareIpcHandlers` 开头注册 `WECOM_DRAFTS_IPC_CHANNELS` 懒加载组                                                           |
+| `src/preload/index.ts`                                                                       | 1 行 import；`wecomDrafts: wecomDraftsApi`                                                                                                         |
+| `src/preload/api-types.ts`                                                                   | 1 行 import；`PreloadApi` 加 `wecomDrafts: WecomDraftsApi`                                                                                         |
 
 tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-activity-visibility.ts` 已有的规则会把它排在「聊天」之后、「文件」之前，且只在 bot 页显示。
 
@@ -43,6 +43,8 @@ tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-ac
 - 发送是一键发送，没有二次确认；发送最长等 110 秒，超时提示「可能已发出，请到企微确认」。
 - 每 3 秒刷新；只在 bot 页右侧栏可见且窗口可见时轮询（角标要用，所以不限于企微 tab 打开时）。
 - 面板宽度 ≥ 560px 双栏，否则单栏。
+- 一份草稿可以对应多条来信（草稿的 `messages`）：每条来信一个气泡、各带自己的时间，下面一份合并回复。旧草稿没有 `messages` 时按一条来信显示。
+- 三处数字（tab 角标、列表标题「N 条待回复」、联系人头像角标）都按来信条数算，不按草稿份数。
 
 ## 合入官方新版
 
