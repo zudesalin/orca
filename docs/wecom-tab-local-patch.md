@@ -1,0 +1,54 @@
+# 企微 tab（本地补丁）
+
+本仓库相对官方 Orca 的唯一功能改动：bot 页右侧栏多一个「企微」tab（tab id `bot-wecom`），显示本机企微监听服务里的待回复私聊和 AI 草稿。官方每出新版都要手动合入，这份文档列出全部改动点。
+
+## 新增文件（独立模块，合并时不会冲突）
+
+| 位置                                                                     | 内容                                                             |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `src/shared/wecom/wecom-drafts-contract.ts`                              | IPC 频道名、草稿类型、结果类型、draft id 校验正则                |
+| `src/main/wecom/wecom-service-config.ts`                                 | **服务地址和口令文件路径的唯一配置处**，超时也在这里             |
+| `src/main/wecom/wecom-drafts-service.ts`                                 | 服务桥：读口令、带 `X-Panel-Token` 调本机服务、校验 id、整理返回 |
+| `src/main/wecom/wecom-drafts-ipc.ts`                                     | 注册 4 个 IPC 频道                                               |
+| `src/main/wecom/wecom-drafts-service.test.ts`                            | 服务桥单测                                                       |
+| `src/preload/api/wecom/wecom-drafts-api.ts`、`wecom-drafts-bridge.ts`    | `window.api.wecomDrafts` 的类型和实现                            |
+| `src/renderer/src/components/wecom/wecom-copy.ts`                        | 全部界面文案（中文，不进官方多语言目录）                         |
+| `src/renderer/src/components/wecom/wecom-conversations.ts`               | 按 conversationId 聚合、排序、时间格式化                         |
+| `src/renderer/src/components/wecom/wecom-drafts-store.ts`                | 状态、轮询、保存/复制/发送/已处理                                |
+| `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                     |
+| `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                   |
+| `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                       |
+
+## 挂载点（改了官方文件，合并时逐个核对）
+
+| 文件                                                                                         | 改动                                                                                                                                           |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/ui-chrome/ui-chrome-types.ts`                                                    | `STATIC_RIGHT_SIDEBAR_TABS` 末尾加 `'bot-wecom'`                                                                                               |
+| `src/renderer/src/store/slices/right-sidebar/right-sidebar-route.ts`                         | `normalizeRightSidebarRoute` 的 tab 白名单加 `'bot-wecom'`                                                                                     |
+| `src/main/persistence/applying-settings/ui-selection-normalization.ts`                       | `normalizeRightSidebarTab` 的持久化白名单加 `'bot-wecom'`                                                                                      |
+| `src/renderer/src/components/right-sidebar/activity-bar/use-right-sidebar-activity-items.ts` | 2 行 import；调 `useWecomPendingDraftCount(isBot)`；把 `getWecomActivityItem(...)` 追加到内置条目数组末尾；依赖数组加 `wecomPendingDraftCount` |
+| `src/renderer/src/components/right-sidebar/right-sidebar-panel-content.tsx`                  | 懒加载 `WecomPanel`；加一行 `effectiveTab === 'bot-wecom'` 的渲染分支                                                                          |
+| `src/main/ipc/register-core-handlers/lazy-rare-ipc-handlers.ts`                              | 1 行 import；`registerLazyRareIpcHandlers` 开头注册 `WECOM_DRAFTS_IPC_CHANNELS` 懒加载组                                                       |
+| `src/preload/index.ts`                                                                       | 1 行 import；`wecomDrafts: wecomDraftsApi`                                                                                                     |
+| `src/preload/api-types.ts`                                                                   | 1 行 import；`PreloadApi` 加 `wecomDrafts: WecomDraftsApi`                                                                                     |
+
+tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-activity-visibility.ts` 已有的规则会把它排在「聊天」之后、「文件」之前，且只在 bot 页显示。
+
+查全部改动：`git diff v<官方 tag>..HEAD --stat`。
+
+## 行为约定
+
+- 口令只在 main 进程读取和使用，不进渲染层、不写日志；服务桥返回的内容里不含口令。
+- draft id 不匹配 `^[A-Za-z0-9_.-]{1,120}$`（或是 `.`、`..`）一律拒绝，不发请求。
+- 发送是一键发送，没有二次确认；发送最长等 110 秒，超时提示「可能已发出，请到企微确认」。
+- 每 3 秒刷新；只在 bot 页右侧栏可见且窗口可见时轮询（角标要用，所以不限于企微 tab 打开时）。
+- 面板宽度 ≥ 560px 双栏，否则单栏。
+
+## 合入官方新版
+
+```sh
+git fetch --depth 1 origin tag v<新版本>
+git rebase --onto v<新版本> v<旧版本> wecom-tab-v<旧版本>   # 或新建分支后 cherry-pick
+```
+
+冲突只会出现在上表的挂载点文件里，按表重做即可。之后重跑类型检查和 `src/main/wecom` 的单测。
