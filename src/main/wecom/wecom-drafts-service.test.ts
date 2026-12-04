@@ -1,0 +1,177 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createWecomDraftsService, type WecomDraftsService } from './wecom-drafts-service'
+
+const PANEL_TOKEN = 'secret-panel-token'
+
+type ReceivedRequest = { method: string; url: string; token: string; body: string }
+type CannedResponse = { status: number; body: string; delayMs?: number }
+
+let server: Server
+let tokenDirectory: string
+let tokenFilePath: string
+let serviceBaseUrl: string
+let receivedRequests: ReceivedRequest[]
+let cannedResponse: CannedResponse
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => resolve(body))
+  })
+}
+
+function serviceWith(overrides: { tokenFilePath?: string; serviceBaseUrl?: string } = {}) {
+  return createWecomDraftsService({
+    serviceBaseUrl,
+    tokenFilePath,
+    defaultTimeoutMs: 200,
+    sendTimeoutMs: 200,
+    ...overrides
+  })
+}
+
+beforeEach(async () => {
+  receivedRequests = []
+  cannedResponse = { status: 200, body: '{}' }
+  tokenDirectory = await mkdtemp(join(tmpdir(), 'wecom-drafts-'))
+  tokenFilePath = join(tokenDirectory, 'panel-token.txt')
+  await writeFile(tokenFilePath, `${PANEL_TOKEN}\n`)
+  server = createServer(async (request, response) => {
+    receivedRequests.push({
+      method: request.method ?? '',
+      url: request.url ?? '',
+      token: String(request.headers['x-panel-token'] ?? ''),
+      body: await readBody(request)
+    })
+    const { status, body, delayMs = 0 } = cannedResponse
+    setTimeout(() => response.writeHead(status).end(body), delayMs)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  serviceBaseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+
+afterEach(async () => {
+  server.closeAllConnections()
+  await new Promise((resolve) => server.close(resolve))
+  await rm(tokenDirectory, { recursive: true, force: true })
+})
+
+describe('wecom drafts service', () => {
+  it('lists drafts with the token header and keeps the token out of the result', async () => {
+    cannedResponse = {
+      status: 200,
+      body: JSON.stringify({
+        isSendToWecomEnabled: true,
+        drafts: [
+          {
+            id: 'draft-1',
+            conversationId: 'conversation-1',
+            senderName: '张三',
+            receivedAt: '2026-12-04T10:00:00+08:00',
+            question: '在吗',
+            draft: '在的'
+          },
+          { id: '../escape', question: 'dropped' }
+        ]
+      })
+    }
+
+    const result = await serviceWith().listDrafts()
+
+    expect(receivedRequests).toEqual([
+      { method: 'GET', url: '/api/drafts', token: PANEL_TOKEN, body: '' }
+    ])
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        isSendToWecomEnabled: true,
+        drafts: [
+          {
+            id: 'draft-1',
+            conversationId: 'conversation-1',
+            senderName: '张三',
+            receivedAt: '2026-12-04T10:00:00+08:00',
+            question: '在吗',
+            draft: '在的'
+          }
+        ]
+      }
+    })
+    expect(JSON.stringify(result)).not.toContain(PANEL_TOKEN)
+  })
+
+  it('refuses any draft id that could leave its path segment, without calling the service', async () => {
+    const service = serviceWith()
+    const unsafeDraftIds = ['', '.', '..', 'a/b', 'a b', 'a?b', 'a%2Fb', 'x'.repeat(121), 7, null]
+    const actions: (keyof Pick<WecomDraftsService, 'saveDraft' | 'markDraftDone' | 'sendDraft'>)[] =
+      ['saveDraft', 'markDraftDone', 'sendDraft']
+
+    for (const id of unsafeDraftIds) {
+      for (const action of actions) {
+        const result = await service[action]({ id, draft: 'text' })
+        expect(result).toMatchObject({ ok: false, code: 'invalid-input' })
+      }
+    }
+    expect(receivedRequests).toEqual([])
+  })
+
+  it('posts each action to its own route with the draft text only where one is sent', async () => {
+    const service = serviceWith()
+
+    await service.saveDraft({ id: 'draft_1.a-b', draft: '改过的' })
+    await service.sendDraft({ id: 'draft_1.a-b', draft: '发出的' })
+    await service.markDraftDone({ id: 'draft_1.a-b' })
+
+    expect(receivedRequests).toEqual([
+      {
+        method: 'POST',
+        url: '/api/drafts/draft_1.a-b/save',
+        token: PANEL_TOKEN,
+        body: JSON.stringify({ draft: '改过的' })
+      },
+      {
+        method: 'POST',
+        url: '/api/drafts/draft_1.a-b/send',
+        token: PANEL_TOKEN,
+        body: JSON.stringify({ draft: '发出的' })
+      },
+      { method: 'POST', url: '/api/drafts/draft_1.a-b/done', token: PANEL_TOKEN, body: '{}' }
+    ])
+    expect(await service.saveDraft({ id: 'draft-1' })).toMatchObject({ code: 'invalid-input' })
+  })
+
+  it("passes on the service's own reason for a refused send", async () => {
+    cannedResponse = { status: 409, body: JSON.stringify({ error: '企微窗口没有打开' }) }
+
+    expect(await serviceWith().sendDraft({ id: 'draft-1', draft: 'text' })).toEqual({
+      ok: false,
+      code: 'service-error',
+      error: '企微窗口没有打开'
+    })
+  })
+
+  it('tells a timeout, a stopped service and a missing token apart', async () => {
+    cannedResponse = { status: 200, body: '{}', delayMs: 1000 }
+    expect(await serviceWith().sendDraft({ id: 'draft-1', draft: 'text' })).toMatchObject({
+      ok: false,
+      code: 'timeout'
+    })
+
+    expect(await serviceWith({ serviceBaseUrl: 'http://127.0.0.1:1' }).listDrafts()).toMatchObject({
+      ok: false,
+      code: 'unreachable'
+    })
+
+    const requestCountBefore = receivedRequests.length
+    expect(
+      await serviceWith({ tokenFilePath: join(tokenDirectory, 'absent.txt') }).listDrafts()
+    ).toMatchObject({ ok: false, code: 'token-unavailable' })
+    expect(receivedRequests.length).toBe(requestCountBefore)
+  })
+})
