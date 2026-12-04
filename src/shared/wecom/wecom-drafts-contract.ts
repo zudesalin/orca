@@ -27,8 +27,22 @@ export type WecomDraft = {
   draft: string
 }
 
+/** A reply the owner sent from this tab, with the messages it answered. */
+export type WecomSentReply = {
+  id: string
+  conversationId: string
+  senderName: string
+  /** ISO time with an offset. */
+  sentAt: string
+  /** Oldest first; never empty. */
+  messages: WecomDraftMessage[]
+  reply: string
+}
+
 export type WecomDraftList = {
   drafts: WecomDraft[]
+  /** The latest few sent replies of each conversation that has a pending draft, oldest first. */
+  sentReplies: WecomSentReply[]
   isSendToWecomEnabled: boolean
 }
 

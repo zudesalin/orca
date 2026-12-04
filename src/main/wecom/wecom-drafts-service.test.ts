@@ -68,6 +68,17 @@ describe('wecom drafts service', () => {
       status: 200,
       body: JSON.stringify({
         isSendToWecomEnabled: true,
+        sentReplies: [
+          {
+            id: 'sent-1',
+            conversationId: 'conversation-1',
+            senderName: '张三',
+            sentAt: '2026-12-03T18:00:00+08:00',
+            messages: [{ receivedAt: '2026-12-03T17:50:00+08:00', text: '周报呢' }],
+            reply: '马上发'
+          },
+          { conversationId: 'dropped: no id' }
+        ],
         drafts: [
           {
             id: 'draft-1',
@@ -102,6 +113,16 @@ describe('wecom drafts service', () => {
       ok: true,
       data: {
         isSendToWecomEnabled: true,
+        sentReplies: [
+          {
+            id: 'sent-1',
+            conversationId: 'conversation-1',
+            senderName: '张三',
+            sentAt: '2026-12-03T18:00:00+08:00',
+            messages: [{ receivedAt: '2026-12-03T17:50:00+08:00', text: '周报呢' }],
+            reply: '马上发'
+          }
+        ],
         drafts: [
           {
             id: 'draft-1',

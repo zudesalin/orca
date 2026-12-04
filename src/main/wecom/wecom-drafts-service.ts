@@ -5,6 +5,7 @@ import {
   type WecomDraft,
   type WecomDraftList,
   type WecomDraftMessage,
+  type WecomSentReply,
   type WecomDraftsFailureCode,
   type WecomDraftsResult
 } from '../../shared/wecom/wecom-drafts-contract'
@@ -81,7 +82,27 @@ function toDraftList(payload: unknown): WecomDraftList {
       draft: textField(rawDraft, 'draft')
     })
   }
-  return { drafts, isSendToWecomEnabled: readField(payload, 'isSendToWecomEnabled') === true }
+  const rawSentReplies = readField(payload, 'sentReplies')
+  const sentReplies: WecomSentReply[] = []
+  for (const rawSentReply of Array.isArray(rawSentReplies) ? rawSentReplies : []) {
+    const id = readField(rawSentReply, 'id')
+    if (typeof id !== 'string' || !id) {
+      continue
+    }
+    sentReplies.push({
+      id,
+      conversationId: textField(rawSentReply, 'conversationId'),
+      senderName: textField(rawSentReply, 'senderName'),
+      sentAt: textField(rawSentReply, 'sentAt'),
+      messages: toDraftMessages(rawSentReply),
+      reply: textField(rawSentReply, 'reply')
+    })
+  }
+  return {
+    drafts,
+    sentReplies,
+    isSendToWecomEnabled: readField(payload, 'isSendToWecomEnabled') === true
+  }
 }
 
 export function createWecomDraftsService(
