@@ -71,6 +71,7 @@ import type { GoogleSetupApi } from './api/google-setup-api'
 import type { OauthLoopbackApi } from '../shared/oauth-loopback-ipc'
 import type { SlackHandOffApi } from './api/slack-hand-off-api'
 import type { SharedBotHostsApi } from './api/shared-bot-hosts-api'
+import type { WecomDraftsApi } from './api/wecom/wecom-drafts-api'
 import type { AvatarGenerationApi } from '../shared/avatar-generation/avatar-generation-contract'
 import type { SpeechApi } from './api/speech/speech-api'
 import type { SshApi } from './api/ssh/ssh-api'
@@ -164,6 +165,7 @@ export type PreloadApi = {
   oauthLoopback?: OauthLoopbackApi
   slackHandOff: SlackHandOffApi
   sharedBotHosts: SharedBotHostsApi
+  wecomDrafts: WecomDraftsApi
   avatarGeneration: AvatarGenerationApi
   skills: SkillsApi
   pet: PetApi

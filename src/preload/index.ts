@@ -61,6 +61,7 @@ import { googleSetupApi } from './api/google-setup-bridge'
 import { oauthLoopbackApi } from './api/oauth-loopback-bridge'
 import { slackHandOffApi } from './api/slack-hand-off-bridge'
 import { sharedBotHostsApi } from './api/shared-bot-hosts-bridge'
+import { wecomDraftsApi } from './api/wecom/wecom-drafts-bridge'
 import { avatarGenerationApi } from './api/avatar-generation-bridge'
 import { skillsApi } from './api/skills/skills-bridge'
 import { petApi } from './api/pets/pet-bridge'
@@ -183,6 +184,7 @@ const api = {
   oauthLoopback: oauthLoopbackApi,
   slackHandOff: slackHandOffApi,
   sharedBotHosts: sharedBotHostsApi,
+  wecomDrafts: wecomDraftsApi,
   avatarGeneration: avatarGenerationApi,
   skills: skillsApi,
   pet: petApi,
