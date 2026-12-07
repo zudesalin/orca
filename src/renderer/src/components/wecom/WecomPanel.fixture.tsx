@@ -59,7 +59,7 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
 
 function sampleImageDataUrl(width: number, height: number, label: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#f2a65a"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" font-size="${Math.round(width / 12)}" fill="#fff" text-anchor="middle" font-family="sans-serif">${label}</text></svg>`
-  return `data:image/svg+xml;base64,${btoa(svg)}`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
 const SAMPLE_IMAGE_DATA_URLS: Record<string, string> = {
