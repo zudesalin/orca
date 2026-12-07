@@ -18,6 +18,7 @@
 | `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                     |
 | `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                   |
 | `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                       |
+| `src/renderer/src/components/wecom/WecomMessageImage.tsx`               | 来信图片缩略图（经 main 进程取图），点开复用 `PanZoomImageDialog` 看大图 |
 
 ## 挂载点（改了官方文件，合并时逐个核对）
 
@@ -45,6 +46,7 @@ tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-ac
 - 面板宽度 ≥ 560px 双栏，否则单栏。
 - 一份草稿可以对应多条来信（草稿的 `messages`）：每条来信一个气泡、各带自己的时间，下面一份合并回复。旧草稿没有 `messages` 时按一条来信显示。
 - 对话里在待回复消息上方显示该联系人最近 5 次从本 tab 发出的回复（本机服务的 `sentReplies`，只读）；打开对话时定位到待回复处。只有已发送历史、没有待回复消息的联系人不进列表；历史不计入数字。
+- 来信带 `imageFileNames` 时气泡里显示缩略图，点击看大图；图片经 IPC `wecomDrafts:image` 由 main 进程带口令向本机服务 `/api/images/<文件名>` 取回，转成 data URL 交给界面。文件名必须匹配 `<conversationId>-<yyyyMMddHHmmss>-<n>.(jpg|png|gif|webp)`。
 - 三处数字（tab 角标、列表标题「N 条待回复」、联系人头像角标）都按来信条数算，不按草稿份数。
 
 ## 合入官方新版

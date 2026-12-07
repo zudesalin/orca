@@ -57,6 +57,42 @@ const SAMPLE_DRAFTS: WecomDraft[] = [
   }
 ]
 
+function sampleImageDataUrl(width: number, height: number, label: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#f2a65a"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" font-size="${Math.round(width / 12)}" fill="#fff" text-anchor="middle" font-family="sans-serif">${label}</text></svg>`
+  return `data:image/svg+xml;base64,${btoa(svg)}`
+}
+
+const SAMPLE_IMAGE_DATA_URLS: Record<string, string> = {
+  'conversation_wang-20261207101500-1.png': sampleImageDataUrl(1280, 720, '账单截图 1280×720'),
+  'conversation_wang-20261207101500-2.png': sampleImageDataUrl(600, 1400, '长图')
+}
+
+const IMAGE_DRAFT: WecomDraft = {
+  id: 'draft-4',
+  conversationId: 'conversation_wang',
+  senderName: '王芳',
+  receivedAt: '2026-12-07T10:15:00+08:00',
+  question: '[图片]\n[图片] 这个金额对吗\n[图片]',
+  messages: [
+    {
+      receivedAt: '2026-12-07T10:15:00+08:00',
+      text: '[图片]',
+      imageFileNames: ['conversation_wang-20261207101500-1.png']
+    },
+    {
+      receivedAt: '2026-12-07T10:15:20+08:00',
+      text: '[图片] 这个金额对吗',
+      imageFileNames: ['conversation_wang-20261207101500-2.png']
+    },
+    {
+      receivedAt: '2026-12-07T10:15:40+08:00',
+      text: '[图片]',
+      imageFileNames: ['conversation_wang-20261201000000-1.png']
+    }
+  ],
+  draft: '我核对一下，稍后回你。'
+}
+
 const SAMPLE_SENT_REPLIES: WecomSentReply[] = [
   {
     id: 'sent-1',
@@ -83,7 +119,11 @@ function seedWecomPanel({
     list: async () => result,
     save: succeed,
     done: succeed,
-    send: succeed
+    send: succeed,
+    image: async ({ fileName }: { fileName: string }): Promise<WecomDraftsResult<string>> =>
+      SAMPLE_IMAGE_DATA_URLS[fileName]
+        ? { ok: true, data: SAMPLE_IMAGE_DATA_URLS[fileName] }
+        : { ok: false, code: 'service-error', error: '取不到图片（404）' }
   })
   useWecomDraftsStore.setState({
     drafts: list.drafts,
@@ -128,6 +168,31 @@ export const wideTwoColumns = defineFixture({
   width: 640,
   setup: () => seedWecomPanel({ list: PENDING, selectedConversationKey: 'conversation-zhang' }),
   render: () => <PanelFrame width={640} />
+})
+
+export const narrowImages = defineFixture({
+  width: 350,
+  setup: () =>
+    seedWecomPanel({
+      list: { drafts: [IMAGE_DRAFT], sentReplies: [], isSendToWecomEnabled: true },
+      selectedConversationKey: 'conversation_wang'
+    }),
+  render: () => <PanelFrame width={350} />
+})
+
+export const imageLightbox = defineFixture({
+  width: 350,
+  setup: () =>
+    seedWecomPanel({
+      list: { drafts: [IMAGE_DRAFT], sentReplies: [], isSendToWecomEnabled: true },
+      selectedConversationKey: 'conversation_wang'
+    }),
+  render: () => <PanelFrame width={350} />,
+  interact: async (frame) => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    frame.querySelector<HTMLButtonElement>('button[aria-label="查看大图"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+  }
 })
 
 export const sentReply = defineFixture({

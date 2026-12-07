@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import {
   WECOM_DRAFT_ID_PATTERN,
+  WECOM_IMAGE_FILE_NAME_PATTERN,
   type WecomDraft,
   type WecomDraftList,
   type WecomDraftMessage,
@@ -16,7 +17,13 @@ export type WecomDraftsService = {
   saveDraft: (args: unknown) => Promise<WecomDraftsResult<null>>
   markDraftDone: (args: unknown) => Promise<WecomDraftsResult<null>>
   sendDraft: (args: unknown) => Promise<WecomDraftsResult<null>>
+  /** Resolves to a data URL, so the renderer never needs the token to show an image. */
+  fetchImage: (args: unknown) => Promise<WecomDraftsResult<string>>
 }
+
+const IMAGE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+// The listener skips images above 15 MB.
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
 type ServiceCall = {
   path: string
@@ -47,6 +54,10 @@ function textField(source: unknown, field: string): string {
   return typeof value === 'string' ? value : ''
 }
 
+function isValidImageFileName(fileName: unknown): fileName is string {
+  return typeof fileName === 'string' && WECOM_IMAGE_FILE_NAME_PATTERN.test(fileName)
+}
+
 /** A draft written before messages were recorded one by one reads as a single message. */
 function toDraftMessages(rawDraft: unknown): WecomDraftMessage[] {
   const rawMessages = readField(rawDraft, 'messages')
@@ -54,9 +65,14 @@ function toDraftMessages(rawDraft: unknown): WecomDraftMessage[] {
   for (const rawMessage of Array.isArray(rawMessages) ? rawMessages : []) {
     const receivedAt = readField(rawMessage, 'receivedAt')
     const text = readField(rawMessage, 'text')
-    if (typeof receivedAt === 'string' && typeof text === 'string') {
-      messages.push({ receivedAt, text })
+    if (typeof receivedAt !== 'string' || typeof text !== 'string') {
+      continue
     }
+    const rawImageFileNames = readField(rawMessage, 'imageFileNames')
+    const imageFileNames = Array.isArray(rawImageFileNames)
+      ? rawImageFileNames.filter(isValidImageFileName)
+      : []
+    messages.push(imageFileNames.length > 0 ? { receivedAt, text, imageFileNames } : { receivedAt, text })
   }
   return messages.length > 0
     ? messages
@@ -108,7 +124,7 @@ function toDraftList(payload: unknown): WecomDraftList {
 export function createWecomDraftsService(
   config: WecomServiceConfig = WECOM_SERVICE_CONFIG
 ): WecomDraftsService {
-  async function callService(call: ServiceCall): Promise<WecomDraftsResult<unknown>> {
+  async function requestService(call: ServiceCall): Promise<WecomDraftsResult<Response>> {
     let panelToken: string
     try {
       panelToken = (await readFile(config.tokenFilePath, 'utf8')).trim()
@@ -133,6 +149,15 @@ export function createWecomDraftsService(
         ? failure('timeout', '本地服务没有在限定时间内回应')
         : failure('unreachable', '连不上本地企微监听服务，请确认它在运行')
     }
+    return { ok: true, data: response }
+  }
+
+  async function callService(call: ServiceCall): Promise<WecomDraftsResult<unknown>> {
+    const requested = await requestService(call)
+    if (!requested.ok) {
+      return requested
+    }
+    const response = requested.data
     const payload: unknown = await response.json().catch(() => null)
     if (!response.ok) {
       const serviceError = readField(payload, 'error')
@@ -182,6 +207,30 @@ export function createWecomDraftsService(
     markDraftDone: (args) =>
       callDraftAction('done', args, { sendsDraftText: false, timeoutMs: config.defaultTimeoutMs }),
     sendDraft: (args) =>
-      callDraftAction('send', args, { sendsDraftText: true, timeoutMs: config.sendTimeoutMs })
+      callDraftAction('send', args, { sendsDraftText: true, timeoutMs: config.sendTimeoutMs }),
+    fetchImage: async (args) => {
+      const fileName = readField(args, 'fileName')
+      if (!isValidImageFileName(fileName)) {
+        return failure('invalid-input', '图片文件名不合法')
+      }
+      const requested = await requestService({
+        path: `/api/images/${fileName}`,
+        method: 'GET',
+        timeoutMs: config.defaultTimeoutMs
+      })
+      if (!requested.ok) {
+        return requested
+      }
+      const response = requested.data
+      const contentType = response.headers.get('Content-Type') ?? ''
+      if (!response.ok || !IMAGE_CONTENT_TYPES.has(contentType)) {
+        return failure('service-error', `取不到图片（${response.status}）`)
+      }
+      const imageBytes = Buffer.from(await response.arrayBuffer())
+      if (imageBytes.length > MAX_IMAGE_BYTES) {
+        return failure('service-error', '图片太大')
+      }
+      return { ok: true, data: `data:${contentType};base64,${imageBytes.toString('base64')}` }
+    }
   }
 }

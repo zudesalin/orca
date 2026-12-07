@@ -11,4 +11,5 @@ export function registerWecomDraftsHandlers(
   ipc.handle('wecomDrafts:save', (_event, args: unknown) => service.saveDraft(args))
   ipc.handle('wecomDrafts:done', (_event, args: unknown) => service.markDraftDone(args))
   ipc.handle('wecomDrafts:send', (_event, args: unknown) => service.sendDraft(args))
+  ipc.handle('wecomDrafts:image', (_event, args: unknown) => service.fetchImage(args))
 }

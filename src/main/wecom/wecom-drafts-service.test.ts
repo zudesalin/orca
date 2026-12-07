@@ -9,7 +9,12 @@ import { createWecomDraftsService, type WecomDraftsService } from './wecom-draft
 const PANEL_TOKEN = 'secret-panel-token'
 
 type ReceivedRequest = { method: string; url: string; token: string; body: string }
-type CannedResponse = { status: number; body: string; delayMs?: number }
+type CannedResponse = {
+  status: number
+  body: string
+  delayMs?: number
+  headers?: Record<string, string>
+}
 
 let server: Server
 let tokenDirectory: string
@@ -49,8 +54,8 @@ beforeEach(async () => {
       token: String(request.headers['x-panel-token'] ?? ''),
       body: await readBody(request)
     })
-    const { status, body, delayMs = 0 } = cannedResponse
-    setTimeout(() => response.writeHead(status).end(body), delayMs)
+    const { status, body, delayMs = 0, headers = {} } = cannedResponse
+    setTimeout(() => response.writeHead(status, headers).end(body), delayMs)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   serviceBaseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -190,6 +195,38 @@ describe('wecom drafts service', () => {
       { method: 'POST', url: '/api/drafts/draft_1.a-b/done', token: PANEL_TOKEN, body: '{}' }
     ])
     expect(await service.saveDraft({ id: 'draft-1' })).toMatchObject({ code: 'invalid-input' })
+  })
+
+  it('fetches only well-formed image file names and hands back a data URL of an image type', async () => {
+    const service = serviceWith()
+    const unsafeFileNames = [
+      '../panel-token.txt',
+      '..%2Fpanel-token.txt',
+      'a/b-20261207101500-1.png',
+      'a-20261207101500-1.svg',
+      'a-20261207101500-1.png\n',
+      'a-2026120710150-1.png',
+      null
+    ]
+    for (const fileName of unsafeFileNames) {
+      expect(await service.fetchImage({ fileName })).toMatchObject({ ok: false, code: 'invalid-input' })
+    }
+    expect(receivedRequests).toEqual([])
+
+    cannedResponse = { status: 200, body: 'PNGBYTES', headers: { 'Content-Type': 'image/png' } }
+    expect(await service.fetchImage({ fileName: '1688-20261207101500-1.png' })).toEqual({
+      ok: true,
+      data: `data:image/png;base64,${Buffer.from('PNGBYTES').toString('base64')}`
+    })
+    expect(receivedRequests).toEqual([
+      { method: 'GET', url: '/api/images/1688-20261207101500-1.png', token: PANEL_TOKEN, body: '' }
+    ])
+
+    cannedResponse = { status: 200, body: '<html>', headers: { 'Content-Type': 'text/html' } }
+    expect(await service.fetchImage({ fileName: '1688-20261207101500-1.png' })).toMatchObject({
+      ok: false,
+      code: 'service-error'
+    })
   })
 
   it("passes on the service's own reason for a refused send", async () => {
