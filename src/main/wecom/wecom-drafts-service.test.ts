@@ -209,7 +209,10 @@ describe('wecom drafts service', () => {
       null
     ]
     for (const fileName of unsafeFileNames) {
-      expect(await service.fetchImage({ fileName })).toMatchObject({ ok: false, code: 'invalid-input' })
+      expect(await service.fetchImage({ fileName })).toMatchObject({
+        ok: false,
+        code: 'invalid-input'
+      })
     }
     expect(receivedRequests).toEqual([])
 

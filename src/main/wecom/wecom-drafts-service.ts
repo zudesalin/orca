@@ -72,7 +72,9 @@ function toDraftMessages(rawDraft: unknown): WecomDraftMessage[] {
     const imageFileNames = Array.isArray(rawImageFileNames)
       ? rawImageFileNames.filter(isValidImageFileName)
       : []
-    messages.push(imageFileNames.length > 0 ? { receivedAt, text, imageFileNames } : { receivedAt, text })
+    messages.push(
+      imageFileNames.length > 0 ? { receivedAt, text, imageFileNames } : { receivedAt, text }
+    )
   }
   return messages.length > 0
     ? messages

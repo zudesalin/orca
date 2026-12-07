@@ -11,7 +11,8 @@ export const WECOM_DRAFTS_IPC_CHANNELS = [
 export const WECOM_DRAFT_ID_PATTERN = /^[A-Za-z0-9_.-]{1,120}$/
 
 /** The listener saves received images as `<conversationId>-<yyyyMMddHHmmss>-<n>.<ext>`. */
-export const WECOM_IMAGE_FILE_NAME_PATTERN = /^[A-Za-z0-9_]{1,80}-[0-9]{14}-[0-9]{1,3}\.(jpg|png|gif|webp)$/
+export const WECOM_IMAGE_FILE_NAME_PATTERN =
+  /^[A-Za-z0-9_]{1,80}-[0-9]{14}-[0-9]{1,3}\.(jpg|png|gif|webp)$/
 
 /** One message the other person sent; `receivedAt` is an ISO time with an offset. */
 export type WecomDraftMessage = {
