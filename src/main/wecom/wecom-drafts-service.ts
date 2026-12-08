@@ -10,7 +10,11 @@ import {
   type WecomDraftsFailureCode,
   type WecomDraftsResult
 } from '../../shared/wecom/wecom-drafts-contract'
-import { WECOM_SERVICE_CONFIG, type WecomServiceConfig } from './wecom-service-config'
+import {
+  findPanelTokenFilePath,
+  WECOM_SERVICE_CONFIG,
+  type WecomServiceConfig
+} from './wecom-service-config'
 
 export type WecomDraftsService = {
   listDrafts: () => Promise<WecomDraftsResult<WecomDraftList>>
@@ -129,10 +133,14 @@ export function createWecomDraftsService(
   config: WecomServiceConfig = WECOM_SERVICE_CONFIG
 ): WecomDraftsService {
   async function requestService(call: ServiceCall): Promise<WecomDraftsResult<Response>> {
-    let panelToken: string
-    try {
-      panelToken = (await readFile(config.tokenFilePath, 'utf8')).trim()
-    } catch {
+    const tokenFilePath = await findPanelTokenFilePath(config.botsDirectory)
+    const panelToken = tokenFilePath
+      ? await readFile(tokenFilePath, 'utf8').then(
+          (text) => text.trim(),
+          () => undefined
+        )
+      : undefined
+    if (panelToken === undefined) {
       return failure('token-unavailable', '读不到本地服务的口令文件，请确认企微监听服务已启动过')
     }
     if (!panelToken) {

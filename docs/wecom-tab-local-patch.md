@@ -40,6 +40,7 @@ tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-ac
 ## 行为约定
 
 - 口令只在 main 进程读取和使用，不进渲染层、不写日志；服务桥返回的内容里不含口令。
+- 口令文件每次请求都重新找：`~/.orca/bots/*/wecom-listener/panel-token.txt`，有多个时取修改时间最新的，所以 bot 目录叫什么都行。
 - draft id 不匹配 `^[A-Za-z0-9_.-]{1,120}$`（或是 `.`、`..`）一律拒绝，不发请求。
 - 发送是一键发送，没有二次确认；发送最长等 110 秒，超时提示「可能已发出，请到企微确认」。
 - 每 3 秒刷新；只在 bot 页右侧栏可见且窗口可见时轮询（角标要用，所以不限于企微 tab 打开时）。
@@ -78,4 +79,5 @@ bash config/scripts/wecom-local-build/resign-app.sh /Users/shally.xu/orca/wecom-
 - 官方包从 `https://github.com/stablyai/orca/releases/download/v<版本>/Orca-<版本>-arm64-mac.zip` 下载，核对发布页的 sha256；嫁接脚本会拒绝版本号与本仓库 `package.json` 不一致的官方包。
 - 嫁接只替换 `out/main`、`out/preload`、`out/renderer`，其余文件（CLI、原生助手、Orca Agents.app、node_modules）保持官方原样。
 - 重签不带 hardened runtime：自签名证书没有 Team ID，带上它主程序会加载不了 Electron Framework。
+- 发给别人的包用 ad-hoc 签名（`codesign --sign -`，按 `resign-app.sh` 的由内向外顺序），不用本机证书；嫁接底包从发布页下载并核对 `latest-mac.yml` 里的 sha512，不要用 /Applications 里已重签的包。
 - 签名后 app 和 `Orca Agents.app` 的身份要求都是 `identifier "com.stablyai.orca" and certificate leaf = H"3d9520dd…"`，只要证书不换，重编后系统授权不失效。

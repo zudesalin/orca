@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,8 +16,7 @@ type CannedResponse = {
 }
 
 let server: Server
-let tokenDirectory: string
-let tokenFilePath: string
+let botsDirectory: string
 let serviceBaseUrl: string
 let receivedRequests: ReceivedRequest[]
 let cannedResponse: CannedResponse
@@ -30,22 +29,30 @@ function readBody(request: IncomingMessage): Promise<string> {
   })
 }
 
-function serviceWith(overrides: { tokenFilePath?: string; serviceBaseUrl?: string } = {}) {
+function serviceWith(overrides: { botsDirectory?: string; serviceBaseUrl?: string } = {}) {
   return createWecomDraftsService({
     serviceBaseUrl,
-    tokenFilePath,
+    botsDirectory,
     defaultTimeoutMs: 200,
     sendTimeoutMs: 200,
     ...overrides
   })
 }
 
+async function writePanelToken(botName: string, token: string, modifiedAt: Date): Promise<void> {
+  const listenerDirectory = join(botsDirectory, botName, 'wecom-listener')
+  await mkdir(listenerDirectory, { recursive: true })
+  const tokenFilePath = join(listenerDirectory, 'panel-token.txt')
+  await writeFile(tokenFilePath, `${token}\n`)
+  await utimes(tokenFilePath, modifiedAt, modifiedAt)
+}
+
 beforeEach(async () => {
   receivedRequests = []
   cannedResponse = { status: 200, body: '{}' }
-  tokenDirectory = await mkdtemp(join(tmpdir(), 'wecom-drafts-'))
-  tokenFilePath = join(tokenDirectory, 'panel-token.txt')
-  await writeFile(tokenFilePath, `${PANEL_TOKEN}\n`)
+  botsDirectory = await mkdtemp(join(tmpdir(), 'wecom-drafts-'))
+  // A bot directory not named "ai": installs elsewhere pick their own name.
+  await writePanelToken('support-bot', PANEL_TOKEN, new Date())
   server = createServer(async (request, response) => {
     receivedRequests.push({
       method: request.method ?? '',
@@ -67,7 +74,7 @@ beforeEach(async () => {
 afterEach(async () => {
   server.closeAllConnections()
   await new Promise((resolve) => server.close(resolve))
-  await rm(tokenDirectory, { recursive: true, force: true })
+  await rm(botsDirectory, { recursive: true, force: true })
 })
 
 describe('wecom drafts service', () => {
@@ -259,8 +266,18 @@ describe('wecom drafts service', () => {
 
     const requestCountBefore = receivedRequests.length
     expect(
-      await serviceWith({ tokenFilePath: join(tokenDirectory, 'absent.txt') }).listDrafts()
+      await serviceWith({ botsDirectory: join(botsDirectory, 'absent') }).listDrafts()
     ).toMatchObject({ ok: false, code: 'token-unavailable' })
     expect(receivedRequests.length).toBe(requestCountBefore)
+  })
+
+  it('uses the newest panel token among several bots, rechecking on every call', async () => {
+    const service = serviceWith()
+    await writePanelToken('old-bot', 'stale-token', new Date(Date.now() - 60_000))
+    await service.listDrafts()
+    await writePanelToken('new-bot', 'fresh-token', new Date(Date.now() + 60_000))
+    await service.listDrafts()
+
+    expect(receivedRequests.map((request) => request.token)).toEqual([PANEL_TOKEN, 'fresh-token'])
   })
 })
