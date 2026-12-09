@@ -35,7 +35,7 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
         <div className="text-2xs text-muted-foreground">{WECOM_COPY.replyHeading}</div>
         <Textarea
           aria-label={WECOM_COPY.replyField}
-          className="min-h-24 resize-y px-2.5 text-xs md:text-xs"
+          className="min-h-24 resize-y"
           value={editedText ?? draft.draft}
           onFocus={() => beginWecomDraftEdit(draft.id)}
           onChange={(event) => changeWecomDraftText(draft.id, event.target.value)}

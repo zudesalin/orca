@@ -25,7 +25,10 @@ function loadWecomImage(fileName: string): Promise<string | null> {
     })
   fileNameToDataUrlRequestMap.set(fileName, request)
   if (fileNameToDataUrlRequestMap.size > MAX_CACHED_IMAGES) {
-    fileNameToDataUrlRequestMap.delete(fileNameToDataUrlRequestMap.keys().next().value as string)
+    const oldestFileName = fileNameToDataUrlRequestMap.keys().next().value
+    if (oldestFileName !== undefined) {
+      fileNameToDataUrlRequestMap.delete(oldestFileName)
+    }
   }
   return request
 }

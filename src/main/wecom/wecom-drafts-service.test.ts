@@ -1,6 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -58,7 +57,11 @@ beforeEach(async () => {
     setTimeout(() => response.writeHead(status, headers).end(body), delayMs)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  serviceBaseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const address = server.address()
+  if (typeof address !== 'object' || address === null) {
+    throw new Error('test server did not bind a TCP port')
+  }
+  serviceBaseUrl = `http://127.0.0.1:${address.port}`
 })
 
 afterEach(async () => {

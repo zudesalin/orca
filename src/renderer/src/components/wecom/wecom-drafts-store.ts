@@ -2,6 +2,7 @@
 // from them so a poll never overwrites what is being typed.
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type {
   WecomDraft,
   WecomDraftList,
@@ -47,13 +48,17 @@ const { getState, setState } = useWecomDraftsStore
 let localChangeEpoch = 0
 let isRefreshInFlight = false
 
+function isWecomDraftsResult<T>(value: unknown): value is WecomDraftsResult<T> {
+  return typeof value === 'object' && value !== null && 'ok' in value
+}
+
 async function callWecomBridge<T>(
   request: () => Promise<WecomDraftsResult<T>>
 ): Promise<WecomDraftsResult<T>> {
   try {
     const result: unknown = await request()
-    if (typeof result === 'object' && result !== null && 'ok' in result) {
-      return result as WecomDraftsResult<T>
+    if (isWecomDraftsResult<T>(result)) {
+      return result
     }
   } catch {
     // Falls through: a rejected invoke and a client without this bridge read the same to the owner.
@@ -236,15 +241,9 @@ export async function markWecomDraftDone(draftId: string): Promise<void> {
 }
 
 let activePollerCount = 0
-let refreshTimer: number | null = null
+let stopPolling: (() => void) | null = null
 
-function refreshWhileVisible(): void {
-  if (!document.hidden) {
-    void refreshWecomDrafts()
-  }
-}
-
-/** Refreshes every 3 seconds while any caller is active and the window is visible; one shared timer. */
+/** Refreshes every 3 seconds while any caller is active; one shared timer that pauses while hidden. */
 export function useWecomDraftsPolling(isActive: boolean): void {
   useEffect(() => {
     if (!isActive) {
@@ -252,16 +251,17 @@ export function useWecomDraftsPolling(isActive: boolean): void {
     }
     activePollerCount += 1
     if (activePollerCount === 1) {
-      document.addEventListener('visibilitychange', refreshWhileVisible)
-      refreshTimer = window.setInterval(refreshWhileVisible, REFRESH_INTERVAL_MS)
+      stopPolling = installWindowVisibilityInterval({
+        run: () => void refreshWecomDrafts(),
+        intervalMs: REFRESH_INTERVAL_MS,
+        slowWhileUnfocused: true
+      })
     }
-    refreshWhileVisible()
     return () => {
       activePollerCount -= 1
-      if (activePollerCount === 0 && refreshTimer !== null) {
-        document.removeEventListener('visibilitychange', refreshWhileVisible)
-        window.clearInterval(refreshTimer)
-        refreshTimer = null
+      if (activePollerCount === 0 && stopPolling) {
+        stopPolling()
+        stopPolling = null
       }
     }
   }, [isActive])

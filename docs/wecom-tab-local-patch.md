@@ -4,21 +4,21 @@
 
 ## 新增文件（独立模块，合并时不会冲突）
 
-| 位置                                                                     | 内容                                                             |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `src/shared/wecom/wecom-drafts-contract.ts`                              | IPC 频道名、草稿类型、结果类型、draft id 校验正则                |
-| `src/main/wecom/wecom-service-config.ts`                                 | **服务地址和口令文件路径的唯一配置处**，超时也在这里             |
-| `src/main/wecom/wecom-drafts-service.ts`                                 | 服务桥：读口令、带 `X-Panel-Token` 调本机服务、校验 id、整理返回 |
-| `src/main/wecom/wecom-drafts-ipc.ts`                                     | 注册 4 个 IPC 频道                                               |
-| `src/main/wecom/wecom-drafts-service.test.ts`                            | 服务桥单测                                                       |
-| `src/preload/api/wecom/wecom-drafts-api.ts`、`wecom-drafts-bridge.ts`    | `window.api.wecomDrafts` 的类型和实现                            |
-| `src/renderer/src/components/wecom/wecom-copy.ts`                        | 全部界面文案（中文，不进官方多语言目录）                         |
-| `src/renderer/src/components/wecom/wecom-conversations.ts`               | 按 conversationId 聚合、排序、时间格式化                         |
-| `src/renderer/src/components/wecom/wecom-drafts-store.ts`                | 状态、轮询、保存/复制/发送/已处理                                |
-| `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                     |
-| `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                   |
-| `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                       |
-| `src/renderer/src/components/wecom/WecomMessageImage.tsx`               | 来信图片缩略图（经 main 进程取图），点开复用 `PanZoomImageDialog` 看大图 |
+| 位置                                                                     | 内容                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `src/shared/wecom/wecom-drafts-contract.ts`                              | IPC 频道名、草稿类型、结果类型、draft id 校验正则                        |
+| `src/main/wecom/wecom-service-config.ts`                                 | **服务地址和口令文件路径的唯一配置处**，超时也在这里                     |
+| `src/main/wecom/wecom-drafts-service.ts`                                 | 服务桥：读口令、带 `X-Panel-Token` 调本机服务、校验 id、整理返回         |
+| `src/main/wecom/wecom-drafts-ipc.ts`                                     | 注册 4 个 IPC 频道                                                       |
+| `src/main/wecom/wecom-drafts-service.test.ts`                            | 服务桥单测                                                               |
+| `src/preload/api/wecom/wecom-drafts-api.ts`、`wecom-drafts-bridge.ts`    | `window.api.wecomDrafts` 的类型和实现                                    |
+| `src/renderer/src/components/wecom/wecom-copy.ts`                        | 全部界面文案（中文，不进官方多语言目录）                                 |
+| `src/renderer/src/components/wecom/wecom-conversations.ts`               | 按 conversationId 聚合、排序、时间格式化                                 |
+| `src/renderer/src/components/wecom/wecom-drafts-store.ts`                | 状态、轮询、保存/复制/发送/已处理                                        |
+| `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                             |
+| `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                           |
+| `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                               |
+| `src/renderer/src/components/wecom/WecomMessageImage.tsx`                | 来信图片缩略图（经 main 进程取图），点开复用 `PanZoomImageDialog` 看大图 |
 
 ## 挂载点（改了官方文件，合并时逐个核对）
 

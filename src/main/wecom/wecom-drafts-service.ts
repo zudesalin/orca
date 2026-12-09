@@ -43,10 +43,12 @@ function isValidDraftId(draftId: unknown): draftId is string {
   )
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function readField(source: unknown, field: string): unknown {
-  return typeof source === 'object' && source !== null
-    ? (source as Record<string, unknown>)[field]
-    : undefined
+  return isRecord(source) ? source[field] : undefined
 }
 
 function textField(source: unknown, field: string): string {
