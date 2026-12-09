@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createWecomDraftsService, type WecomDraftsService } from './wecom-drafts-service'
 
 const PANEL_TOKEN = 'secret-panel-token'
+// Fixed modification times keep "newest token" ordering independent of the clock.
+const TOKEN_MODIFIED_AT = new Date('2026-12-01T00:00:00Z')
+const STALE_TOKEN_MODIFIED_AT = new Date('2026-11-01T00:00:00Z')
+const FRESH_TOKEN_MODIFIED_AT = new Date('2027-01-01T00:00:00Z')
 
 type ReceivedRequest = { method: string; url: string; token: string; body: string }
 type CannedResponse = {
@@ -52,7 +56,7 @@ beforeEach(async () => {
   cannedResponse = { status: 200, body: '{}' }
   botsDirectory = await mkdtemp(join(tmpdir(), 'wecom-drafts-'))
   // A bot directory not named "ai": installs elsewhere pick their own name.
-  await writePanelToken('support-bot', PANEL_TOKEN, new Date())
+  await writePanelToken('support-bot', PANEL_TOKEN, TOKEN_MODIFIED_AT)
   server = createServer(async (request, response) => {
     receivedRequests.push({
       method: request.method ?? '',
@@ -273,9 +277,9 @@ describe('wecom drafts service', () => {
 
   it('uses the newest panel token among several bots, rechecking on every call', async () => {
     const service = serviceWith()
-    await writePanelToken('old-bot', 'stale-token', new Date(Date.now() - 60_000))
+    await writePanelToken('old-bot', 'stale-token', STALE_TOKEN_MODIFIED_AT)
     await service.listDrafts()
-    await writePanelToken('new-bot', 'fresh-token', new Date(Date.now() + 60_000))
+    await writePanelToken('new-bot', 'fresh-token', FRESH_TOKEN_MODIFIED_AT)
     await service.listDrafts()
 
     expect(receivedRequests.map((request) => request.token)).toEqual([PANEL_TOKEN, 'fresh-token'])

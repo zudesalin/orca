@@ -131,6 +131,8 @@ function seedWecomPanel({
     isSendToWecomEnabled: list.isSendToWecomEnabled,
     hasLoaded: true,
     loadError: result.ok ? null : result.error,
+    loadErrorCode: result.ok ? null : result.code,
+    isRefreshing: false,
     selectedConversationKey,
     editByDraftId: {},
     noteByDraftId: {},
@@ -225,7 +227,7 @@ export const serviceUnreachable = defineFixture({
   width: 350,
   setup: () =>
     seedWecomPanel({
-      list: PENDING,
+      list: { drafts: [], sentReplies: [], isSendToWecomEnabled: false },
       listResult: {
         ok: false,
         code: 'unreachable',
@@ -233,6 +235,20 @@ export const serviceUnreachable = defineFixture({
       }
     }),
   render: () => <PanelFrame width={350} />
+})
+
+export const serviceUnreachableWide = defineFixture({
+  width: 640,
+  setup: () =>
+    seedWecomPanel({
+      list: { drafts: [], sentReplies: [], isSendToWecomEnabled: false },
+      listResult: {
+        ok: false,
+        code: 'token-unavailable',
+        error: '读不到本地服务的口令文件，请确认企微监听服务已启动过'
+      }
+    }),
+  render: () => <PanelFrame width={640} />
 })
 
 function BotPageTabs({ pendingMessageCount }: { pendingMessageCount: number }): React.JSX.Element {

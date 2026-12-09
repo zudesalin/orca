@@ -6,6 +6,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import type {
   WecomDraft,
   WecomDraftList,
+  WecomDraftsFailureCode,
   WecomDraftsResult,
   WecomSentReply
 } from '../../../../shared/wecom/wecom-drafts-contract'
@@ -24,6 +25,9 @@ type WecomDraftsState = {
   isSendToWecomEnabled: boolean
   hasLoaded: boolean
   loadError: string | null
+  /** Why the listener cannot be read: a missing token or unreachable port means "not connected". */
+  loadErrorCode: WecomDraftsFailureCode | null
+  isRefreshing: boolean
   selectedConversationKey: string | null
   editByDraftId: Record<string, WecomDraftEdit>
   noteByDraftId: Record<string, WecomDraftNote>
@@ -36,6 +40,8 @@ export const useWecomDraftsStore = create<WecomDraftsState>(() => ({
   isSendToWecomEnabled: false,
   hasLoaded: false,
   loadError: null,
+  loadErrorCode: null,
+  isRefreshing: false,
   selectedConversationKey: null,
   editByDraftId: {},
   noteByDraftId: {},
@@ -83,6 +89,8 @@ function applyDraftList(list: WecomDraftList): void {
     isSendToWecomEnabled: list.isSendToWecomEnabled,
     hasLoaded: true,
     loadError: null,
+    loadErrorCode: null,
+    isRefreshing: false,
     editByDraftId: keepKeys(state.editByDraftId, liveDraftIds),
     noteByDraftId: keepKeys(state.noteByDraftId, liveDraftIds),
     sendingDraftIds: keepKeys(state.sendingDraftIds, liveDraftIds)
@@ -94,6 +102,7 @@ export async function refreshWecomDrafts(): Promise<void> {
     return
   }
   isRefreshInFlight = true
+  setState({ isRefreshing: true })
   const epochAtStart = localChangeEpoch
   try {
     const result = await callWecomBridge(() => window.api.wecomDrafts.list())
@@ -103,10 +112,11 @@ export async function refreshWecomDrafts(): Promise<void> {
     if (result.ok) {
       applyDraftList(result.data)
     } else {
-      setState({ loadError: result.error })
+      setState({ loadError: result.error, loadErrorCode: result.code, isRefreshing: false })
     }
   } finally {
     isRefreshInFlight = false
+    setState({ isRefreshing: false })
   }
 }
 

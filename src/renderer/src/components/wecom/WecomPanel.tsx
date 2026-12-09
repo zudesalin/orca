@@ -1,7 +1,7 @@
 // The bot page's WeCom tab: private chats listed by person, each opening its messages and drafted replies.
 // Two columns from 560px of panel width; below that the list and the conversation take turns.
 import { useEffect, useMemo, useRef } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, RefreshCw, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import {
@@ -14,6 +14,7 @@ import { WECOM_COPY } from './wecom-copy'
 import { WecomDraftCard } from './WecomDraftCard'
 import { WecomSentReplyCard } from './WecomSentReplyCard'
 import {
+  refreshWecomDrafts,
   selectWecomConversation,
   useWecomDraftsPolling,
   useWecomDraftsStore
@@ -21,6 +22,8 @@ import {
 
 const PANE_HEAD = 'flex min-h-10 shrink-0 items-center gap-2 border-b border-border px-3 py-2'
 const PLACEHOLDER = 'px-4 py-12 text-center text-xs text-muted-foreground'
+const STATUS_PILL =
+  'ml-auto shrink-0 rounded-full border border-status-warning-border bg-status-warning-background px-1.5 py-0.5 text-2xs leading-4 text-status-warning-text'
 
 function WecomContactRow({
   conversation,
@@ -64,11 +67,44 @@ function WecomContactRow({
   )
 }
 
+function WecomPanelStatus({
+  heading,
+  body,
+  reason,
+  isRetrying,
+  onRetry
+}: {
+  heading: string
+  body: string
+  reason: string | null
+  isRetrying: boolean
+  onRetry: () => void
+}): React.JSX.Element {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-5 py-8 text-center">
+      <Unplug className="size-8 text-muted-foreground" aria-hidden />
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold">{heading}</h2>
+        <p className="max-w-xs text-xs leading-5 text-muted-foreground">{body}</p>
+        {reason === null ? null : (
+          <p className="max-w-xs text-2xs leading-4 text-muted-foreground">{reason}</p>
+        )}
+      </div>
+      <Button type="button" variant="outline" size="sm" className="mt-1" onClick={onRetry}>
+        <RefreshCw className={isRetrying ? 'animate-spin' : undefined} />
+        {WECOM_COPY.retryConnection}
+      </Button>
+    </div>
+  )
+}
+
 export default function WecomPanel(): React.JSX.Element {
   useWecomDraftsPolling(true)
   const drafts = useWecomDraftsStore((state) => state.drafts)
   const hasLoaded = useWecomDraftsStore((state) => state.hasLoaded)
   const loadError = useWecomDraftsStore((state) => state.loadError)
+  const loadErrorCode = useWecomDraftsStore((state) => state.loadErrorCode)
+  const isRefreshing = useWecomDraftsStore((state) => state.isRefreshing)
   const selectedConversationKey = useWecomDraftsStore((state) => state.selectedConversationKey)
   const sentReplies = useWecomDraftsStore((state) => state.sentReplies)
   const conversations = useMemo(
@@ -96,6 +132,31 @@ export default function WecomPanel(): React.JSX.Element {
       pendingDraftsRef.current?.scrollIntoView({ block: 'start' })
     }
   }, [openConversationKey])
+
+  // The listener either is not installed on this machine or not running: say so instead of an empty list.
+  // Drafts already shown stay usable; the banner above them reports the dropped connection.
+  const isNotConnected =
+    conversations.length === 0 &&
+    (loadErrorCode === 'token-unavailable' ||
+      loadErrorCode === 'unreachable' ||
+      loadErrorCode === 'timeout')
+  if (isNotConnected) {
+    return (
+      <div className="@container flex min-h-0 flex-1 flex-col bg-background text-foreground">
+        <div className={PANE_HEAD}>
+          <span className="truncate text-sm font-semibold">{WECOM_COPY.tabName}</span>
+          <span className={STATUS_PILL}>{WECOM_COPY.notConnectedStatus}</span>
+        </div>
+        <WecomPanelStatus
+          heading={WECOM_COPY.notConnectedHeading}
+          body={WECOM_COPY.notConnectedBody}
+          reason={loadError}
+          isRetrying={isRefreshing}
+          onRetry={() => void refreshWecomDrafts()}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col bg-background text-foreground">
@@ -133,9 +194,11 @@ export default function WecomPanel(): React.JSX.Element {
                 />
               ))}
             </div>
-          ) : hasLoaded ? (
-            <div className={PLACEHOLDER}>{WECOM_COPY.noPendingDrafts}</div>
-          ) : null}
+          ) : (
+            <div className={PLACEHOLDER}>
+              {hasLoaded ? WECOM_COPY.noPendingDrafts : WECOM_COPY.connecting}
+            </div>
+          )}
         </section>
         <section
           aria-label={selectedConversation?.senderName}
