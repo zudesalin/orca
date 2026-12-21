@@ -1,6 +1,11 @@
 import {
   DECISIVE_PROBE_TIMEOUT_MS,
-  livenessProbeFrame,
+  HIGH_LATENCY_LIVENESS_IDLE_MS,
+  HIGH_LATENCY_LIVENESS_PROBE_TIMEOUT_MS,
+  HIGH_LATENCY_MISSED_PROBE_LIMIT,
+  livenessProbeFrame
+} from '../rpc/rpc-session-liveness-probe'
+import {
   RpcSessionLivenessWatchdog,
   type RpcSessionIdentity
 } from '../rpc/rpc-session-liveness-watchdog'
@@ -24,9 +29,10 @@ export function createMobileRelayLivenessWatchdog(args: {
     // A link silent past the request timeout carries no reply the phone still awaits.
     isLinkBusy: (framesArrived, silentMs) =>
       framesArrived || (silentMs < args.requestTimeoutMs && args.hasWrittenPending()),
-    idleProbeMs: 15_000,
-    probeTimeoutMs: 4_000,
-    missedProbeLimit: 2,
+    // Relay crosses DERP edges with multi-second RTT spikes; keep idle checks tolerant like Tailscale.
+    idleProbeMs: HIGH_LATENCY_LIVENESS_IDLE_MS,
+    probeTimeoutMs: HIGH_LATENCY_LIVENESS_PROBE_TIMEOUT_MS,
+    missedProbeLimit: HIGH_LATENCY_MISSED_PROBE_LIMIT,
     voluntaryProbeMinIntervalMs: 10_000,
     sendProbe: (_identity, id) => args.isConnected() && args.sendFrame(livenessProbeFrame(id)),
     onTimeout: (evidence) =>

@@ -3,7 +3,10 @@ import { setKeptBotsRevoked } from '../../bots/kept-server-bot-listings'
 import { processDeviceStore } from '../../device-store/device-store'
 import { connect } from '../rpc/direct-rpc-connect'
 import type { RpcClient } from '../rpc/rpc-client-contract'
-import { createStableLogicalRpcClient } from './stable-logical-rpc-client'
+import {
+  createStableLogicalRpcClient,
+  type StableLogicalRpcClient
+} from './stable-logical-rpc-client'
 import type { ConnectionLogSink } from '../../diagnostics/connection/connection-log-types'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import { directPathForEndpoint } from '../relay/mobile-direct-endpoint-probe'
@@ -16,7 +19,9 @@ import {
 } from '../../host-descriptors/direct-pairing-installations'
 import { clearPersistedHostInstallation } from '../../host-descriptors/host-descriptor-persistence'
 import { isTailscaleEndpoint } from '../../../../src/shared/remote-runtime/remote-runtime-tailscale-hint'
-import { createUndialableDirectClient, skipsDirectEndpoint } from './undialable-direct-endpoint'
+import { createUndialableDirectClient } from './undialable-direct-endpoint'
+import { hostDirectEndpointCandidates } from './host-direct-endpoints'
+import { recordHostGoodPath } from './host-path-memory'
 import { readvertiseOnPageChange } from './mobile-runtime-capability-negotiation'
 import { watchHostDeviceKeyMigration } from '../../pairing/mobile-host-device-key-migration'
 import { prepareMobileDeviceKeyAuthSession } from '../encryption/mobile-device-key-auth-session'
@@ -24,17 +29,27 @@ import { prepareMobileDeviceKeyAuthSession } from '../encryption/mobile-device-k
 export function openHostLogicalClient(
   host: HostProfile,
   onLog: ConnectionLogSink,
-  options?: { previouslyConnected?: boolean }
+  options?: { previouslyConnected?: boolean; preferredDirectEndpoint?: string | null }
 ): RpcClient {
+  const candidates = hostDirectEndpointCandidates(host, options?.preferredDirectEndpoint)
+  const initialEndpoint = candidates[0] ?? host.endpoint
+  let logical: StableLogicalRpcClient | null = null
   // Keep app-visible RPC/subscription identity stable while replacing physical sockets.
   // Web runs no relay supervisor, so it must keep dialing whatever endpoint it has.
-  const logical = createStableLogicalRpcClient(
-    Platform.OS !== 'web' && skipsDirectEndpoint(host)
+  const session =
+    Platform.OS !== 'web' && candidates.length === 0
       ? createUndialableDirectClient()
-      : connect(host.endpoint, host.deviceToken, host.publicKeyB64, {
+      : connect(initialEndpoint, host.deviceToken, host.publicKeyB64, {
           onLog,
           hostId: host.id,
           previouslyConnected: options?.previouslyConnected,
+          directEndpoints: candidates.slice(1),
+          onEndpointConnected: (endpoint) => {
+            logical?.setDirectPath(directPathForEndpoint(endpoint))
+            if (Platform.OS !== 'web') {
+              void recordHostGoodPath(host.id, 'direct', endpoint)
+            }
+          },
           prepareDeviceKeyAuth:
             Platform.OS === 'web'
               ? undefined
@@ -44,14 +59,16 @@ export function openHostLogicalClient(
                     allowDeviceKey,
                     deviceToken: host.deviceToken
                   })
-        }),
-    directPathForEndpoint(host.endpoint)
-  )
+        })
+  logical = createStableLogicalRpcClient(session, directPathForEndpoint(initialEndpoint))
   if (Platform.OS === 'web') {
     return logical
   }
 
-  setHostReachesOffLan(host.id, host.relay !== undefined || isTailscaleEndpoint(host.endpoint))
+  setHostReachesOffLan(
+    host.id,
+    host.relay !== undefined || candidates.some((endpoint) => isTailscaleEndpoint(endpoint))
+  )
   setHostUsesRelay(host.id, host.relay !== undefined)
   const endpointLifecycle = startMobileEndpointLifecycle(logical, host, onLog)
   let wasBackgrounded = AppState.currentState === 'background'

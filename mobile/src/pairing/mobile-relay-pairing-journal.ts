@@ -5,6 +5,7 @@ import type {
   PairingRelay,
   PairingOffer
 } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { PAIRING_DIRECT_ENDPOINTS_MAX } from '../../../src/shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
 import { hashRelayCredential } from '../../../src/shared/remote-runtime/relay/relay-credential-hash'
 
 const Base64Url32ByteSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -19,6 +20,7 @@ export const MobileRelayPairingJournalMetadataSchema = z
         id: z.string().min(1),
         name: z.string().min(1),
         endpoint: z.string().min(1),
+        directEndpoints: z.array(z.string().min(1)).max(PAIRING_DIRECT_ENDPOINTS_MAX).optional(),
         publicKeyB64: z.string().min(1),
         lastConnected: z.number().int().nonnegative()
       })
@@ -85,6 +87,13 @@ export function createMobileRelayPairingJournal(args: {
         id: args.hostId,
         name: args.hostName,
         endpoint: args.offer.endpoint,
+        ...(args.offer.directEndpoints && args.offer.directEndpoints.length > 1
+          ? {
+              directEndpoints: [
+                ...new Set([...args.offer.directEndpoints, args.offer.endpoint])
+              ].slice(0, PAIRING_DIRECT_ENDPOINTS_MAX)
+            }
+          : {}),
         publicKeyB64: args.offer.publicKeyB64,
         lastConnected: args.now ?? Date.now()
       },

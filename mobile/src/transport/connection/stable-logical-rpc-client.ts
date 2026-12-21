@@ -16,17 +16,9 @@ import { isRpcDeliveryUnknown } from '../rpc/rpc-delivery-ambiguity'
 import { LogicalClientCutoverError } from './logical-client-cutover-error'
 import { LogicalClientSuspendedError } from './logical-client-suspended-error'
 import { attachLogicalSubscription } from '../rpc/rpc-client-terminal-subscription'
+import type { LogicalSubscriptionRecord as SubscriptionRecord } from './logical-client-subscription-record'
 
 export type MobileConnectionPath = 'lan' | 'tailscale' | 'relay'
-
-type SubscriptionRecord = {
-  method: string
-  params: unknown
-  listener: (result: unknown) => void
-  options?: Parameters<RpcClient['subscribe']>[3]
-  disposePhysical: (() => void) | null
-  cancelled: boolean
-}
 
 export type StableLogicalRpcClient = RpcClient & {
   migrateTo(
@@ -39,6 +31,8 @@ export type StableLogicalRpcClient = RpcClient & {
   ): Promise<void>
   suspendActiveSession(): void
   getActivePath(): MobileConnectionPath
+  // A direct session that rotated to another address updates its physical path in place.
+  setDirectPath(path: Exclude<MobileConnectionPath, 'relay'>): void
   // The path the user is waiting on while migration or scheduled recovery is active.
   getPendingPath(): MobileConnectionPath | null
   setRecoveryPath(path: MobileConnectionPath | null, attempt?: number): void
@@ -154,6 +148,7 @@ export function createStableLogicalRpcClient(
     },
 
     getState: () => state,
+    getActiveEndpoint: () => activeSession.getActiveEndpoint?.() ?? null,
     getReconnectAttempt: () => connectionPath.reconnectAttempt(activeSession.getReconnectAttempt()),
     getLastConnectedAt: () => activeSession.getLastConnectedAt(),
     getLastInboundAt: () => activeSession.getLastInboundAt?.() ?? null,
@@ -277,6 +272,13 @@ export function createStableLogicalRpcClient(
     },
 
     getActivePath: () => activePath,
+    setDirectPath: (path) => {
+      if (activePath === 'relay' || activePath === path) {
+        return
+      }
+      activePath = path
+      connectionPath.notify()
+    },
     // Clear pending path when the previous session recovers mid-dial.
     getPendingPath: () => connectionPath.pending(),
     setRecoveryPath: (path, attempt) => connectionPath.setRecovery(path, attempt),

@@ -27,17 +27,22 @@ export function isVirtualBridgeInterface(name: string, hasDefaultRoute?: boolean
 }
 
 // Share QR and picker selection to avoid advertising a different address. Bridges remain manually selectable.
-// Tunnels are a last resort (a phone on the same VPN can still dial one).
+// Same-Wi-Fi LAN wins first, then Tailscale for phones off the LAN, then other tunnels as a last resort.
 // Undefined omits direct addressing: Relay carries its own invite, while LAN-only pairing refuses.
-export function selectAutoAdvertisedPairingAddress(
+export function selectAutoAdvertisedPairingAddresses(
   interfaces: readonly PairingNetworkInterface[]
-): string | undefined {
+): string[] {
   const advertisable = interfaces.filter(
     (iface) => !isVirtualBridgeInterface(iface.name, iface.hasDefaultRoute)
   )
-  return (
-    advertisable.find((iface) => iface.tailscale)?.address ??
-    advertisable.find((iface) => !iface.tunnel)?.address ??
-    advertisable[0]?.address
-  )
+  const lan = advertisable.filter((iface) => !iface.tailscale && !iface.tunnel)
+  const tailscale = advertisable.filter((iface) => iface.tailscale)
+  const tunnel = advertisable.filter((iface) => iface.tunnel && !iface.tailscale)
+  return [...new Set([...lan, ...tailscale, ...tunnel].map((iface) => iface.address))]
+}
+
+export function selectAutoAdvertisedPairingAddress(
+  interfaces: readonly PairingNetworkInterface[]
+): string | undefined {
+  return selectAutoAdvertisedPairingAddresses(interfaces)[0]
 }

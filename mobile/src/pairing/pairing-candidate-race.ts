@@ -29,18 +29,28 @@ function isRefusedReply(reply: RpcResponse): boolean {
 }
 
 export type PairingCandidatePath = 'direct' | 'relay'
+export type PairingDirectTier = 'lan' | 'tailscale'
 
 export type PairingCandidate = {
   path: PairingCandidatePath
   client: PairingCandidateClient
+  tier?: PairingDirectTier
+  endpoint?: string
 }
 
 export type PairingCandidateWinner = PairingCandidate & {
   status: HostStatusReply | null
 }
 
+export class PairingStageTimeoutError extends Error {
+  constructor(tier?: PairingDirectTier) {
+    super(tier ? `${tier} pairing path timed out` : 'pairing path timed out')
+  }
+}
+
 export function racePairingCandidates(
-  candidates: readonly PairingCandidate[]
+  candidates: readonly PairingCandidate[],
+  options: { timeoutMs?: number; tier?: PairingDirectTier } = {}
 ): Promise<PairingCandidateWinner> {
   return new Promise((resolve, reject) => {
     const successes: PairingCandidateWinner[] = []
@@ -48,12 +58,35 @@ export function racePairingCandidates(
     let codeRejected = false
     let settled = false
     let selectionQueued = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const closeAll = (except?: PairingCandidateClient): void => {
+      for (const candidate of candidates) {
+        if (candidate.client !== except) {
+          candidate.client.close()
+        }
+      }
+    }
+    if (options.timeoutMs !== undefined) {
+      timer = setTimeout(() => {
+        if (settled) {
+          return
+        }
+        settled = true
+        closeAll()
+        reject(new PairingStageTimeoutError(options.tier))
+      }, options.timeoutMs)
+    }
     for (const candidate of candidates) {
       void hostStatusProbe.request(candidate.client).then(
         (reply) => {
+          if (settled) {
+            candidate.client.close()
+            return
+          }
           if (!hostAnsweredStatusProbe(reply)) {
             failures++
             codeRejected ||= isRefusedReply(reply)
+            candidate.client.close()
             rejectIfFinished()
             return
           }
@@ -69,16 +102,18 @@ export function racePairingCandidates(
               return
             }
             settled = true
-            const winner = successes.find(({ path }) => path === 'direct') ?? successes[0]!
-            for (const loser of candidates) {
-              if (loser.client !== winner.client) {
-                loser.client.close()
-              }
+            if (timer) {
+              clearTimeout(timer)
             }
+            const winner = successes.find(({ path }) => path === 'direct') ?? successes[0]!
+            closeAll(winner.client)
             resolve(winner)
           })
         },
         (error: unknown) => {
+          if (settled) {
+            return
+          }
           failures++
           codeRejected ||= isRefusedError(error)
           rejectIfFinished()
@@ -89,6 +124,10 @@ export function racePairingCandidates(
     function rejectIfFinished(): void {
       if (!settled && failures === candidates.length && successes.length === 0) {
         settled = true
+        if (timer) {
+          clearTimeout(timer)
+        }
+        closeAll()
         reject(
           codeRejected
             ? new PairingCodeRejectedError()

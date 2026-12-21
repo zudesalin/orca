@@ -1,4 +1,4 @@
-import { DECISIVE_PROBE_TIMEOUT_MS } from './rpc-session-liveness-watchdog'
+import { DECISIVE_PROBE_TIMEOUT_MS } from './rpc-session-liveness-probe'
 import type { RpcClient } from './rpc-client-contract'
 
 // A reply this late, with nothing heard meanwhile, means a silently dead connection (a sleeping desktop still reads connected); probe now, not after the idle watchdog, and keep asking until it settles.

@@ -9,7 +9,7 @@ type ConnectWaiter = {
 }
 
 type ConnectionStateOptions = {
-  endpoint: string
+  getEndpoint: () => string
   initialListener?: (state: ConnectionState) => void
   getReconnectAttempt: () => number
   isClosed: () => boolean
@@ -49,7 +49,7 @@ export class RpcClientConnectionState {
       to: next,
       dweltMs,
       attempt: this.options.getReconnectAttempt(),
-      endpoint: redactSocketEndpoint(this.options.endpoint)
+      endpoint: redactSocketEndpoint(this.options.getEndpoint())
     })
     if (next === 'connected') {
       this.lastConnectedAt = Date.now()

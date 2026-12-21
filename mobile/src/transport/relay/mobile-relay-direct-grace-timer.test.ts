@@ -10,6 +10,7 @@ function createTimer(
   options: {
     initialState?: ConnectionState
     lastGoodPathWasDirectHere?: () => Promise<boolean>
+    directFallbackGraceMs?: number
     now?: () => number
   } = {}
 ) {
@@ -22,6 +23,9 @@ function createTimer(
       lastGoodPathWasDirectHere,
       recordGoodPath,
       directUnavailable: false,
+      ...(options.directFallbackGraceMs !== undefined
+        ? { directFallbackGraceMs: options.directFallbackGraceMs }
+        : {}),
       ...(options.now ? { now: options.now } : {})
     }),
     {
@@ -78,6 +82,25 @@ describe('MobileRelayDirectGraceTimer cold-start and reconciliation invariants',
       expect(knownDirect.dialRelay).toHaveBeenCalledTimes(1)
     } finally {
       knownDirect.timer.stop()
+    }
+  })
+
+  it('waits the full direct fallback budget before dialing Relay on any network', async () => {
+    vi.useFakeTimers()
+    const { timer, dialRelay } = createTimer({
+      initialState: 'reconnecting',
+      directFallbackGraceMs: 8_000,
+      lastGoodPathWasDirectHere: async () => false
+    })
+    try {
+      await timer.loadLastGoodPath()
+      expect(timer.holdsRelayForDirect()).toBe(true)
+      await vi.advanceTimersByTimeAsync(7_999)
+      expect(dialRelay).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(dialRelay).toHaveBeenCalledTimes(1)
+    } finally {
+      timer.stop()
     }
   })
 

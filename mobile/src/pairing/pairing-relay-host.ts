@@ -10,12 +10,16 @@ export function directHost(
   offer: PairingOffer,
   hostId: string,
   name: string,
-  lastConnected: number
+  lastConnected: number,
+  selectedEndpoint?: string
 ): HostProfile {
+  const endpoint = selectedEndpoint ?? offer.endpoint
+  const directEndpoints = rememberedDirectEndpoints(offer, endpoint)
   return {
     id: hostId,
     name,
-    endpoint: offer.endpoint,
+    endpoint,
+    ...(directEndpoints.length > 1 ? { directEndpoints } : {}),
     deviceToken: offer.deviceToken,
     publicKeyB64: offer.publicKeyB64,
     lastConnected
@@ -24,10 +28,35 @@ export function directHost(
 
 export function relayHost(
   journal: MobileRelayPairingJournal,
-  relay: MobileRelayEndpoint
+  relay: MobileRelayEndpoint,
+  selectedEndpoint?: string
 ): HostProfile {
   const host = journal.metadata.host
-  return { ...host, deviceToken: journal.secrets.deviceToken, relay }
+  const endpoint = selectedEndpoint ?? host.endpoint
+  const directEndpoints = rememberedDirectEndpoints(
+    {
+      endpoint: host.endpoint,
+      directEndpoints: host.directEndpoints
+    },
+    endpoint
+  )
+  return {
+    ...host,
+    endpoint,
+    ...(directEndpoints.length > 1 ? { directEndpoints } : {}),
+    deviceToken: journal.secrets.deviceToken,
+    relay
+  }
+}
+
+/** The successful pairing endpoint becomes the preferred reconnect target, with the other tiers behind it. */
+export function rememberedDirectEndpoints(
+  offer: { endpoint: string; directEndpoints?: readonly string[] },
+  selectedEndpoint: string
+): string[] {
+  return [
+    ...new Set([selectedEndpoint, ...(offer.directEndpoints ?? []), offer.endpoint].filter(Boolean))
+  ]
 }
 
 export function assertCommittedInstall(

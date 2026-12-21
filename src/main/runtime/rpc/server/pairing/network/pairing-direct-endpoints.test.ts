@@ -21,7 +21,7 @@ function ipv4(address: string, mac = '3c:22:fb:12:34:56'): NetworkInterfaceInfo 
 }
 
 describe('createPairingDirectEndpointsReader', () => {
-  it('lists LAN and other tunnels alongside the Tailscale address the QR picks', async () => {
+  it('lists LAN first, then the Tailscale address and other tunnels', async () => {
     // Windows Tailscale and VPN adapters have no hardware address.
     osMock.interfaces = {
       'Wi-Fi': [ipv4('192.168.1.5')],
@@ -33,10 +33,10 @@ describe('createPairingDirectEndpointsReader', () => {
       async () => new Set<string>()
     )
 
-    // Phones on Relay dial the other path from this list, so both must be in it.
+    // Phones dial this list in order, so LAN comes before Tailscale and other tunnels.
     expect(await read()).toEqual([
-      'ws://100.101.1.2:6768',
       'ws://192.168.1.5:6768',
+      'ws://100.101.1.2:6768',
       'ws://10.8.0.2:6768'
     ])
   })

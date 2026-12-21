@@ -89,9 +89,10 @@ describe('pairing direct candidate', () => {
     expect(events).not.toContain('direct-dial')
   })
 
-  it('races a LAN endpoint with Relay, and dials loopback at once without Relay', async () => {
+  it('tries LAN direct before Relay and dials loopback at once without Relay', async () => {
     const lan = await pair({ endpoint: 'ws://192.168.1.10:6800', relay: true })
-    expect(lan.events.slice(0, 2)).toEqual(['direct-dial', 'relay-dial'])
+    expect(lan.events[0]).toBe('direct-dial')
+    expect(lan.events.indexOf('direct-probe')).toBeLessThan(lan.events.indexOf('relay-dial'))
     const simulator = await pair({ endpoint: 'ws://127.0.0.1:6800', relay: false })
     expect(simulator.events[0]).toBe('direct-dial')
   })

@@ -13,6 +13,8 @@ export type MobileEndpointSupervisorDependencies = {
   openDirect: () => RpcClient
   directPath: Exclude<MobileConnectionPath, 'relay'>
   directProbeTimeoutMs: number
+  /** How long Relay waits while direct candidates (LAN then Tailscale) are tried before dialing. */
+  directFallbackGraceMs?: number
   /** The stored direct endpoint can never answer (link-local), so never probe a return to it. */
   directUnavailable?: boolean
   openRelay: (
@@ -26,7 +28,7 @@ export type MobileEndpointSupervisorDependencies = {
   writeBundle: (bundle: MobileRelayCredentialBundle) => Promise<void>
   setRelayRouting: (hostId: string, relay: MobileRelayEndpoint) => Promise<void>
   lastGoodPathWasDirectHere: (hostId: string) => Promise<boolean>
-  recordGoodPath: (hostId: string, path: HostGoodPath) => Promise<void>
+  recordGoodPath: (hostId: string, path: HostGoodPath, directEndpoint?: string) => Promise<void>
   readLocalNetwork: () => Promise<string | null>
   /** The phone moved to another network (deduped by fingerprint; repeated nudges on one network don't count). */
   onNetworkMoved?: () => void

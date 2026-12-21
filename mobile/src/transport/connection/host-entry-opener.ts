@@ -7,6 +7,7 @@ import {
 } from '../../diagnostics/connection/persisted-connection-log-store'
 import { loadHosts } from '../../host-catalog/host-store'
 import { openHostLogicalClient } from './host-logical-client'
+import { lastGoodDirectEndpointHere } from './host-path-memory'
 import type { HostClientOpenRegistry } from './host-client-open-registry'
 import type { HostOpenRetryScheduler } from './host-open-retry-scheduler'
 import type { RpcClient } from '../rpc/rpc-client-contract'
@@ -115,8 +116,13 @@ export async function openHostClientEntry(
     let client: RpcClient
     try {
       recordConnectionClientSessionStart(hostId)
+      const preferredDirectEndpoint = await lastGoodDirectEndpointHere(hostId).catch(() => null)
+      if (!isCurrent() || !isWanted()) {
+        return null
+      }
       client = openHostLogicalClient(host, (entry) => connectionLogStore.append(hostId, entry), {
-        previouslyConnected: state.previouslyConnectedHosts.has(hostId)
+        previouslyConnected: state.previouslyConnectedHosts.has(hostId),
+        preferredDirectEndpoint
       })
     } catch {
       failCurrentOpen('client-construction')

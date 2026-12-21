@@ -16,6 +16,7 @@ export type ConnectionDiagnosticCode =
   | 'socket-closed'
   | 'liveness-timeout'
   | 'retry-scheduled'
+  | 'direct-endpoint-fallback'
   | 'relay-dial-failed'
   | 'relay-session-failed'
   | 'relay-connected'

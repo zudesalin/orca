@@ -7,6 +7,7 @@ import { NODE_PLATFORM_NAMES } from '../transport/connection/mobile-runtime-host
 import { salvagedOptional } from '../../../src/shared/validation/zod-salvage'
 import type { HostMachine } from '../../../src/shared/execution-host/host-machine-line'
 import { HostMachineSchema } from '../transport/hosts/host-status-reply-schema'
+import { PAIRING_DIRECT_ENDPOINTS_MAX } from '../../../src/shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
 
 export type HostProfile = {
   id: string
@@ -21,6 +22,8 @@ export type HostProfile = {
   // Last verified store identity from status.get, retained offline across restarts.
   lastKnownInstallationId?: string
   endpoint: string
+  /** Ordered direct fallbacks from pairing (LAN, then Tailscale) for reconnect reuse. */
+  directEndpoints?: string[]
   /**
    * Who chose `endpoint`: 'host' once the desktop lists it as one of its own addresses, so it may follow
    * the desktop when that address goes away; 'manual' after Edit Host, never rewritten. Absent means not
@@ -59,12 +62,17 @@ const directEndpointOriginField = salvagedOptional(
   'directEndpointOrigin',
   z.enum(['host', 'manual'])
 ).optional()
+const directEndpointsField = salvagedOptional(
+  'directEndpoints',
+  z.array(z.string().min(1)).max(PAIRING_DIRECT_ENDPOINTS_MAX)
+).optional()
 
 export const HostProfileSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   ...hostNameIdentityFields,
   endpoint: z.string().min(1),
+  directEndpoints: directEndpointsField,
   directEndpointOrigin: directEndpointOriginField,
   deviceToken: z.string().min(1),
   publicKeyB64: z.string().min(1),
@@ -78,6 +86,7 @@ export const StoredHostProfileSchema = z.object({
   name: z.string().min(1),
   ...hostNameIdentityFields,
   endpoint: z.string().min(1),
+  directEndpoints: directEndpointsField,
   directEndpointOrigin: directEndpointOriginField,
   publicKeyB64: z.string().min(1),
   lastConnected: z.number().finite()

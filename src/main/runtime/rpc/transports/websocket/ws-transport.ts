@@ -38,8 +38,8 @@ const WEBSOCKET_TRANSPORT_MAX_TCP_CONNECTIONS = WEBSOCKET_TRANSPORT_MAX_CONNECTI
 
 const PRE_AUTH_TIMEOUT_MS = 10_000
 
-// Background phones leave half-opens without FIN; 15s probes plus consecutive misses bound ~2h OS cleanup to ~60s (STA-3320).
-const HEARTBEAT_INTERVAL_MS = 15_000
+// Background phones leave half-opens without FIN; 30s probes plus 6 consecutive misses absorb slow DERP/Tailscale links while bounding ~2h OS cleanup to ~3 min (STA-3320).
+export const HEARTBEAT_INTERVAL_MS = 30_000
 
 export type WebSocketTransportOptions = {
   host: string

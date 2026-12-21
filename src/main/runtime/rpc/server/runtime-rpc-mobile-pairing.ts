@@ -97,11 +97,13 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
       return this.createMobilePairingOfferSerial(offerArgs, this.mobilePairingOfferGeneration)
     }
     const address = args.address ?? null
+    const addresses = args.addresses ? JSON.stringify(args.addresses) : null
     const rotate = args.rotate === true
     const inFlight = this.mobileRelayPairingOfferInFlight
     if (
       inFlight?.generation === this.mobilePairingOfferGeneration &&
       inFlight.address === address &&
+      inFlight.addresses === addresses &&
       inFlight.reach === reach &&
       inFlight.createdByDeviceId === args.createdByDeviceId &&
       (inFlight.rotate || !rotate)
@@ -122,6 +124,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     this.mobileRelayPairingOfferInFlight = {
       generation,
       address,
+      addresses,
       reach,
       rotate,
       createdByDeviceId: args.createdByDeviceId,

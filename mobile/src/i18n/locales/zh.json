@@ -252,7 +252,7 @@
       "predictiveEchoStyle": "预测文本样式"
     },
     "pairing": {
-      "connectTimedOut": "你的电脑在 {{seconds}} 秒内没有响应",
+      "connectTimedOut": "已尝试局域网、Tailscale 和中继，{{seconds}} 秒内电脑均未响应。请确认手机和电脑在同一 Wi-Fi 或都已登录 Tailscale，然后使用新配对码重试。",
       "codeExpired": "此配对码已过期或已被使用，请在电脑上显示新的配对码"
     }
   },

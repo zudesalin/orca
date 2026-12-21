@@ -1,5 +1,5 @@
-import { classifyRemotePairingHostname } from '../../../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import { openAuthenticatedDirectEndpoint } from './mobile-direct-endpoint-probe'
+import { connectTimeoutMsForEndpoint } from '../rpc/direct-endpoint-timeouts'
 import type { MobileEndpointHysteresis } from '../connection/mobile-endpoint-hysteresis'
 import { isDirectMeaningfullyFaster, sampleRoundTripMs } from './mobile-direct-path-latency'
 import type { RpcClient } from '../rpc/rpc-client-contract'
@@ -10,15 +10,10 @@ const DIRECT_PROBE_INTERVAL_MS = 15_000
 // After a network change the relay redial holds the mutex for about a second.
 const ARRIVAL_BLOCKED_RETRY_MS = 500
 
-// A private-address host authenticates well inside 4 s, and a longer bound only holds the probe mutex while away.
-// Tailscale, public and custom hosts can cross a slow internet route, so they keep the socket's own 12 s.
+// A private-address host authenticates well inside 3 s, Tailscale within one DERP round trip (5 s),
+// and public/custom hosts keep the socket's own 12 s.
 export function directProbeTimeoutMsForEndpoint(endpoint: string): number {
-  try {
-    const kind = classifyRemotePairingHostname(new URL(endpoint).hostname)
-    return kind === 'lan' || kind === 'loopback' ? 4_000 : 12_000
-  } catch {
-    return 12_000
-  }
+  return connectTimeoutMsForEndpoint(endpoint)
 }
 
 export class DirectReturnProbe {
@@ -150,7 +145,8 @@ export class DirectReturnProbe {
       // Migration owns the candidate, including closing it if cutover is canceled.
       successful = null
       try {
-        await this.hooks.migrate(candidate, this.deps.directPath, () => this.stopped)
+        const path = candidate.getActivePath?.() ?? this.deps.directPath
+        await this.hooks.migrate(candidate, path, () => this.stopped)
       } catch (error) {
         if (this.stopped) {
           return

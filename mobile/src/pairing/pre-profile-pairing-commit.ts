@@ -71,6 +71,7 @@ export async function commitDirectPairingResult(args: {
   client: PairingCandidateClient
   status: HostStatusReply | null
   journalId?: string
+  selectedEndpoint?: string
   log: PairingRelayLogger
   isDisposed: () => boolean
   dependencies: PairingCommitDependencies
@@ -92,7 +93,10 @@ export async function commitDirectPairingResult(args: {
   })
   assertPairingActive(args.isDisposed)
   await commitPairedHostWithDeviceKey({
-    host: { ...directHost(args.offer, args.hostId, args.hostName, args.now), deviceToken },
+    host: {
+      ...directHost(args.offer, args.hostId, args.hostName, args.now, args.selectedEndpoint),
+      deviceToken
+    },
     registeredKey,
     activateDeviceKey: args.dependencies.activateDeviceKey,
     savePairedHost: args.dependencies.savePairedHost
@@ -112,6 +116,7 @@ export async function commitRelayPairingResult(args: {
   relay: MobileRelayEndpoint
   client: PairingCandidateClient
   status: HostStatusReply | null
+  selectedDirectEndpoint?: string
   log: PairingRelayLogger
   isDisposed: () => boolean
   dependencies: PairingCommitDependencies
@@ -141,7 +146,7 @@ export async function commitRelayPairingResult(args: {
     promotePairingJournalCredential({ journal: updatedJournal, installed: args.installed })
   )
   await commitPairedHostWithDeviceKey({
-    host: relayHost(updatedJournal, args.relay),
+    host: relayHost(updatedJournal, args.relay, args.selectedDirectEndpoint),
     registeredKey,
     activateDeviceKey: args.dependencies.activateDeviceKey,
     savePairedHost: args.dependencies.savePairedHost

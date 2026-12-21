@@ -1,5 +1,5 @@
 import { isTailscaleEndpoint } from '../../../../src/shared/remote-runtime/remote-runtime-tailscale-hint'
-import type { LivenessTimeoutEvidence } from '../../transport/rpc/rpc-session-liveness-watchdog'
+import type { LivenessTimeoutEvidence } from '../../transport/rpc/rpc-session-liveness-probe'
 import type {
   ConnectionLogEntry,
   ConnectionLogLevel,
@@ -9,13 +9,17 @@ import type {
 
 export class DirectConnectionLog {
   private sequence = 0
-  private readonly path: MobileConnectionDiagnosticPath
+  private readonly readEndpoint: () => string
 
   constructor(
-    endpoint: string,
+    endpoint: string | (() => string),
     private readonly sink?: ConnectionLogSink
   ) {
-    this.path = isTailscaleEndpoint(endpoint) ? 'tailscale' : 'lan'
+    this.readEndpoint = typeof endpoint === 'function' ? endpoint : () => endpoint
+  }
+
+  private currentPath(): MobileConnectionDiagnosticPath {
+    return isTailscaleEndpoint(this.readEndpoint()) ? 'tailscale' : 'lan'
   }
 
   emit = (
@@ -31,7 +35,7 @@ export class DirectConnectionLog {
       message,
       detail,
       ...evidence,
-      path: evidence?.path ?? this.path
+      path: evidence?.path ?? this.currentPath()
     })
   }
 

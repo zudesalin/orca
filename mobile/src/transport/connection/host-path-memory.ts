@@ -3,7 +3,7 @@ import { getIpAddressAsync, getNetworkStateAsync, NetworkStateType } from 'expo-
 
 export type HostGoodPath = 'direct' | 'relay'
 
-type HostPathRecord = { path: HostGoodPath; fingerprint: string }
+type HostPathRecord = { path: HostGoodPath; fingerprint: string; directEndpoint?: string }
 
 const STORAGE_KEY_PREFIX = 'orca:host-path:v1:'
 
@@ -21,13 +21,44 @@ export async function lastGoodPathWasDirectHere(hostId: string): Promise<boolean
   }
 }
 
-export async function recordHostGoodPath(hostId: string, path: HostGoodPath): Promise<void> {
+// The direct address that last answered on the network the phone is on now, so reconnect tries it first.
+export async function lastGoodDirectEndpointHere(hostId: string): Promise<string | null> {
+  try {
+    const [stored, fingerprint] = await Promise.all([
+      AsyncStorage.getItem(storageKey(hostId)),
+      readNetworkFingerprint()
+    ])
+    const record = parseRecord(stored)
+    return record?.path === 'direct' && record.fingerprint === fingerprint && record.directEndpoint
+      ? record.directEndpoint
+      : null
+  } catch {
+    return null
+  }
+}
+
+export async function recordHostGoodPath(
+  hostId: string,
+  path: HostGoodPath,
+  directEndpoint?: string
+): Promise<void> {
   try {
     const fingerprint = await readNetworkFingerprint()
     if (fingerprint === null) {
       return
     }
-    const record: HostPathRecord = { path, fingerprint }
+    const existing = parseRecord(await AsyncStorage.getItem(storageKey(hostId)))
+    // A path-only direct record (e.g. a return probe before cutover) keeps the endpoint already known here.
+    const rememberedEndpoint =
+      directEndpoint ??
+      (path === 'direct' && existing?.path === 'direct' && existing.fingerprint === fingerprint
+        ? existing.directEndpoint
+        : undefined)
+    const record: HostPathRecord = {
+      path,
+      fingerprint,
+      ...(rememberedEndpoint ? { directEndpoint: rememberedEndpoint } : {})
+    }
     await AsyncStorage.setItem(storageKey(hostId), JSON.stringify(record))
   } catch {
     // A lost record only costs the next cold start a relay dial alongside direct.
@@ -80,19 +111,32 @@ function parseRecord(stored: string | null): HostPathRecord | null {
   if (!stored) {
     return null
   }
-  const value: unknown = JSON.parse(stored)
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('path' in value) ||
-    !('fingerprint' in value)
-  ) {
+  try {
+    const value: unknown = JSON.parse(stored)
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('path' in value) ||
+      !('fingerprint' in value)
+    ) {
+      return null
+    }
+    const { path, fingerprint, directEndpoint } = value as {
+      path: unknown
+      fingerprint: unknown
+      directEndpoint?: unknown
+    }
+    if ((path !== 'direct' && path !== 'relay') || typeof fingerprint !== 'string') {
+      return null
+    }
+    return {
+      path,
+      fingerprint,
+      ...(typeof directEndpoint === 'string' && directEndpoint.length > 0 ? { directEndpoint } : {})
+    }
+  } catch {
     return null
   }
-  const { path, fingerprint } = value
-  return (path === 'direct' || path === 'relay') && typeof fingerprint === 'string'
-    ? { path, fingerprint }
-    : null
 }
 
 function storageKey(hostId: string): string {

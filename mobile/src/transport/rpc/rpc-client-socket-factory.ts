@@ -2,6 +2,7 @@ import type { PairedE2EEFramingPolicy } from '../../../../src/shared/remote-runt
 import { createDirectE2EEFramingPolicy } from '../encryption/direct-e2ee-framing-policy'
 import { publicKeyFromBase64 } from '../encryption/e2ee'
 import { RpcClientSocketSession } from './rpc-client-socket-session'
+import { connectTimeoutMsForEndpoint } from './direct-endpoint-timeouts'
 import { redactSocketEndpoint } from '../../diagnostics/connection/socket-event-debug'
 import type { ConnectionLogEmitter } from '../../diagnostics/connection/connection-log-types'
 import type { ConnectionState } from '../connection/connection-state'
@@ -9,7 +10,7 @@ import type { PrepareMobileDeviceKeyAuth } from '../encryption/mobile-device-key
 import type { RpcResponse } from './rpc-wire-types'
 
 type SocketFactoryOptions = {
-  endpoint: string
+  getEndpoint: () => string
   deviceToken: string
   serverPublicKeyB64: string
   prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
@@ -45,11 +46,12 @@ export class RpcClientSocketFactory {
 
   open(): RpcClientSocketSession {
     const now = Date.now()
+    const endpoint = this.options.getEndpoint()
     const lastConnectedAt = this.options.getLastConnectedAt()
     this.constructionCount++
     console.log('[net] openConnection', {
       attempt: this.options.getReconnectAttempt(),
-      endpoint: redactSocketEndpoint(this.options.endpoint),
+      endpoint: redactSocketEndpoint(endpoint),
       wsCount: this.constructionCount,
       msSinceLastConnected: lastConnectedAt !== null ? now - lastConnectedAt : null,
       msSinceLastClose: this.lastSocketClosedAt !== null ? now - this.lastSocketClosedAt : null,
@@ -61,10 +63,11 @@ export class RpcClientSocketFactory {
       this.options.getReconnectAttempt() > 0
         ? `Reconnecting (attempt ${this.options.getReconnectAttempt() + 1})`
         : 'Opening WebSocket',
-      redactSocketEndpoint(this.options.endpoint)
+      redactSocketEndpoint(endpoint)
     )
     return new RpcClientSocketSession({
-      endpoint: this.options.endpoint,
+      endpoint,
+      connectTimeoutMs: connectTimeoutMsForEndpoint(endpoint),
       deviceToken: this.options.deviceToken,
       serverPublicKeyB64: this.options.serverPublicKeyB64,
       prepareDeviceKeyAuth: this.options.prepareDeviceKeyAuth,

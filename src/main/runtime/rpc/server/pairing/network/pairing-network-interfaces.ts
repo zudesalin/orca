@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os'
 import {
   isVirtualBridgeInterface,
-  selectAutoAdvertisedPairingAddress
+  selectAutoAdvertisedPairingAddresses
 } from '../../../../../../shared/remote-runtime/pairing/pairing-address-auto-selection'
 import { isLinkLocalAddress } from '../../../../../../shared/network/link-local-address'
 import { isPairingWildcardHostname } from '../../../../../../shared/network/pairing-url'
@@ -126,16 +126,14 @@ export async function getPairingNetworkInterfaces(
 
 function rankInterface(iface: NetworkInterface, usbTetherNames: ReadonlySet<string>): number {
   const { name, address, hasDefaultRoute, tunnel } = iface
-  if (iface.tailscale) {
-    return 0
-  }
-  // Adapter class before family: real, then tunnels and USB tethers (one VPN or one phone can dial
-  // them), then bridges (never auto-advertised).
-  const classRank = isVirtualBridgeInterface(name, hasDefaultRoute)
-    ? 4
-    : tunnel || usbTetherNames.has(name)
-      ? 2
-      : 0
+  // Adapter groups keep LAN ahead of Tailscale ahead of other tunnels and bridges (never auto-advertised).
+  const classRank = iface.tailscale
+    ? 6
+    : isVirtualBridgeInterface(name, hasDefaultRoute)
+      ? 12
+      : tunnel || usbTetherNames.has(name)
+        ? 9
+        : 0
   // The default-route adapter is the one the LAN reaches; it wins ties within its class.
   const defaultRouteBonus = hasDefaultRoute ? 0.5 : 0
   return classRank + (address.includes(':') ? 2 : 1) - defaultRouteBonus
@@ -157,17 +155,25 @@ export function pinnedListenerAddress(listenerHost: string): string | null | und
   return classifyRemotePairingHostname(canonical) === 'loopback' ? null : host
 }
 
+export async function getDefaultPairingAddresses(
+  listenerHost: string,
+  getDefaultRouteInterfaceNames: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
+): Promise<string[]> {
+  const pinned = pinnedListenerAddress(listenerHost)
+  if (pinned === null) {
+    return []
+  }
+  if (pinned !== undefined) {
+    return [pinned]
+  }
+  return selectAutoAdvertisedPairingAddresses(
+    await getPairingNetworkInterfaces(listenerHost, getDefaultRouteInterfaceNames)
+  )
+}
+
 export async function getDefaultPairingAddress(
   listenerHost: string,
   getDefaultRouteInterfaceNames: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
 ): Promise<string | null> {
-  const pinned = pinnedListenerAddress(listenerHost)
-  if (pinned !== undefined) {
-    return pinned
-  }
-  return (
-    selectAutoAdvertisedPairingAddress(
-      await getPairingNetworkInterfaces(listenerHost, getDefaultRouteInterfaceNames)
-    ) ?? null
-  )
+  return (await getDefaultPairingAddresses(listenerHost, getDefaultRouteInterfaceNames))[0] ?? null
 }

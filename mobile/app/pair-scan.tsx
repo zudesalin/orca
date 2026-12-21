@@ -53,8 +53,8 @@ import {
 import { triggerError, triggerSelection, triggerSuccess } from '../src/platform/haptics/haptics'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
-// Bound initial pairing at ~25s (one connect timeout plus retry) so broken routes show an actionable error/log; live RPC retries indefinitely.
-const PAIRING_OVERALL_TIMEOUT_MS = 25_000
+// Bound initial pairing at ~40s (LAN 3s + Tailscale 5s + Relay 20s + provisioning) so broken routes show an actionable error/log; live RPC retries indefinitely.
+const PAIRING_OVERALL_TIMEOUT_MS = 40_000
 
 export default function PairScanScreen() {
   const styles = useThemedStyles(pairScanStylesSheet)

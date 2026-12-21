@@ -77,6 +77,7 @@ export type PairingOfferUnavailable = {
 
 export type MobilePairingOfferArgs = {
   address?: string | null
+  addresses?: readonly string[] | null
   connectionMode?: MobilePairingConnectionMode
   name?: string
   rotate?: boolean
@@ -116,6 +117,7 @@ export type MobileRelayPairingOfferInFlight = {
   generation: number
   createdByDeviceId: string | undefined
   address: string | null
+  addresses: string | null
   reach: RuntimePairingReach
   rotate: boolean
   request: Promise<MobilePairingOffer>

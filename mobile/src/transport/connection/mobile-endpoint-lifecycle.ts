@@ -23,11 +23,14 @@ import {
 } from './host-path-memory'
 import { upgradeDirectMobileRelay } from '../relay/mobile-relay-direct-upgrade'
 import { directPathForEndpoint } from '../relay/mobile-direct-endpoint-probe'
-import { directProbeTimeoutMsForEndpoint } from '../relay/mobile-direct-return-probe'
 import { MobileRelayDirectUpgradeController } from '../relay/mobile-relay-direct-upgrade-controller'
 import { defaultCancelTimer, defaultScheduleTimer } from '../../platform/timer-scheduler'
 import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
-import { skipsDirectEndpoint } from './undialable-direct-endpoint'
+import { hostDirectEndpointCandidates } from './host-direct-endpoints'
+import {
+  directEndpointsConnectBudgetMs,
+  orderDirectEndpoints
+} from '../rpc/direct-endpoint-timeouts'
 import {
   createHostDirectEndpointFollower,
   type HostDirectEndpointFollower
@@ -148,6 +151,29 @@ function openHostDirect(host: HostProfile, endpoint: string, onLog: ConnectionLo
   })
 }
 
+function openHostDirectCandidates(
+  host: HostProfile,
+  endpoints: readonly string[],
+  onLog: ConnectionLogSink
+) {
+  const ordered = orderDirectEndpoints(endpoints)
+  return connect(ordered[0] ?? host.endpoint, host.deviceToken, host.publicKeyB64, {
+    onLog,
+    hostId: host.id,
+    directEndpoints: ordered.slice(1),
+    prepareDeviceKeyAuth: (allowDeviceKey) =>
+      prepareMobileDeviceKeyAuthSession({
+        hostId: host.id,
+        allowDeviceKey,
+        deviceToken: host.deviceToken
+      })
+  })
+}
+
+function directCandidatesFor(host: HostProfile, savedEndpoint: string): string[] {
+  return hostDirectEndpointCandidates({ ...host, endpoint: savedEndpoint }, savedEndpoint)
+}
+
 function createSupervisor(
   logical: StableLogicalRpcClient,
   host: HostProfile,
@@ -156,16 +182,27 @@ function createSupervisor(
   onLog: ConnectionLogSink
 ): MobileEndpointSupervisor {
   return new MobileEndpointSupervisor(logical, host.id, relay, {
-    openDirect: () => openHostDirect(host, directEndpoints.directEndpoint(), onLog),
+    openDirect: () => {
+      const candidates = directCandidatesFor(host, directEndpoints.directEndpoint())
+      return openHostDirectCandidates(host, candidates, onLog)
+    },
     // Getters: each return probe reads the saved endpoint, which follows a moved desktop.
     get directPath() {
       return directPathForEndpoint(directEndpoints.directEndpoint())
     },
     get directProbeTimeoutMs() {
-      return directProbeTimeoutMsForEndpoint(directEndpoints.directEndpoint())
+      return directEndpointsConnectBudgetMs(
+        directCandidatesFor(host, directEndpoints.directEndpoint())
+      )
     },
     get directUnavailable() {
-      return skipsDirectEndpoint({ ...host, endpoint: directEndpoints.directEndpoint() })
+      return directCandidatesFor(host, directEndpoints.directEndpoint()).length === 0
+    },
+    // Try every direct route (LAN then Tailscale) before falling back to Relay.
+    get directFallbackGraceMs() {
+      return directEndpointsConnectBudgetMs(
+        directCandidatesFor(host, directEndpoints.directEndpoint())
+      )
     },
     openRelay: (relay, credential, confirmReqId, onHostCloseReason) =>
       connectMobileRelayRpcSession({
