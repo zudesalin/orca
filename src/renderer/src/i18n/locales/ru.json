@@ -37122,7 +37122,8 @@
       "selected_few": "{{count}} из {{total}}",
       "selected_many": "{{count}} из {{total}}",
       "selected_other": "{{count}} из {{total}}"
-    }
+    },
+    "memberOnOtherFilesystem": "«{{member}}» находится на {{memberPlace}}, но папка этого рабочего пространства расположена на {{rootPlace}}, где его checkout не будет работать. Выберите папку рабочих пространств на {{memberPlace}} в настройках этого проекта или исключите «{{member}}», затем повторите попытку."
   },
   "hosts": {
     "relayedWsl": {

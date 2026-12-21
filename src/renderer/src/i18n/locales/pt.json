@@ -36402,7 +36402,8 @@
       "selected_one": "{{count}} de {{total}}",
       "selected_many": "{{count}} de {{total}}",
       "selected_other": "{{count}} de {{total}}"
-    }
+    },
+    "memberOnOtherFilesystem": "“{{member}}” está em {{memberPlace}}, mas a pasta deste espaço de trabalho está em {{rootPlace}}, onde o checkout dele não funcionaria. Escolha uma pasta de espaços de trabalho em {{memberPlace}} nas configurações deste projeto ou deixe “{{member}}” de fora e tente novamente."
   },
   "orchestration": {
     "progressNote": {
