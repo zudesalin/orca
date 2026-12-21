@@ -107,6 +107,8 @@ async function botChatHoldingMail(quit: Quit = 'idle') {
     new Promise((resolve) => delivery().deliverForHandle(MAILBOX, undefined, resolve))
 
   current.adapter.steeringMode = () => 'queue'
+  const owed = current.host.deps.queuedAgentMessageOwed
+  current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   const message = database.insertMessage({
     from: 'term_other_bot',
     to: MAILBOX,
@@ -116,8 +118,6 @@ async function botChatHoldingMail(quit: Quit = 'idle') {
   })
   await deliverOnce()
   expect((await current.drafts()).map((card) => card.state)).toEqual(['waiting'])
-  const owed = current.host.deps.queuedAgentMessageOwed
-  current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   if (quit === 'stopped') {
     // What a person's Stop records; a quit records none.
     await current.journal().appendStopEvent({ reason: 'user-stop' }, child.fence)

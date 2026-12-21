@@ -264,9 +264,7 @@ export async function dispatchClaudeMessage(
     try {
       input.signal?.throwIfAborted()
       input.onInputPreparation?.()
-      let steers =
-        session.translator?.openTurnHasInputWork === true &&
-        input.body.from?.orchestration?.message !== 'mail-notice'
+      let steers = session.translator?.openTurnHasInputWork === true
       if (steers) {
         await waitForPromiseWithSignal(
           backgroundClaudeWorkForSteer(session, input, logger),

@@ -13,6 +13,8 @@ import {
   type QueuedMessageTestRig
 } from '../../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from '../../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
+import { structuredAgentsDeclaringNothing } from '../../../../../native-chat/agent-session-wire/providers/testing/structured-agent-session-adapter-router.test-fixture'
+import { CODEX_STRUCTURED_AGENT } from '../../../../../codex/structured/launch/codex-structured-agent-definition'
 import { createRootDispatch } from '../../../../orchestration/db/root-dispatch-test-fixture'
 import { OrchestrationStructuredMailboxPointerDelivery } from '../../../../orchestration/mailbox/structured-pointer/structured-mailbox-pointer-delivery'
 import { createStructuredMailboxPointerHost } from '../../../../orchestration/mailbox/structured-pointer/structured-mailbox-pointer-host'
@@ -301,6 +303,89 @@ describe('orchestration.send --interrupt (chat workers)', () => {
     await eventually(() => {
       expect(lastDispatchedText(rig!)).toContain('Follow up')
     })
+    expect(rig.interruptTurn).not.toHaveBeenCalled()
+    expect(rig.cancelTurn).not.toHaveBeenCalled()
+  })
+
+  it('interjects ordinary mail into a running chat without --interrupt', async () => {
+    const queueOnlyCodex = {
+      ...CODEX_STRUCTURED_AGENT,
+      capabilities: { ...CODEX_STRUCTURED_AGENT.capabilities, steering: 'queue' as const }
+    }
+    rig = await createQueuedMessageTestRig({
+      restartable: true,
+      hostDeps: { agents: structuredAgentsDeclaringNothing([queueOnlyCodex]) }
+    })
+    setStructuredAgentSessionHost(rig.host)
+    const { db, runtime, ctx } = harness.setup()
+
+    const task = db.createTask({ spec: 'long chat task' })
+    const dispatch = createRootDispatch(db, task.id, CHAT_ASSIGNEE)
+    const mailbox = `dispatch:${dispatch.id}`
+    const { unsub } = wireStructuredDelivery(db, runtime, rig, mailbox)
+    cleanups.push(unsub)
+    const working = await rig.workingSend()
+    await rig.settleAccepted(working, 'working')
+    await providerTurn(rig, working, 'running')
+    await eventually(() =>
+      expect(rig!.host.readStatusSummary(HOST_TEST_SESSION)?.status).toBe('working')
+    )
+
+    const receipt = await harness.call(
+      'orchestration.send',
+      {
+        from: 'term_coord',
+        to: mailbox,
+        subject: 'Interject',
+        body: 'Change course now.'
+      },
+      ctx
+    )
+    expect(receipt).toMatchObject({ message: { id: expect.any(String) } })
+
+    await eventually(() => {
+      const dispatched = rig!.dispatch.mock.calls.map((call) => JSON.stringify(call[0]?.body ?? ''))
+      expect(
+        dispatched.some((text) => text.includes('Interject') && text.includes('Change course now.'))
+      ).toBe(true)
+    })
+    expect(rig.interruptTurn).not.toHaveBeenCalled()
+    expect(rig.cancelTurn).not.toHaveBeenCalled()
+    await providerTurn(rig, working, 'completed')
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(
+      rig.dispatch.mock.calls.filter((call) =>
+        JSON.stringify(call[0]?.body ?? '').includes('Change course now.')
+      )
+    ).toHaveLength(1)
+  })
+
+  it('delivers ordinary mail to an idle chat as its next turn', async () => {
+    rig = await createQueuedMessageTestRig()
+    setStructuredAgentSessionHost(rig.host)
+    const { db, runtime, ctx } = harness.setup()
+    const task = db.createTask({ spec: 'idle chat task' })
+    const dispatch = createRootDispatch(db, task.id, CHAT_ASSIGNEE)
+    const mailbox = `dispatch:${dispatch.id}`
+    const { unsub } = wireStructuredDelivery(db, runtime, rig, mailbox)
+    cleanups.push(unsub)
+
+    const receipt = await harness.call(
+      'orchestration.send',
+      {
+        from: 'term_coord',
+        to: mailbox,
+        subject: 'Follow up',
+        body: 'Please check this.'
+      },
+      ctx
+    )
+    expect(receipt).toMatchObject({ message: { id: expect.any(String) } })
+    await eventually(() => {
+      expect(lastDispatchedText(rig!)).toContain('Follow up')
+      expect(lastDispatchedText(rig!)).toContain('Please check this.')
+    })
+    expect(rig.dispatch.mock.calls.at(-1)?.[0]?.liveTurnId).toBeUndefined()
     expect(rig.interruptTurn).not.toHaveBeenCalled()
     expect(rig.cancelTurn).not.toHaveBeenCalled()
   })
