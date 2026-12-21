@@ -38,6 +38,7 @@ export async function preflightWorkerLaunchMode(
         preferences: AgentLaunchPreferences | undefined
         receipt: OrchestrationWorkerLaunchReceipt
       }
+      inheritedLaunchPreferences?: boolean
       warning?: string
     }
   }
@@ -57,7 +58,7 @@ export async function preflightWorkerLaunchMode(
   const settled = settleWorkerLaunchPreferencesForMode(
     args.agent,
     args.reopensTerminal ? 'terminal' : mode.mode,
-    args.params.inheritedLaunchPreferences,
+    args.resolvedLaunch.inheritedLaunchPreferences ?? args.params.inheritedLaunchPreferences,
     args.resolvedLaunch.launch,
     args.resolvedLaunch.warning
   )

@@ -62,6 +62,7 @@ export async function startLocalWorker(args: LocalWorkerStartRequest): Promise<u
     createsWorktree,
     existingWorktree,
     reopensTerminal: followUp?.reopensTerminal,
+    callerSession,
     targetLabel,
     runtime,
     resolveTarget: async () =>

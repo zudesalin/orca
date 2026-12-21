@@ -18,6 +18,7 @@ import {
 } from '../../rpc/methods/orchestration/worker/start/launch/worker-launch-preferences'
 import { callRemoteStartWithRetryLaunchFallback } from '../../rpc/methods/orchestration/worker/start/worker-retry-launch-defaults'
 import { validateFederatedWorkerStartPlacement } from '../../rpc/methods/orchestration/worker/start/launch/worker-start-validation'
+import { applyBotChatLaunchDefaults } from '../../rpc/methods/orchestration/worker/start/launch/worker-bot-chat-launch-defaults'
 import { resolveFederatedWorkerStartBudgets } from '../../rpc/methods/orchestration/worker/start/launch/worker-start-budgets'
 import { startingDispatchCreator } from '../../rpc/methods/orchestration/runs/dispatch-creator'
 import {
@@ -68,6 +69,11 @@ export async function startFederatedWorker(args: FederatedWorkerStartRequest): P
   const createsWorktree = createMode !== undefined
   assertWorkerLaunchPreferencesCreateTerminal(params)
   validateFederatedWorkerStartPlacement(params, createsWorktree)
+  const { params: launchParams } = await applyBotChatLaunchDefaults({
+    runtime,
+    caller: args.callerSession,
+    params
+  })
   const server = await runtime.resolveOrchestrationWorkerServer(params.on as string)
   const pairingFence = { expectedEnvironmentPairingRevision: server.pairingRevision }
   const budgets = resolveFederatedWorkerStartBudgets(params.timeoutMs)
@@ -93,7 +99,7 @@ export async function startFederatedWorker(args: FederatedWorkerStartRequest): P
     )
   }
   const launchPlan = resolveFederatedWorkerLaunchPreferences({
-    params,
+    params: launchParams,
     createsWorktree,
     capabilities: status.capabilities,
     serverName: server.name
@@ -167,8 +173,8 @@ export async function startFederatedWorker(args: FederatedWorkerStartRequest): P
   try {
     const called = await callRemoteStartWithRetryLaunchFallback({
       ...launchPlan,
-      inherited: params.inheritedLaunchPreferences,
-      retryWorktree: { ...params, effectsApplied: true },
+      inherited: launchParams.inheritedLaunchPreferences,
+      retryWorktree: { ...launchParams, effectsApplied: true },
       onFallback: (dropped) => {
         launch = dropped.requestedLaunch
         warning = joinWorkerStartWarnings(dropped.warning, childWarning)
