@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import {
   PAIRING_DEVICE_TOKEN_MAX_CHARACTERS,
+  PAIRING_DIRECT_ENDPOINTS_MAX,
   PAIRING_ENDPOINT_MAX_CHARACTERS,
   PAIRING_PUBLIC_KEY_MAX_CHARACTERS,
   PAIRING_RELAY_URL_MAX_CHARACTERS
@@ -77,6 +78,11 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
     .object({
       v: z.literal(PAIRING_OFFER_VERSION),
       endpoint: z.string().min(1).max(PAIRING_ENDPOINT_MAX_CHARACTERS),
+      // Ordered direct fallbacks (LAN then Tailscale); endpoint stays the primary for older phones.
+      directEndpoints: z
+        .array(z.string().min(1).max(PAIRING_ENDPOINT_MAX_CHARACTERS))
+        .max(PAIRING_DIRECT_ENDPOINTS_MAX)
+        .optional(),
       deviceToken: z.string().min(1).max(PAIRING_DEVICE_TOKEN_MAX_CHARACTERS),
       // Pairing pins the Curve25519 key; verify relayHostId from its decoded bytes later.
       publicKeyB64: z.string().min(1).max(PAIRING_PUBLIC_KEY_MAX_CHARACTERS),

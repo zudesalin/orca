@@ -19,13 +19,18 @@ export type PairingOfferPrerequisites =
   | {
       available: true
       endpoint: string
+      directEndpoints: string[]
       publicKeyB64: string
       deviceRegistry: DeviceRegistry
     }
 
 export function validatePairingOfferPrerequisites(
   host: PairingOfferPrerequisitesHost,
-  args: { address?: string | null; createdByDeviceId?: string }
+  args: {
+    address?: string | null
+    addresses?: readonly string[] | null
+    createdByDeviceId?: string
+  }
 ): PairingOfferPrerequisites {
   if (host.pairingInitializationFailure) {
     return host.pairingInitializationFailure
@@ -42,9 +47,30 @@ export function validatePairingOfferPrerequisites(
   if (!host.e2eePublicKey) {
     return pairingUnavailable('e2ee_key_unavailable', E2EE_KEY_UNAVAILABLE_GUIDANCE)
   }
-  const advertised = resolveAdvertisedPairingEndpoint(host.webSocketEndpoint, args.address)
-  if (!advertised.ok) {
-    return pairingUnavailable(advertised.reason, advertised.guidance)
+  const requested = [
+    ...(args.address ? [args.address] : []),
+    ...(args.addresses ?? []).filter((address) => address.trim().length > 0)
+  ]
+  const resolved: string[] = []
+  for (const [index, address] of (requested.length > 0 ? requested : [null]).entries()) {
+    const advertised = resolveAdvertisedPairingEndpoint(host.webSocketEndpoint, address)
+    if (!advertised.ok) {
+      // The primary address failing is fatal; skip a stale secondary interface so others stay usable.
+      if (index === 0 || requested.length === 0) {
+        return pairingUnavailable(advertised.reason, advertised.guidance)
+      }
+      continue
+    }
+    if (!resolved.includes(advertised.endpoint)) {
+      resolved.push(advertised.endpoint)
+    }
+  }
+  if (resolved.length === 0) {
+    const advertised = resolveAdvertisedPairingEndpoint(host.webSocketEndpoint, null)
+    if (!advertised.ok) {
+      return pairingUnavailable(advertised.reason, advertised.guidance)
+    }
+    resolved.push(advertised.endpoint)
   }
   // Network and Relay preparation can yield. Check the creator at the synchronous mint boundary.
   if (
@@ -57,7 +83,8 @@ export function validatePairingOfferPrerequisites(
   }
   return {
     available: true,
-    endpoint: advertised.endpoint,
+    endpoint: resolved[0]!,
+    directEndpoints: resolved,
     publicKeyB64: host.e2eePublicKey,
     deviceRegistry: host.deviceRegistry
   }

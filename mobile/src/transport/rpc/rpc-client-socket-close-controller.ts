@@ -21,6 +21,8 @@ type SocketCloseControllerOptions = {
   clearCurrentSession: () => void
   getAuthenticationGeneration: () => number
   isIntentionallyClosed: () => boolean
+  /** A pre-auth dial may rotate to another direct address instead of backing off. */
+  tryNextDirectEndpoint?: (session: RpcClientSocketSession) => boolean
   stopLiveness: (session: RpcClientSocketSession) => void
   emitWarning: (
     message: string,
@@ -84,12 +86,21 @@ export class RpcClientSocketCloseController {
       this.options.authenticationRetry.reject(AUTH_REJECTED)
       return
     }
+    const scheduleReconnect = options?.scheduleReconnect !== false
+    if (scheduleReconnect && this.options.tryNextDirectEndpoint?.(session)) {
+      this.options.emitWarning(
+        'WebSocket closed',
+        `${closeCode == null ? 'Close code unavailable' : `Close code ${closeCode}`}; trying next direct address`,
+        { code: 'socket-closed' }
+      )
+      this.options.requests.rejectAll('Connection interrupted', { deliveryUnknown: true })
+      return
+    }
     console.log('[net] handleSocketClosed → reconnect', {
       pendingCount: this.options.requests.size(),
       streamCount: this.options.streams.size(),
       attempt: this.options.reconnect.getAttempt()
     })
-    const scheduleReconnect = options?.scheduleReconnect !== false
     const immediateResumeRedial =
       scheduleReconnect && this.options.reconnect.consumeImmediateResumeRedial()
     this.options.emitWarning(

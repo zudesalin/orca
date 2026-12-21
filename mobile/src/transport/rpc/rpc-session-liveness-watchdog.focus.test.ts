@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { DECISIVE_PROBE_TIMEOUT_MS } from './rpc-session-liveness-probe'
 import {
-  DECISIVE_PROBE_TIMEOUT_MS,
   RpcSessionLivenessWatchdog,
   type RpcSessionIdentity
 } from './rpc-session-liveness-watchdog'

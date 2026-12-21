@@ -14,9 +14,11 @@ export function getPairingFailureMessage(args: {
   const seconds = args.timeoutMs / 1000
   const detail = error instanceof Error ? error.message : String(error)
   if (args.timedOut) {
-    return t('app.pairing.connectTimedOut', 'Your computer didn’t answer in {{seconds}} seconds.', {
-      seconds
-    })
+    return t(
+      'app.pairing.connectTimedOut',
+      'No answer from your computer after trying Wi-Fi, Tailscale, and Relay ({{seconds}} s). Make sure both devices are on the same Wi-Fi or signed in to Tailscale, then try a new code.',
+      { seconds }
+    )
   }
   // Desktops refuse an expired, rotated or already-used (single-use) code as unauthorized.
   if (error instanceof PairingCodeRejectedError) {

@@ -13,6 +13,13 @@ export type ConnectOptions = {
   previouslyConnected?: boolean
   /** Optional native Ed25519 device-key auth session provider (injected by native host lifecycle). */
   prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
+  /**
+   * Other reachable direct addresses for this host, tried after or instead of the dialed endpoint.
+   * The client rotates through them when a pre-auth dial fails and remembers the one that answered.
+   */
+  directEndpoints?: readonly string[]
+  /** Called when a direct endpoint authenticated and became the preferred address for reconnects. */
+  onEndpointConnected?: (endpoint: string) => void
 }
 
 export function connect(

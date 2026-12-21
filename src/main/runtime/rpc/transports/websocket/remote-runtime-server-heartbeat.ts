@@ -1,8 +1,8 @@
 import type { WebSocket } from 'ws'
 import { startSpan } from '../../../../observability/tracer'
 
-// Cellular/Tailscale loss may swallow one pong (STA-3320); require consecutive misses. Three matches web-client tolerance after initial grace.
-const MISSED_PROBE_LIMIT = 3
+// Cellular/Tailscale DERP loss may swallow several pongs (STA-3320); six 30s misses tolerate ~3 min of high RTT before reaping.
+export const MISSED_PROBE_LIMIT = 6
 
 export class RemoteRuntimeServerHeartbeat {
   private timer: ReturnType<typeof setInterval> | null = null

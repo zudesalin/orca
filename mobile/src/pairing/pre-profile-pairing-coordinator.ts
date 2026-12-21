@@ -25,9 +25,7 @@ import {
 } from './mobile-relay-physical-client'
 import { attributePairingLogPath } from '../diagnostics/connection/pairing-log-path'
 import { resolvePairingInviteThroughDirector } from './mobile-relay-invite-director'
-import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
 import { createPairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
-import { redactSocketEndpoint } from '../diagnostics/connection/socket-event-debug'
 import { assertCommittedInstall } from './pairing-relay-host'
 import { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
 import { exchangePairingTicket } from './pairing-ticket-exchange'
@@ -39,7 +37,8 @@ import {
 } from './pre-profile-pairing-commit'
 import { activateHostDeviceKey } from '../host-credentials/host-device-key-store'
 import { assertMobilePairingOffer } from './mobile-pairing-offer-scope'
-import { planDirectPairingCandidate, racePairingWithLastResort } from './pairing-direct-candidate'
+import { planDirectPairingStages } from './pairing-direct-candidate'
+import { racePairingPaths } from './pairing-path-race'
 import { createPairingStageDeadline } from './pairing-stage-deadline'
 
 export type PreProfilePairingAttempt = {
@@ -192,53 +191,30 @@ async function runPairing(
     assertPairingActive(isDisposed)
   }
 
-  const direct = planDirectPairingCandidate({
+  const directPlan = planDirectPairingStages({
     offer,
     relayOffer: journal !== null,
     connect: dependencies.connectDirect,
     options: { ...connectOptions, onLog: attributePairingLogPath('direct', connectOptions?.onLog) },
     track: (client) => clients.add(client)
   })
-  const candidates = direct.candidates
   const log = createPairingRelayLogger(connectOptions?.onLog)
-  if (journal) {
-    log(
-      'info',
-      'Relay: pairing candidate started',
-      redactSocketEndpoint(journal.metadata.relay.cellUrl)
-    )
-    const relayClient = createRecoveringPairingRelayCandidate({
-      journal,
-      connect: (relay, onLog) =>
-        dependencies.connectRelay({
-          relay,
-          deviceToken: offer.deviceToken,
-          desktopPublicKeyB64: offer.publicKeyB64,
-          onLog
-        }),
-      resolveDirector: (relay) => dependencies.resolveInviteDirector({ relay }),
-      persistMove: async (relay) => {
-        journal = {
-          ...journal!,
-          metadata: {
-            ...journal!.metadata,
-            relay: {
-              ...journal!.metadata.relay,
-              cellUrl: relay.cellUrl,
-              assignmentEpoch: relay.assignmentEpoch
-            }
-          }
-        }
-        await dependencies.updateJournal(journal.metadata.journalId, () => journal!.metadata)
-      },
-      now: dependencies.now,
-      onLog: attributePairingLogPath('relay', connectOptions?.onLog)
-    })
-    clients.add(relayClient)
-    candidates.push({ path: 'relay', client: relayClient })
-  }
-  const winner = await racePairingWithLastResort(candidates, direct.lastResort, isDisposed)
-  log('success', 'Pairing path selected', `winner: ${winner.path}`)
+  const winner = await racePairingPaths({
+    offer,
+    plan: directPlan,
+    initialJournal: journal,
+    setJournal: (next) => {
+      journal = next
+    },
+    connectOptions,
+    connectRelay: dependencies.connectRelay,
+    resolveInviteDirector: dependencies.resolveInviteDirector,
+    updateJournal: dependencies.updateJournal,
+    now: dependencies.now,
+    clients,
+    log,
+    assertActive: () => assertPairingActive(isDisposed)
+  })
   onProgress()
   assertPairingActive(isDisposed)
 
@@ -250,6 +226,7 @@ async function runPairing(
       now,
       client: winner.client,
       status: winner.status,
+      selectedEndpoint: winner.endpoint,
       log,
       isDisposed,
       dependencies
@@ -284,6 +261,7 @@ async function runPairing(
       client: winner.client,
       status: winner.status,
       journalId: journal.metadata.journalId,
+      selectedEndpoint: winner.endpoint,
       log,
       isDisposed,
       dependencies
@@ -308,6 +286,7 @@ async function runPairing(
     relay: endpoints.relay,
     client: winner.client,
     status: winner.status,
+    selectedDirectEndpoint: winner.path === 'direct' ? winner.endpoint : undefined,
     log,
     isDisposed,
     dependencies

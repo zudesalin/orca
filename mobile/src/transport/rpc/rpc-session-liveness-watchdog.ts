@@ -3,20 +3,16 @@ import {
   defaultScheduleTimer,
   type ScheduleTimer
 } from '../../platform/timer-scheduler'
-
-export const LIVENESS_IDLE_MS = 20_000
-export const LIVENESS_PROBE_TIMEOUT_MS = 8_000
-export const MISSED_PROBE_LIMIT = 3
-export const LIVENESS_REQUEST_ID_PREFIX = 'mobile-liveness-'
-// One miss ends a session already suspected dead; long enough for radio wake and TCP retransmit before redial.
-export const DECISIVE_PROBE_TIMEOUT_MS = 4_000
-// LAN replies in <50ms; bound half-open post-background LAN sockets well inside the 5s calm window.
-export const LAN_RESUME_PROBE_TIMEOUT_MS = 1_500
-
-// Older desktops ignore the probe flag and answer the full status; either reply proves liveness.
-export function livenessProbeFrame(id: string): { id: string; method: string; params: object } {
-  return { id, method: 'status.get', params: { probe: true } }
-}
+import {
+  DECISIVE_PROBE_TIMEOUT_MS,
+  LIVENESS_IDLE_MS,
+  LIVENESS_PROBE_TIMEOUT_MS,
+  LIVENESS_REQUEST_ID_PREFIX,
+  MISSED_PROBE_LIMIT,
+  resolveLivenessProbeTiming,
+  type LivenessProbeTiming,
+  type LivenessTimeoutEvidence
+} from './rpc-session-liveness-probe'
 
 declare const rpcSessionIdentityBrand: unique symbol
 
@@ -33,18 +29,11 @@ type WatchdogOptions = {
   idleProbeMs?: number | null
   probeTimeoutMs?: number
   missedProbeLimit?: number
+  getProbeTiming?: () => Partial<LivenessProbeTiming>
   voluntaryProbeMinIntervalMs?: number
   now?: () => number
   setTimer?: ScheduleTimer
   clearTimer?: typeof clearTimeout
-}
-
-export type LivenessTimeoutEvidence = {
-  transport: 'direct' | 'relay'
-  reason: 'probe-send-failed' | 'probe-timeout'
-  missedProbes: number
-  missedProbeLimit: number
-  lastInboundAgeMs: number
 }
 
 export class RpcSessionLivenessWatchdog {
@@ -58,18 +47,18 @@ export class RpcSessionLivenessWatchdog {
   private lastInboundAt = 0
   private lastVoluntaryProbeAt: number | null = null
   private lastDecisiveProbeAt: number | null = null
-  private readonly idleProbeMs: number | null
-  private readonly probeTimeoutMs: number
-  private readonly missedProbeLimit: number
+  private readonly defaults: LivenessProbeTiming
   private readonly voluntaryProbeMinIntervalMs: number
   private readonly now: () => number
   private readonly setTimer: ScheduleTimer
   private readonly clearTimer: typeof clearTimeout
 
   constructor(private readonly options: WatchdogOptions) {
-    this.idleProbeMs = options.idleProbeMs === undefined ? LIVENESS_IDLE_MS : options.idleProbeMs
-    this.probeTimeoutMs = options.probeTimeoutMs ?? LIVENESS_PROBE_TIMEOUT_MS
-    this.missedProbeLimit = options.missedProbeLimit ?? MISSED_PROBE_LIMIT
+    this.defaults = {
+      idleProbeMs: options.idleProbeMs === undefined ? LIVENESS_IDLE_MS : options.idleProbeMs,
+      probeTimeoutMs: options.probeTimeoutMs ?? LIVENESS_PROBE_TIMEOUT_MS,
+      missedProbeLimit: options.missedProbeLimit ?? MISSED_PROBE_LIMIT
+    }
     this.voluntaryProbeMinIntervalMs = options.voluntaryProbeMinIntervalMs ?? 0
     this.now = options.now ?? Date.now
     this.setTimer = options.setTimer ?? defaultScheduleTimer
@@ -199,9 +188,14 @@ export class RpcSessionLivenessWatchdog {
     this.armIdle(identity)
   }
 
-  private armIdle(identity: RpcSessionIdentity, delayMs = this.idleProbeMs): void {
+  private probeTiming(): LivenessProbeTiming {
+    return resolveLivenessProbeTiming(this.defaults, this.options.getProbeTiming?.())
+  }
+
+  private armIdle(identity: RpcSessionIdentity, delayMs?: number | null): void {
     this.clearActiveTimer()
-    if (delayMs === null) {
+    const waitMs = delayMs === undefined ? this.probeTiming().idleProbeMs : delayMs
+    if (waitMs === null) {
       return
     }
     this.timer = this.setTimer(() => {
@@ -209,13 +203,14 @@ export class RpcSessionLivenessWatchdog {
       if (this.identity !== identity) {
         return
       }
+      const idleProbeMs = this.probeTiming().idleProbeMs
       const idleMs = this.now() - this.lastInboundAt
-      if (this.idleProbeMs !== null && idleMs < this.idleProbeMs) {
-        this.armIdle(identity, Math.max(1, this.idleProbeMs - Math.max(0, idleMs)))
+      if (idleProbeMs !== null && idleMs < idleProbeMs) {
+        this.armIdle(identity, Math.max(1, idleProbeMs - Math.max(0, idleMs)))
       } else {
         this.startProbe(identity)
       }
-    }, delayMs)
+    }, waitMs)
   }
 
   private startProbe(
@@ -243,7 +238,7 @@ export class RpcSessionLivenessWatchdog {
     }
     this.timer = this.setTimer(
       () => this.handleProbeTimeout(identity, sentAt, decisiveTimeoutMs),
-      decisiveTimeoutMs ?? this.probeTimeoutMs
+      decisiveTimeoutMs ?? this.probeTiming().probeTimeoutMs
     )
   }
 
@@ -256,7 +251,7 @@ export class RpcSessionLivenessWatchdog {
     if (this.identity !== identity) {
       return
     }
-    const timeoutMs = decisiveTimeoutMs ?? this.probeTimeoutMs
+    const timeoutMs = decisiveTimeoutMs ?? this.probeTiming().probeTimeoutMs
     const elapsedMs = this.now() - sentAt
     // Keep at least 2s of JS-stall slack so shorter LAN resume probes are not discarded on hydration stalls.
     if (elapsedMs < 0 || elapsedMs > Math.max(timeoutMs * 1.5, timeoutMs + 2_000)) {
@@ -286,7 +281,9 @@ export class RpcSessionLivenessWatchdog {
     }
     this.missedProbes += 1
     const missedProbeLimit =
-      decisiveTimeoutMs === null ? this.missedProbeLimit : this.activeDecisiveMissedLimit
+      decisiveTimeoutMs === null
+        ? this.probeTiming().missedProbeLimit
+        : this.activeDecisiveMissedLimit
     if (this.missedProbes >= missedProbeLimit) {
       this.terminateCurrent(identity, 'probe-timeout', missedProbeLimit)
       return
@@ -302,7 +299,7 @@ export class RpcSessionLivenessWatchdog {
   private terminateCurrent(
     identity: RpcSessionIdentity,
     reason: LivenessTimeoutEvidence['reason'],
-    missedProbeLimit = this.missedProbeLimit
+    missedProbeLimit = this.probeTiming().missedProbeLimit
   ): void {
     if (this.identity !== identity) {
       return

@@ -13,7 +13,7 @@ import type {
 import type { MobilePairingOffer, PairingOfferUnavailable } from '../runtime-rpc-pairing-types'
 import { isPairedMobileDevice, type DeviceEntry } from './device-entry'
 import {
-  getDefaultPairingAddress,
+  getDefaultPairingAddresses,
   pinnedListenerAddress,
   type DefaultRouteInterfaceLookup
 } from './network/pairing-network-interfaces'
@@ -112,12 +112,14 @@ async function createChainedMobileOffer(
 ): Promise<PairedDesktopMobileOfferResult> {
   // STA-2370: never widen for a chained offer. A direct route only when the listener already answers off this host.
   const bound = server.getBoundWebSocketHost()
-  const address =
+  const addresses =
     bound !== null && pinnedListenerAddress(bound) !== null
-      ? await getDefaultPairingAddress(bound, lookup)
-      : null
+      ? await getDefaultPairingAddresses(bound, lookup)
+      : []
+  const address = addresses[0] ?? null
   const offer = {
     address,
+    ...(addresses.length > 1 ? { addresses } : {}),
     name: options.name,
     rotate: options.rotate,
     offerTtlMs: DELEGATED_OFFER_TTL_MS,

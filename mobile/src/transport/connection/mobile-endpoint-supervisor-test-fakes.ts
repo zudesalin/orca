@@ -115,6 +115,15 @@ export class FakeLogicalClient extends FakeSession implements StableLogicalRpcCl
   suspendActiveSession = vi.fn(() => this.publishState('disconnected'))
   getReconnectAttempt = () => (this.getPendingPath() === 'relay' ? this.recoveryAttempt : 0)
   getActivePath = () => this.path
+  setDirectPath = vi.fn((path: Exclude<MobileConnectionPath, 'relay'>) => {
+    if (this.path === 'relay' || this.path === path) {
+      return
+    }
+    this.path = path
+    for (const listener of this.pathListeners) {
+      listener()
+    }
+  })
   getPendingPath = () => (this.getState() === 'connected' ? null : this.recoveryPath)
   setRecoveryPath = vi.fn((path: MobileConnectionPath | null, attempt?: number) => {
     const previous = this.getPendingPath()

@@ -12,6 +12,11 @@ vi.mock('expo-crypto', () => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} }
 }))
+vi.mock('expo-network', () => ({
+  getIpAddressAsync: async () => '0.0.0.0',
+  getNetworkStateAsync: async () => ({ type: 'WIFI' }),
+  NetworkStateType: { NONE: 'NONE', CELLULAR: 'CELLULAR' }
+}))
 vi.mock('../../notifications/push-registration', () => ({ attachPushRegistration: () => () => {} }))
 vi.mock('../../host-descriptors/host-descriptor-recorder', () => ({
   recordHostDescriptorFromStatus: () => {}

@@ -501,7 +501,7 @@
       "predictiveEchoStyle": "Predicted text style"
     },
     "pairing": {
-      "connectTimedOut": "Your computer didn’t answer in {{seconds}} seconds.",
+      "connectTimedOut": "No answer from your computer after trying Wi-Fi, Tailscale, and Relay ({{seconds}} s). Make sure both devices are on the same Wi-Fi or signed in to Tailscale, then try a new code.",
       "codeExpired": "This code expired or was already used. Show a new one on your computer."
     }
   },

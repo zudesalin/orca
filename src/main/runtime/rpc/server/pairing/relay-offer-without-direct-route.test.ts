@@ -11,7 +11,8 @@ import type * as PairingNetworkInterfaces from './network/pairing-network-interf
 // A machine with no usable interface (offline, or every address filtered): no direct candidate.
 vi.mock('./network/pairing-network-interfaces', async (importOriginal) => ({
   ...(await importOriginal<typeof PairingNetworkInterfaces>()),
-  getDefaultPairingAddress: async () => null
+  getDefaultPairingAddress: async () => null,
+  getDefaultPairingAddresses: async () => []
 }))
 
 const RELAY_HOST_ID = 'relayHostId00001'

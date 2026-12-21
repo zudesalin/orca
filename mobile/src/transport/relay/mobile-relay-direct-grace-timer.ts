@@ -13,6 +13,7 @@ type DirectGraceTimerDependencies = Pick<
   | 'lastGoodPathWasDirectHere'
   | 'recordGoodPath'
   | 'directUnavailable'
+  | 'directFallbackGraceMs'
   | 'now'
 >
 
@@ -115,11 +116,12 @@ export class MobileRelayDirectGraceTimer {
       this.holding = true
       return true
     }
+    const fallbackBudget = this.dependencies.directFallbackGraceMs
     if (
       this.stopped ||
       this.holdSpent ||
-      this.directHeadStart !== true ||
-      this.dependencies.directUnavailable
+      this.dependencies.directUnavailable ||
+      (fallbackBudget === undefined && this.directHeadStart !== true)
     ) {
       return false
     }
@@ -200,6 +202,10 @@ export class MobileRelayDirectGraceTimer {
   }
 
   private reconcileTimer(directHere: boolean): void {
+    // A fixed direct budget applies on every network, so a path-memory refresh does not re-time it.
+    if (this.dependencies.directFallbackGraceMs !== undefined) {
+      return
+    }
     if (this.timer && this.timerWaitsForDirect !== directHere) {
       const holding = this.holding
       const armedAt = this.armedAt
@@ -221,11 +227,17 @@ export class MobileRelayDirectGraceTimer {
 
   private startTimer(holding: boolean, armedAt: number | null = null): void {
     this.holding = holding
+    const fallbackBudget = this.dependencies.directFallbackGraceMs
     const waitForDirect =
-      this.directHeadStart === true || (this.directHeadStart === null && this.hasPendingPathRead())
+      fallbackBudget !== undefined
+        ? !this.dependencies.directUnavailable
+        : this.directHeadStart === true ||
+          (this.directHeadStart === null && this.hasPendingPathRead())
     const startedAt = armedAt ?? this.dependencies.now()
     const elapsed = Math.max(0, this.dependencies.now() - startedAt)
-    const delayMs = waitForDirect ? Math.max(0, DIRECT_DIAL_GRACE_MS - elapsed) : 0
+    const delayMs = waitForDirect
+      ? Math.max(0, (fallbackBudget ?? DIRECT_DIAL_GRACE_MS) - elapsed)
+      : 0
     this.armedAt = startedAt
     this.timerWaitsForDirect = waitForDirect
     this.timer = this.dependencies.setTimer(() => {
@@ -256,7 +268,9 @@ export class MobileRelayDirectGraceTimer {
         return Promise.resolve()
       }
       try {
-        return Promise.resolve(this.dependencies.recordGoodPath(this.hostId, path))
+        const directEndpoint =
+          path === 'direct' ? (this.logical.getActiveEndpoint?.() ?? undefined) : undefined
+        return Promise.resolve(this.dependencies.recordGoodPath(this.hostId, path, directEndpoint))
       } catch {
         return Promise.resolve()
       }

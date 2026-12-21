@@ -14,6 +14,7 @@ vi.mock('node:os', async (importOriginal) => ({
 
 import {
   getDefaultPairingAddress,
+  getDefaultPairingAddresses,
   getPairingNetworkInterfaces,
   isTunnelPairingInterface
 } from './pairing-network-interfaces'
@@ -87,13 +88,33 @@ describe('getDefaultPairingAddress', () => {
     expect(await getDefaultPairingAddress('0.0.0.0', noDefaultRoutes)).toBe('10.8.0.2')
   })
 
-  it('keeps preferring a tailnet address on a Tailscale adapter', async () => {
+  it('advertises LAN first and keeps the tailnet address as the next fallback', async () => {
     osMock.interfaces = {
       en0: [ipv4('192.168.0.102')],
       utun3: [ipv4('100.101.102.103', NO_MAC), ipv6('fd7a:115c:a1e0::9a01:6667', NO_MAC)]
     }
 
-    expect(await getDefaultPairingAddress('0.0.0.0', noDefaultRoutes)).toBe('100.101.102.103')
+    expect(await getDefaultPairingAddress('0.0.0.0', noDefaultRoutes)).toBe('192.168.0.102')
+    expect(await getDefaultPairingAddresses('0.0.0.0', noDefaultRoutes)).toEqual([
+      '192.168.0.102',
+      '100.101.102.103'
+    ])
+    expect(await getDefaultPairingAddresses('::', noDefaultRoutes)).toEqual([
+      '192.168.0.102',
+      '100.101.102.103',
+      'fd7a:115c:a1e0::9a01:6667'
+    ])
+  })
+
+  it('returns only the tailnet address when no LAN adapter is available', async () => {
+    osMock.interfaces = {
+      utun3: [ipv4('100.101.102.103', NO_MAC), ipv6('fd7a:115c:a1e0::9a01:6667', NO_MAC)]
+    }
+
+    expect(await getDefaultPairingAddresses('::', noDefaultRoutes)).toEqual([
+      '100.101.102.103',
+      'fd7a:115c:a1e0::9a01:6667'
+    ])
   })
 
   it("treats a utun in 100.64/10 without Tailscale's IPv6 as a tunnel, as Twingate is", async () => {

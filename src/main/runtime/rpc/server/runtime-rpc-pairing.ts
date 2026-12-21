@@ -234,6 +234,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
 
   protected validatePairingOfferPrerequisites(args: {
     address?: string | null
+    addresses?: readonly string[] | null
     createdByDeviceId?: string
   }): PairingOfferPrerequisites {
     return validatePairingOfferPrerequisites(
@@ -249,6 +250,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
 
   createPairingOffer(args: {
     address?: string | null
+    addresses?: readonly string[] | null
     name?: string
     rotate?: boolean
     scope?: DeviceScope
@@ -276,7 +278,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     if (!prerequisites.available) {
       return prerequisites
     }
-    const { endpoint, publicKeyB64, deviceRegistry } = prerequisites
+    const { endpoint, directEndpoints, publicKeyB64, deviceRegistry } = prerequisites
     const deviceName = args.name ?? `CLI ${new Date().toLocaleDateString()}`
     const scope = args.scope ?? 'runtime'
     let device: TokenDeviceEntry
@@ -302,6 +304,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     const pairingUrl = encodePairingOffer({
       v: PAIRING_OFFER_VERSION,
       endpoint,
+      ...(directEndpoints.length > 1 ? { directEndpoints } : {}),
       deviceToken: device.token,
       publicKeyB64,
       pairedDeviceId: device.deviceId,

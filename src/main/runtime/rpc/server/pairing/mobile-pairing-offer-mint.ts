@@ -26,6 +26,7 @@ const RELAY_PROVIDER_INSTALL_WAIT_MS = 15_000
 
 export type AutomaticMobilePairingArgs = {
   address?: string | null
+  addresses?: readonly string[] | null
   name?: string
   rotate?: boolean
   offerTtlMs?: number
@@ -36,6 +37,7 @@ export type AutomaticMobilePairingArgs = {
 export type AutomaticMobilePairingHost = {
   validatePrerequisites: (args: {
     address?: string | null
+    addresses?: readonly string[] | null
     createdByDeviceId?: string
   }) => PairingOfferPrerequisites
   getRelayProvider: () => MobileRelayPairingProvider | null
@@ -45,6 +47,7 @@ export type AutomaticMobilePairingHost = {
   getE2EEPublicKey: () => string | null
   createDirectOffer: (args: {
     address?: string | null
+    addresses?: readonly string[] | null
     name?: string
     rotate?: boolean
     offerTtlMs?: number
@@ -166,6 +169,7 @@ export async function mintAutomaticMobilePairingOffer(
   }
 
   let directEndpoint = prerequisites.endpoint
+  let directEndpoints = prerequisites.directEndpoints
   let offerExpiresAt: number | null = pending?.offerExpiresAt ?? null
   let webClientUrl: string | null = null
   if (reusingPending) {
@@ -176,6 +180,7 @@ export async function mintAutomaticMobilePairingOffer(
       return postMintPrerequisites
     }
     directEndpoint = postMintPrerequisites.endpoint
+    directEndpoints = postMintPrerequisites.directEndpoints
   } else {
     if (needsRotation && !host.queuePendingRelayRevokes(args.createdByDeviceId)) {
       host.queueRelayDeviceRevoke(relayPairing.binding)
@@ -254,6 +259,7 @@ export async function mintAutomaticMobilePairingOffer(
     pairingUrl: encodePairingOffer({
       v: PAIRING_OFFER_VERSION,
       endpoint: directEndpoint,
+      ...(directEndpoints.length > 1 ? { directEndpoints } : {}),
       deviceToken,
       publicKeyB64,
       pairedDeviceId: candidateDeviceId,

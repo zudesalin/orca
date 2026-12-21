@@ -14,7 +14,7 @@ import {
 import { peekHosts } from '../../host-catalog/host-store'
 import { isPairingRelayRpcUnavailable } from '../../pairing/pairing-relay-rpc-unavailable'
 import { openAuthenticatedDirectEndpoint } from '../relay/mobile-direct-endpoint-probe'
-import { directProbeTimeoutMsForEndpoint } from '../relay/mobile-direct-return-probe'
+import { directEndpointsConnectBudgetMs } from '../rpc/direct-endpoint-timeouts'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../rpc/rpc-operation'
 import { rpcResultVariant } from '../rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../rpc/rpc-client-contract'
@@ -100,7 +100,7 @@ export function createHostDirectEndpointFollower(args: {
     verifying = controller
     const reached = await openAuthenticatedDirectEndpoint(
       () => args.openDirect(replacement),
-      directProbeTimeoutMsForEndpoint(replacement),
+      directEndpointsConnectBudgetMs([replacement]),
       controller.signal
     ).finally(() => {
       if (verifying === controller) {

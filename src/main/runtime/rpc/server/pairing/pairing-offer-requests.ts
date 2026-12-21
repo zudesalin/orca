@@ -13,7 +13,7 @@ import { renderServePairingQr } from '../../../../server/serve-pairing-output'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './network/network-exposure-guidance'
 import { resolveAdvertisedPairingHostname } from './network/pairing-endpoint'
 import {
-  getDefaultPairingAddress,
+  getDefaultPairingAddresses,
   pinnedListenerAddress,
   type DefaultRouteInterfaceLookup
 } from './network/pairing-network-interfaces'
@@ -70,13 +70,15 @@ function servesThisComputerOnly(reach: RuntimePairingReach | undefined, address:
   return hostname !== null && classifyRemotePairingHostname(hostname) === 'loopback'
 }
 
-async function pairingAddress(
+async function pairingAddresses(
   server: PairingOfferServer,
   address: string | undefined,
   lookup: DefaultRouteInterfaceLookup
-): Promise<string | null> {
+): Promise<string[]> {
   // Explicit interfaces support overlay networks unreachable through the default LAN candidate.
-  return address ?? (await getDefaultPairingAddress(server.getNetworkExposureBindHost(), lookup))
+  return address
+    ? [address]
+    : getDefaultPairingAddresses(server.getNetworkExposureBindHost(), lookup)
 }
 
 export async function requestMobilePairingOffer(
@@ -96,7 +98,8 @@ export async function requestMobilePairingOffer(
   | (Omit<MobilePairingOfferAvailable, 'endpoint'> & { endpoint: string | null })
 > {
   const relayOnly = args.connectionMode !== 'local-only' && args.localPath === false
-  const ip = relayOnly ? null : await pairingAddress(server, args.address, lookup)
+  const ips = relayOnly ? [] : await pairingAddresses(server, args.address, lookup)
+  const ip = ips[0] ?? null
   // Relay works without a direct candidate; LAN-only must refuse when none is usable.
   if (!ip && args.connectionMode === 'local-only') {
     return noPairingAddress(server, 'mobile')
@@ -104,6 +107,7 @@ export async function requestMobilePairingOffer(
   // Reuse never-scanned tokens until explicit rotation; authenticated entries remain independent.
   const offer = await server.createMobilePairingOffer({
     address: ip,
+    ...(ips.length > 1 ? { addresses: ips } : {}),
     connectionMode: args.connectionMode,
     // A Relay offer with no direct candidate advertises nothing a phone could dial, so it never
     // widens the listener beyond loopback for it, now or at a later launch (#36632, #53751).
@@ -132,7 +136,8 @@ export async function requestRuntimePairingOffer(
   },
   lookup: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
 ): Promise<ReturnType<PairingOfferServer['createPairingOffer']>> {
-  const ip = await pairingAddress(server, args.address, lookup)
+  const ips = await pairingAddresses(server, args.address, lookup)
+  const ip = ips[0] ?? null
   if (!ip) {
     return noPairingAddress(server, 'runtime')
   }
@@ -152,6 +157,7 @@ export async function requestRuntimePairingOffer(
   // Web/desktop runtime clients need full access instead of the phone allow-list.
   return server.createPairingOffer({
     address: ip,
+    ...(ips.length > 1 ? { addresses: ips } : {}),
     rotate: args.rotate,
     name: `Runtime ${new Date().toLocaleDateString()}`,
     scope: 'runtime',

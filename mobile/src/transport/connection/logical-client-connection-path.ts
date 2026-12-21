@@ -86,6 +86,13 @@ export class LogicalClientConnectionPath {
     return () => this.listeners.delete(listener)
   }
 
+  // A direct path change without a session cutover still rerenders path-dependent status.
+  notify(): void {
+    for (const listener of this.listeners) {
+      listener()
+    }
+  }
+
   private update(apply: () => void): void {
     const previousPath = this.pending()
     const previousAttempt = this.reconnectAttempt(0)
