@@ -3,6 +3,7 @@ import {
   resolveWorkerConfiguredAgentParams
 } from './worker-configured-agent-preflight'
 import { formatDroppedInheritedLaunchWarning } from './worker-launch-preferences'
+import { applyBotChatLaunchDefaults } from './worker-bot-chat-launch-defaults'
 import {
   prepareLocalWorkerStart,
   type prepareFederationAttachmentWorkerStart
@@ -15,6 +16,7 @@ import type { WorkerStartInput } from '../worker-start-input'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import { OPENCODE_RESUME_PREFERENCES_REFUSAL } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
+import type { OrchestrationEntryCaller } from '../../../../../../orchestration/addressing/orchestration-caller-identity'
 
 export async function probeWorkerOpenCodeModelLaunchSupport(
   runtime: OrcaRuntimeService,
@@ -34,14 +36,21 @@ export async function resolveLocalWorkerStartLaunch(args: {
   createsWorktree: boolean
   existingWorktree: string
   reopensTerminal?: true
+  callerSession?: OrchestrationEntryCaller
   targetLabel: WorkerStartSelectorLabel
   runtime: OrcaRuntimeService
   resolveTarget: () => Promise<{ repo?: string; worktree?: string }>
 }) {
   const { createsWorktree, existingWorktree, targetLabel, runtime, resolveTarget } = args
-  const launchParams = await refuseUnmatchedWorkerSelector(targetLabel, () =>
+  const configuredParams = await refuseUnmatchedWorkerSelector(targetLabel, () =>
     resolveWorkerConfiguredAgentParams(runtime, args.params, resolveTarget)
   )
+  const { params: launchParams, chatDefaulted } = await applyBotChatLaunchDefaults({
+    runtime,
+    caller: args.callerSession,
+    params: configuredParams,
+    reopensTerminal: args.reopensTerminal
+  })
   let openCodeModelLaunchSupported = false
   let probeDropWarning: string | undefined
   if (
@@ -80,7 +89,11 @@ export async function resolveLocalWorkerStartLaunch(args: {
     openCodeModelLaunchSupported
   })
   const warning = probeDropWarning ?? prepared.launch.warning
-  return { ...prepared, ...(warning ? { warning } : {}) }
+  return {
+    ...prepared,
+    ...(chatDefaulted ? { inheritedLaunchPreferences: true } : {}),
+    ...(warning ? { warning } : {})
+  }
 }
 
 export async function prepareFederationWorkerLaunchOnHost(
