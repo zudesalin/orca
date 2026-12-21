@@ -23,6 +23,10 @@ describe('bot preamble size, placement and safety budget', () => {
         `${agent} static block (${block.length} chars / ~${Math.round(block.length / 4)} tok)`
       ).toBeLessThanOrEqual(MAX_STATIC_CHARS + WINDOWS_SANDBOX_HEADROOM)
 
+      // Standing routing and batching policies live in the built-in block, not SOUL.md.
+      expect(block).toContain('hand all project code work to a worker')
+      expect(block).toContain('Batch independent commands into one tool call')
+
       const full = buildBotPreamble({
         name: 'Example bot',
         agent,
@@ -48,6 +52,15 @@ describe('bot preamble size, placement and safety budget', () => {
 
       // Required delegation invariants.
       expect(full).toContain('You are a coordinator:')
+      expect(full).toContain('hand all project code work to a worker')
+      expect(full).toContain(
+        'reading or searching the repo, editing code, running tests or project scripts'
+      )
+      expect(full).toContain(
+        'the worker does the code work in its own harness, and you never touch project files yourself'
+      )
+      expect(full).toContain('What you do yourself: install/run skills, answer questions')
+      expect(full).toContain('Batch independent commands into one tool call')
       expect(full).toContain('never touch unrelated active workspaces')
       expect(full).toContain('small, clear local file edits or renames in a folder the user names')
       expect(full).toContain(`--agent ${agent}`)
