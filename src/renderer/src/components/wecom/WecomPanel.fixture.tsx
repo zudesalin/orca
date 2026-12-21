@@ -231,7 +231,7 @@ export const serviceUnreachable = defineFixture({
       listResult: {
         ok: false,
         code: 'unreachable',
-        error: '连不上本地企微监听服务，请确认它在运行'
+        error: '连不上本地微信监听服务，请确认它在运行'
       }
     }),
   render: () => <PanelFrame width={350} />
@@ -245,7 +245,7 @@ export const serviceUnreachableWide = defineFixture({
       listResult: {
         ok: false,
         code: 'token-unavailable',
-        error: '读不到本地服务的口令文件，请确认企微监听服务已启动过'
+        error: '读不到本地服务的口令文件，请确认微信监听服务已启动过'
       }
     }),
   render: () => <PanelFrame width={640} />

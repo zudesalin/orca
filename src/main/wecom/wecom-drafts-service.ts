@@ -141,7 +141,7 @@ export function createWecomDraftsService(
         )
       : undefined
     if (panelToken === undefined) {
-      return failure('token-unavailable', '读不到本地服务的口令文件，请确认企微监听服务已启动过')
+      return failure('token-unavailable', '读不到本地服务的口令文件，请确认微信监听服务已启动过')
     }
     if (!panelToken) {
       return failure('token-unavailable', '本地服务的口令文件是空的')
@@ -159,7 +159,7 @@ export function createWecomDraftsService(
       // The caught error can carry request headers; never log or forward it.
       return timeoutSignal.aborted
         ? failure('timeout', '本地服务没有在限定时间内回应')
-        : failure('unreachable', '连不上本地企微监听服务，请确认它在运行')
+        : failure('unreachable', '连不上本地微信监听服务，请确认它在运行')
     }
     return { ok: true, data: response }
   }

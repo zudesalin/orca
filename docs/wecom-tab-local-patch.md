@@ -4,21 +4,22 @@
 
 ## 新增文件（独立模块，合并时不会冲突）
 
-| 位置                                                                     | 内容                                                                     |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `src/shared/wecom/wecom-drafts-contract.ts`                              | IPC 频道名、草稿类型、结果类型、draft id 校验正则                        |
-| `src/main/wecom/wecom-service-config.ts`                                 | **服务地址和口令文件路径的唯一配置处**，超时也在这里                     |
-| `src/main/wecom/wecom-drafts-service.ts`                                 | 服务桥：读口令、带 `X-Panel-Token` 调本机服务、校验 id、整理返回         |
-| `src/main/wecom/wecom-drafts-ipc.ts`                                     | 注册 4 个 IPC 频道                                                       |
-| `src/main/wecom/wecom-drafts-service.test.ts`                            | 服务桥单测                                                               |
-| `src/preload/api/wecom/wecom-drafts-api.ts`、`wecom-drafts-bridge.ts`    | `window.api.wecomDrafts` 的类型和实现                                    |
-| `src/renderer/src/components/wecom/wecom-copy.ts`                        | 全部界面文案（中文，不进官方多语言目录）                                 |
-| `src/renderer/src/components/wecom/wecom-conversations.ts`               | 按 conversationId 聚合、排序、时间格式化                                 |
-| `src/renderer/src/components/wecom/wecom-drafts-store.ts`                | 状态、轮询、保存/复制/发送/已处理                                        |
-| `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                             |
-| `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                           |
-| `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                               |
-| `src/renderer/src/components/wecom/WecomMessageImage.tsx`                | 来信图片缩略图（经 main 进程取图），点开复用 `PanZoomImageDialog` 看大图 |
+| 位置                                                                     | 内容                                                                       |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `src/shared/wecom/wecom-drafts-contract.ts`                              | IPC 频道名、草稿类型、结果类型、draft id 校验正则                          |
+| `src/main/wecom/wecom-service-config.ts`                                 | **服务地址和口令文件路径的唯一配置处**，超时也在这里                       |
+| `src/main/wecom/wecom-drafts-service.ts`                                 | 服务桥：读口令、带 `X-Panel-Token` 调本机服务、校验 id、整理返回           |
+| `src/main/wecom/wecom-drafts-ipc.ts`                                     | 注册 4 个 IPC 频道                                                         |
+| `src/main/wecom/wecom-drafts-service.test.ts`                            | 服务桥单测                                                                 |
+| `src/preload/api/wecom/wecom-drafts-api.ts`、`wecom-drafts-bridge.ts`    | `window.api.wecomDrafts` 的类型和实现                                      |
+| `src/renderer/src/components/wecom/wecom-copy.ts`                        | 全部界面文案（中文，不进官方多语言目录）                                   |
+| `src/renderer/src/components/wecom/wecom-conversations.ts`               | 按 conversationId 聚合、排序、时间格式化                                   |
+| `src/renderer/src/components/wecom/wecom-drafts-store.ts`                | 状态、轮询、保存/复制/发送/已处理                                          |
+| `src/renderer/src/components/wecom/wecom-activity-item.ts`               | tab 条目（图标、名字、角标）                                               |
+| `src/renderer/src/components/wecom/WecomPanel.tsx`、`WecomDraftCard.tsx` | 面板和草稿卡片                                                             |
+| `src/renderer/src/components/wecom/WecomPanel.fixture.tsx`               | 截图用 fixture（仅开发期）                                                 |
+| `src/renderer/src/components/wecom/WecomMessageImage.tsx`                | 来信图片缩略图（经 main 进程取图），点开复用 `PanZoomImageDialog` 看大图   |
+| `config/scripts/wechat-panel-listener/index.mjs`、`README.md`            | 个人微信 iLink 监听，替代外部企微监听，提供同一套 47823 面板接口（见下文） |
 
 ## 挂载点（改了官方文件，合并时逐个核对）
 
@@ -49,6 +50,19 @@ tab 的可见性不用单独改：条目标了 `botPageOnly`，`right-sidebar-ac
 - 对话里在待回复消息上方显示该联系人最近 5 次从本 tab 发出的回复（本机服务的 `sentReplies`，只读）；打开对话时定位到待回复处。只有已发送历史、没有待回复消息的联系人不进列表；历史不计入数字。
 - 来信带 `imageFileNames` 时气泡里显示缩略图，点击看大图；图片经 IPC `wecomDrafts:image` 由 main 进程带口令向本机服务 `/api/images/<文件名>` 取回，转成 data URL 交给界面。文件名必须匹配 `<conversationId>-<yyyyMMddHHmmss>-<n>.(jpg|png|gif|webp)`。
 - 三处数字（tab 角标、列表标题「N 条待回复」、联系人头像角标）都按来信条数算，不按草稿份数。
+
+## 改用个人微信（iLink 监听）
+
+「企微」tab（tab id 仍保留 `bot-wecom`）本身只是一个面板：它只通过本机 HTTP 接口 `http://127.0.0.1:47823` 读取 `~/.orca/bots/*/wecom-listener/panel-token.txt`，不包含企微协议。原来给它供数的企微监听服务不在本仓库里；本机当前也没有运行中的监听服务。
+
+仓库新增了个人微信监听 `config/scripts/wechat-panel-listener/index.mjs`，用 iLink Bot API（扫码拿 `ilink_bot_token`，长轮询 `getupdates`，发送 `sendmessage`）实现同一套面板接口，因此可以把数据源从企微换成个人微信：
+
+1. 如果本机还在跑旧企微监听，先由使用者停掉（它占用 47823 端口；本监听不主动结束其它进程）。
+2. 首次扫码登录：`node config/scripts/wechat-panel-listener/index.mjs --login`，打开终端打印的二维码地址，用微信扫码并确认。
+3. 启动监听：`node config/scripts/wechat-panel-listener/index.mjs`。口令写到 `~/.orca/bots/wechat/wecom-listener/panel-token.txt`，Orca 每 3 秒轮询一次，不需要重启正在运行的 Orca。
+4. 重新构建并替换 `out/` 后，面板文案会从「企微」变为「微信」（本次已改 `wecom-copy.ts` 与主进程提示文案）。
+
+限制：出站只支持文本（按 1500 字节分片）；不会自动生成 AI 草稿（草稿初始为空）；联系人显示为微信 `from_user_id`；入站图片尽力下载，出站不支持图片/文件/语音。详见 `config/scripts/wechat-panel-listener/README.md`。
 
 ## 合入官方新版
 
