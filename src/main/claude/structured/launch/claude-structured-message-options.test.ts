@@ -241,9 +241,10 @@ describe('dispatchClaudeMessage mail-notice option handling', () => {
     expect(h.applyFlagSettings).toHaveBeenCalledWith({ effortLevel: 'high' }, expect.any(Object))
     expect(h.applyFlagSettings).toHaveBeenCalledWith({ fastMode: true }, expect.any(Object))
     expect(h.setPermissionMode).toHaveBeenCalledWith('plan', expect.any(Object))
+    expect(h.sent[1]).not.toHaveProperty('priority', 'now')
   })
 
-  it('skips executionOptions and does not steer foreground work when a turn is active', async () => {
+  it('skips executionOptions and steers a mail-notice into an active turn', async () => {
     const h = openHarness()
     await h.startSession()
     await h.startFirstTurn({ foregroundToolUseId: 'toolu_fg_1' })
@@ -259,8 +260,8 @@ describe('dispatchClaudeMessage mail-notice option handling', () => {
     expect(h.setModel).not.toHaveBeenCalled()
     expect(h.applyFlagSettings).not.toHaveBeenCalled()
     expect(h.setPermissionMode).not.toHaveBeenCalled()
-    expect(h.backgroundTask).not.toHaveBeenCalled()
-    expect(h.sent[1]).not.toHaveProperty('priority', 'now')
+    expect(h.backgroundTask).toHaveBeenCalledWith('toolu_fg_1', expect.any(Object))
+    expect(h.sent[1]).toMatchObject({ priority: 'now' })
   })
 
   it('skips executionOptions on a mail-notice while a started send has not echoed yet', async () => {

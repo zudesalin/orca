@@ -194,6 +194,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     priority: '--priority <level>     Message priority: normal, high, or urgent',
     delivery:
       '--delivery <queue|immediate> Default: queue; immediate refuses busy, held, or settled local workers',
+    interrupt:
+      '--interrupt            Stop a busy worker’s current turn so the message is its next input',
     'thread-id': '--thread-id <id>       Thread or parent message ID',
     payload:
       '--payload <json>       Raw structured payload JSON (prefer --task-id/--dispatch-id/--outcome)',

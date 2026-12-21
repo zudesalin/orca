@@ -28,6 +28,7 @@ import { observeMailSend, waitingMailCard } from './structured-mail-card-reads'
 import type { JournalPublication } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-conversations'
 import { readAgentJournalTurn } from '../../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { isAgentSessionContextClear } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
+import { structuredMailDelivery } from './structured-mail-delivery'
 
 /** Names the dispatch a nudge belongs to on the operation row it writes. */
 export function structuredPointerCallerKey(dispatchId: string): string {
@@ -280,16 +281,15 @@ export function createStructuredMailboxPointerHost(
             : structuredSessionPointerCallerKey(input.sessionId),
           turn: {
             body: input.body,
-            // A person's message: queued behind running work or a question, one handed over per turn.
-            delivery: 'queue',
+            // Interject into running work; idle chats start the next turn as before.
+            delivery: structuredMailDelivery(host, input.sessionId),
             operationId: input.operationId,
             expectedRuntimeFence: input.expectedRuntimeFence,
             beforeRun: () => {
-              const running =
+              const block =
                 host.agentRunning(input.sessionId) && !host.reads.agentStarting(input.sessionId)
-              const block = running
-                ? null
-                : mailStartBlock(host, input.sessionId, input.mailboxHandle)
+                  ? null
+                  : mailStartBlock(host, input.sessionId, input.mailboxHandle)
               if (block) {
                 throw new StructuredMailNoRunningAgentError(block === 'launchFolderMissing')
               }

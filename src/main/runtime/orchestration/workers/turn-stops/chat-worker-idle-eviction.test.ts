@@ -355,6 +355,8 @@ it('resumes a cleanly idle-evicted worker at launch to deliver mail accepted dur
   // Case 2: mail already admitted to the chat journal before quit, held behind restart pause at reopen.
   const inJournal = await startWorker()
   inJournal.current.adapter.steeringMode = () => 'queue'
+  // Prevent the old process from draining the queued card before quit finishes evicting the idle provider.
+  inJournal.current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   inJournal.insertMail('Follow up already admitted during quit')
   const preQuitDelivery = inJournal.createDelivery()
   await new Promise<void>((resolve) => {
@@ -362,8 +364,6 @@ it('resumes a cleanly idle-evicted worker at launch to deliver mail accepted dur
   })
   expect(inJournal.database.getStructuredMailSends(inJournal.mailbox)).toHaveLength(1)
   expect((await inJournal.current.drafts()).map((card) => card.state)).toEqual(['waiting'])
-  // Prevent the old process from draining the queued card before quit finishes evicting the idle provider.
-  inJournal.current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   await inJournal.finishTurn('success')
   await inJournal.current.host.flushAllStreamedEvents({ trigger: 'quit' })
   await inJournal.current.crashRestartHostFromDisk()
@@ -421,6 +421,7 @@ it('resumes a cleanly idle-evicted coordinator (run:) chat at launch to deliver 
   const coordinator = await startWorker()
   const runMailbox = `run:${coordinator.run.id}`
   coordinator.current.adapter.steeringMode = () => 'queue'
+  coordinator.current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   coordinator.insertMail('Worker status queued before restart', runMailbox)
   const preQuitDelivery = coordinator.createDelivery(runMailbox)
   await new Promise<void>((resolve) => {
@@ -428,7 +429,6 @@ it('resumes a cleanly idle-evicted coordinator (run:) chat at launch to deliver 
   })
   expect(coordinator.database.getStructuredMailSends(runMailbox)).toHaveLength(1)
   expect((await coordinator.current.drafts()).map((card) => card.state)).toEqual(['waiting'])
-  coordinator.current.host.deps.queuedAgentMessageOwed = () => 'unavailable'
   await coordinator.finishTurn('success')
   await coordinator.current.host.flushAllStreamedEvents({ trigger: 'quit' })
   await coordinator.current.crashRestartHostFromDisk()
