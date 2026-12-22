@@ -13,10 +13,11 @@ import {
 import { WECOM_COPY } from './wecom-copy'
 import { WecomDraftCard } from './WecomDraftCard'
 import { WecomSentReplyCard } from './WecomSentReplyCard'
+import { loadWecomAiCatalog } from './wecom-draft-ai-actions'
+import { useWecomDraftsPolling } from './wecom-drafts-polling'
 import {
   refreshWecomDrafts,
   selectWecomConversation,
-  useWecomDraftsPolling,
   useWecomDraftsStore
 } from './wecom-drafts-store'
 
@@ -100,6 +101,9 @@ function WecomPanelStatus({
 
 export default function WecomPanel(): React.JSX.Element {
   useWecomDraftsPolling(true)
+  useEffect(() => {
+    void loadWecomAiCatalog()
+  }, [])
   const drafts = useWecomDraftsStore((state) => state.drafts)
   const hasLoaded = useWecomDraftsStore((state) => state.hasLoaded)
   const loadError = useWecomDraftsStore((state) => state.loadError)

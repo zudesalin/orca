@@ -6,5 +6,7 @@ export const wecomDraftsApi = {
   save: (args) => ipcRenderer.invoke('wecomDrafts:save', args),
   done: (args) => ipcRenderer.invoke('wecomDrafts:done', args),
   send: (args) => ipcRenderer.invoke('wecomDrafts:send', args),
-  image: (args) => ipcRenderer.invoke('wecomDrafts:image', args)
+  image: (args) => ipcRenderer.invoke('wecomDrafts:image', args),
+  aiCatalog: () => ipcRenderer.invoke('wecomDrafts:aiCatalog'),
+  suggest: (args) => ipcRenderer.invoke('wecomDrafts:suggest', args)
 } satisfies PreloadApi['wecomDrafts']

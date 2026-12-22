@@ -42,7 +42,7 @@ import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
 import { useCanViewTeammates } from '@/runtime/teammate-view/teammate-view-owner'
 import { getWecomActivityItem } from '../../wecom/wecom-activity-item'
-import { useWecomPendingMessageCount } from '../../wecom/wecom-drafts-store'
+import { useWecomPendingMessageCount } from '../../wecom/wecom-drafts-polling'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]

@@ -5,6 +5,9 @@ import { defineFixture } from '../../component-fixtures/component-fixture'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type {
   WecomDraft,
+  WecomDraftAiCatalog,
+  WecomDraftAiSuggestArgs,
+  WecomDraftAiSuggestion,
   WecomDraftList,
   WecomDraftsResult,
   WecomSentReply
@@ -15,6 +18,7 @@ import { RightSidebarTopActivityBar } from '../right-sidebar/activity-bar/right-
 import { useMeasuredWidth } from '../right-sidebar/layout/right-sidebar-measured-width'
 import { RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING } from '../right-sidebar/layout/right-sidebar-titlebar-drag-regions'
 import { getWecomActivityItem } from './wecom-activity-item'
+import { defaultWecomReplyPresets } from './wecom-ai-settings'
 import { useWecomDraftsStore } from './wecom-drafts-store'
 import WecomPanel from './WecomPanel'
 import { WecomSentReplyCard } from './WecomSentReplyCard'
@@ -104,6 +108,34 @@ const SAMPLE_SENT_REPLIES: WecomSentReply[] = [
   }
 ]
 
+const SAMPLE_AI_CATALOG: WecomDraftAiCatalog = {
+  agents: [
+    {
+      id: 'claude',
+      label: 'Claude',
+      defaultModelId: 'claude-sonnet-4-5',
+      models: [
+        { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', description: '快速响应' },
+        { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: '均衡' },
+        { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', description: '最强推理' }
+      ]
+    },
+    {
+      id: 'codex',
+      label: 'Codex',
+      defaultModelId: 'gpt-5.6-terra',
+      models: [
+        { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
+        { id: 'gpt-5.4-mini', label: 'GPT-5.4 Mini', description: '轻量' }
+      ]
+    }
+  ],
+  defaultAgentId: 'claude',
+  defaultModelId: 'claude-sonnet-4-5'
+}
+
+const DEFAULT_MODEL_REF = { agentId: 'claude', modelId: 'claude-sonnet-4-5' }
+
 function seedWecomPanel({
   list,
   selectedConversationKey = null,
@@ -123,7 +155,25 @@ function seedWecomPanel({
     image: async ({ fileName }: { fileName: string }): Promise<WecomDraftsResult<string>> =>
       SAMPLE_IMAGE_DATA_URLS[fileName]
         ? { ok: true, data: SAMPLE_IMAGE_DATA_URLS[fileName] }
-        : { ok: false, code: 'service-error', error: '取不到图片（404）' }
+        : { ok: false, code: 'service-error', error: '取不到图片（404）' },
+    aiCatalog: async (): Promise<WecomDraftsResult<WecomDraftAiCatalog>> => ({
+      ok: true,
+      data: SAMPLE_AI_CATALOG
+    }),
+    suggest: async (
+      args: WecomDraftAiSuggestArgs
+    ): Promise<WecomDraftsResult<WecomDraftAiSuggestion>> => ({
+      ok: true,
+      data: {
+        text: `已按「${args.presetName}」用 ${args.model} 生成：好的，我核对后回复你。`,
+        agentId: args.agentId,
+        agentLabel:
+          SAMPLE_AI_CATALOG.agents.find((agent) => agent.id === args.agentId)?.label ??
+          args.agentId,
+        model: args.model,
+        elapsedMs: 42
+      }
+    })
   })
   useWecomDraftsStore.setState({
     drafts: list.drafts,
@@ -136,7 +186,15 @@ function seedWecomPanel({
     selectedConversationKey,
     editByDraftId: {},
     noteByDraftId: {},
-    sendingDraftIds: {}
+    sendingDraftIds: {},
+    suggestingDraftIds: {},
+    draftImagesByDraftId: {},
+    aiCatalog: SAMPLE_AI_CATALOG,
+    aiCatalogError: null,
+    isLoadingAiCatalog: false,
+    replyPresets: defaultWecomReplyPresets(),
+    selectedPresetId: 'default',
+    selectedAiModel: DEFAULT_MODEL_REF
   })
 }
 
@@ -195,6 +253,51 @@ export const imageLightbox = defineFixture({
     frame.querySelector<HTMLButtonElement>('button[aria-label="查看大图"]')?.click()
     await new Promise((resolve) => setTimeout(resolve, 400))
   }
+})
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function findButtonByText(frame: ParentNode, text: string): HTMLButtonElement | undefined {
+  return Array.from(frame.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+    button.textContent?.includes(text)
+  )
+}
+
+export const presetManager = defineFixture({
+  width: 640,
+  setup: () => seedWecomPanel({ list: PENDING, selectedConversationKey: 'conversation-zhang' }),
+  render: () => <PanelFrame width={640} />,
+  interact: async (frame) => {
+    await wait(200)
+    findButtonByText(frame, '管理预设')?.click()
+    await wait(400)
+  }
+})
+
+export const generatedSuggestion = defineFixture({
+  width: 640,
+  setup: () => seedWecomPanel({ list: PENDING, selectedConversationKey: 'conversation-zhang' }),
+  render: () => <PanelFrame width={640} />,
+  interact: async (frame) => {
+    await wait(200)
+    findButtonByText(frame, 'AI 生成回复')?.click()
+    await wait(500)
+  }
+})
+
+export const draftWithImageAttachment = defineFixture({
+  width: 640,
+  setup: () => {
+    seedWecomPanel({ list: PENDING, selectedConversationKey: 'conversation-zhang' })
+    useWecomDraftsStore.setState({
+      draftImagesByDraftId: {
+        'draft-1': [sampleImageDataUrl(640, 360, '待发送图片')]
+      }
+    })
+  },
+  render: () => <PanelFrame width={640} />
 })
 
 export const sentReply = defineFixture({

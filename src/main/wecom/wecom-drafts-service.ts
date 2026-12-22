@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises'
 import {
   WECOM_DRAFT_ID_PATTERN,
   WECOM_IMAGE_FILE_NAME_PATTERN,
+  WECOM_SEND_IMAGE_DATA_URL_PATTERN,
+  WECOM_SEND_MAX_IMAGES,
+  WECOM_SEND_MAX_IMAGE_BYTES,
   type WecomDraft,
   type WecomDraftList,
   type WecomDraftMessage,
@@ -184,9 +187,9 @@ export function createWecomDraftsService(
   }
 
   async function callDraftAction(
-    action: 'save' | 'done' | 'send',
+    action: 'save' | 'done',
     args: unknown,
-    options: { sendsDraftText: boolean; timeoutMs: number }
+    options: { sendsDraftText: boolean }
   ): Promise<WecomDraftsResult<null>> {
     const draftId = readField(args, 'id')
     if (!isValidDraftId(draftId)) {
@@ -200,7 +203,7 @@ export function createWecomDraftsService(
       path: `/api/drafts/${encodeURIComponent(draftId)}/${action}`,
       method: 'POST',
       body: options.sendsDraftText ? { draft: draftText } : {},
-      timeoutMs: options.timeoutMs
+      timeoutMs: config.defaultTimeoutMs
     })
     return result.ok ? { ok: true, data: null } : result
   }
@@ -214,12 +217,53 @@ export function createWecomDraftsService(
       })
       return result.ok ? { ok: true, data: toDraftList(result.data) } : result
     },
-    saveDraft: (args) =>
-      callDraftAction('save', args, { sendsDraftText: true, timeoutMs: config.defaultTimeoutMs }),
-    markDraftDone: (args) =>
-      callDraftAction('done', args, { sendsDraftText: false, timeoutMs: config.defaultTimeoutMs }),
-    sendDraft: (args) =>
-      callDraftAction('send', args, { sendsDraftText: true, timeoutMs: config.sendTimeoutMs }),
+    saveDraft: (args) => callDraftAction('save', args, { sendsDraftText: true }),
+    markDraftDone: (args) => callDraftAction('done', args, { sendsDraftText: false }),
+    sendDraft: async (args) => {
+      const draftId = readField(args, 'id')
+      if (!isValidDraftId(draftId)) {
+        return failure('invalid-input', '草稿编号不合法')
+      }
+      const draftText = readField(args, 'draft')
+      if (typeof draftText !== 'string') {
+        return failure('invalid-input', '草稿内容不合法')
+      }
+      const rawImages = readField(args, 'imageDataUrls')
+      const imageDataUrls: string[] = []
+      if (rawImages !== undefined) {
+        if (!Array.isArray(rawImages)) {
+          return failure('invalid-input', '图片内容不合法（仅支持 PNG/JPEG/GIF/WebP）')
+        }
+        if (rawImages.length > WECOM_SEND_MAX_IMAGES) {
+          return failure('invalid-input', `一次最多发送 ${WECOM_SEND_MAX_IMAGES} 张图片`)
+        }
+        for (const rawImage of rawImages) {
+          if (typeof rawImage !== 'string' || !WECOM_SEND_IMAGE_DATA_URL_PATTERN.test(rawImage)) {
+            return failure('invalid-input', '图片内容不合法（仅支持 PNG/JPEG/GIF/WebP）')
+          }
+          const base64Bytes = rawImage.slice(rawImage.indexOf(',') + 1).replace(/\s+/g, '')
+          const padding = base64Bytes.endsWith('==') ? 2 : base64Bytes.endsWith('=') ? 1 : 0
+          if (Math.floor((base64Bytes.length * 3) / 4) - padding > WECOM_SEND_MAX_IMAGE_BYTES) {
+            return failure('invalid-input', '单张图片不能超过 8MB')
+          }
+          imageDataUrls.push(rawImage)
+        }
+      }
+      if (!draftText.trim() && imageDataUrls.length === 0) {
+        return failure('invalid-input', '草稿内容为空，请先填写回复或添加图片')
+      }
+      const body: Record<string, unknown> = { draft: draftText }
+      if (imageDataUrls.length > 0) {
+        body.imageDataUrls = imageDataUrls
+      }
+      const result = await callService({
+        path: `/api/drafts/${encodeURIComponent(draftId)}/send`,
+        method: 'POST',
+        body,
+        timeoutMs: config.sendTimeoutMs
+      })
+      return result.ok ? { ok: true, data: null } : result
+    },
     fetchImage: async (args) => {
       const fileName = readField(args, 'fileName')
       if (!isValidImageFileName(fileName)) {

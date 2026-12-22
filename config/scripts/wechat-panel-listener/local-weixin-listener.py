@@ -8,20 +8,28 @@ Monitors the already logged-in WeChat desktop client by reading its local SQLCip
   (sqlite3.Connection.deserialize), so no plaintext database is written to disk.
 - Unanswered private-chat messages become pending drafts served on the existing panel HTTP
   contract (127.0.0.1:47823 + X-Panel-Token), so Orca's read side stays unchanged.
-
-Sending replies back into WeChat is intentionally disabled here: the hidden Qt tray window does
-not expose an accessibility tree on Weixin 4.2, and enabling one requires showing/focusing the
-window and patching a version-specific process-memory gate. Use the panel's Copy button and paste
-into WeChat manually. See README.md for limitations and tradeoffs.
+- Messages of WeChat's own cache that exist as plain thumbnails
+  (`cache/<month>/Message/<md5(user)>/Thumb/<localId>_<createTime>_thumb.jpg`) are copied into
+  the state directory and served from `/api/images/<name>`; other media stay text placeholders.
+- `POST /api/drafts/<id>/send` drives the visible WeChat window with UI automation (search the
+  contact, verify the opened chat title with Windows OCR, paste text via the clipboard, press
+  Enter) and confirms the new outgoing row in the local message database before reporting
+  success. Any target the automation cannot confirm is refused instead of risking a wrong chat.
+  Images can be attached as data URLs and are pasted through the file clipboard.
 
 Requirements: Windows 10/11, Python 3.11+, `cryptography`, `zstandard` (optional but needed to
-decode compressed message bodies).
+decode compressed message bodies). Sending additionally needs Windows PowerShell 5.1 with the
+built-in `zh-Hans-CN` OCR engine (present on standard Windows 10/11 installs).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import ctypes
+import ctypes.wintypes as wt
+import difflib
 import glob
 import hashlib
 import hmac
@@ -30,14 +38,17 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import sqlite3
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -65,6 +76,21 @@ DEFAULT_BACKFILL_HOURS = 24.0
 MAX_MESSAGES_PER_DRAFT = 20
 MAX_TAIL_ROWS = 200
 MAX_BODY_BYTES = 1024 * 1024
+MAX_SEND_BODY_BYTES = 36 * 1024 * 1024
+MAX_SEND_IMAGES = 4
+MAX_SEND_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
+RECENT_SENT_REPLIES_PER_CONVERSATION = 5
+IMAGE_DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=\s]+)$")
+IMAGE_EXTENSIONS = ("jpg", "png", "gif", "webp")
+IMAGE_CONTENT_TYPES = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
+OCR_LANGUAGE_TAG = "zh-Hans-CN"
 
 DRAFT_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
 IMAGE_NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,80}-[0-9]{14}-[0-9]{1,3}\.(jpg|png|gif|webp)$")
@@ -664,29 +690,35 @@ def decode_message_content(value: object) -> str:
     return str(value)
 
 
+def message_type(local_type: object) -> int:
+    """Weixin 4 stores flags in the high 32 bits of local_type; the message kind is low 32."""
+    return int(local_type or 0) & 0xFFFFFFFF
+
+
 def format_message(local_type: int, raw_text: str) -> str | None:
-    if local_type == 1:
+    kind = message_type(local_type)
+    if kind == 1:
         text = (raw_text or "").strip()
         return text or "[文本消息]"
-    if local_type == 3:
+    if kind == 3:
         return "[图片]"
-    if local_type == 34:
+    if kind == 34:
         return "[语音]"
-    if local_type == 42:
+    if kind == 42:
         return "[名片]"
-    if local_type == 43 or local_type == 62:
+    if kind == 43 or kind == 62:
         return "[视频]"
-    if local_type == 47:
+    if kind == 47:
         return "[表情]"
-    if local_type == 48:
+    if kind == 48:
         return "[位置]"
-    if local_type == 49:
+    if kind == 49:
         match = APPMSG_TITLE_RE.search(raw_text or "")
         title = html.unescape(match.group(1)).strip() if match else ""
         return f"[链接/文件] {title}" if title else "[链接/文件]"
-    if local_type == 50:
+    if kind == 50:
         return "[语音通话]"
-    if local_type in (10000, 10002):
+    if kind in (10000, 10002):
         return None
     return "[其他消息]"
 
@@ -854,6 +886,7 @@ class WeixinReader:
         self.contacts_loaded = False
         self.contacts_sig: tuple | None = None
         self.contacts_loaded_at = 0.0
+        self.lock = threading.RLock()
 
     def _all_db_paths(self) -> list[str]:
         return [self.session_db, self.contact_db, *self.message_shards]
@@ -869,6 +902,10 @@ class WeixinReader:
         return page1[:16].hex()
 
     def ensure_keys(self) -> None:
+        with self.lock:
+            self._ensure_keys_locked()
+
+    def _ensure_keys_locked(self) -> None:
         unresolved = []
         for db_path in self._all_db_paths():
             salt = self._salt_for(db_path)
@@ -920,6 +957,10 @@ class WeixinReader:
         return open_memory_sqlite(data)
 
     def refresh_contacts(self, force: bool = False) -> None:
+        with self.lock:
+            self._refresh_contacts_locked(force)
+
+    def _refresh_contacts_locked(self, force: bool = False) -> None:
         sig = _file_pair_sig(self.contact_db)
         now = time.time()
         if (
@@ -963,6 +1004,42 @@ class WeixinReader:
     def display_name(self, username: str) -> str:
         contact = self.contacts.get(username)
         return contact["display"] if contact else username
+
+    def find_cached_thumb(
+        self, username: str, local_id: int, create_time: int
+    ) -> tuple[Path, str] | None:
+        """Weixin's plain thumbnail cache, when it kept one for this row (best effort)."""
+        if not username or int(local_id) <= 0 or int(create_time) <= 0:
+            return None
+        user_hash = hashlib.md5(username.encode("utf-8")).hexdigest()
+        cache_root = Path(self.account_dir) / "cache"
+        try:
+            month_dirs = sorted(cache_root.iterdir(), reverse=True)
+        except OSError:
+            return None
+        wanted = f"{int(local_id)}_{int(create_time)}_thumb."
+        for month_dir in month_dirs:
+            if not month_dir.is_dir():
+                continue
+            thumb_dir = month_dir / "Message" / user_hash / "Thumb"
+            try:
+                names = os.listdir(thumb_dir)
+            except OSError:
+                continue
+            for name in names:
+                if not name.startswith(wanted):
+                    continue
+                ext = name.rsplit(".", 1)[-1].lower()
+                if ext not in IMAGE_EXTENSIONS:
+                    continue
+                path = thumb_dir / name
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    continue
+                if path.is_file() and 0 < size <= MAX_IMAGE_BYTES:
+                    return path, ext
+        return None
 
     def read_sessions(self) -> dict[str, dict]:
         connection = self.open_db(self.session_db)
@@ -1037,6 +1114,69 @@ class MessagePool:
             if self._table_exists(connection, table):
                 return connection
         return None
+
+    def _table_name(self, username: str) -> str:
+        return "Msg_" + hashlib.md5(username.encode("utf-8")).hexdigest()
+
+    def table_path(self, username: str) -> str | None:
+        table = self._table_name(username)
+        for path, connection in self.conns:
+            if self._table_exists(connection, table):
+                return path
+        for path in self.shard_paths:
+            if path in self.opened:
+                continue
+            connection = self._open_shard(path)
+            if self._table_exists(connection, table):
+                return path
+        return None
+
+    def latest_local_id(self, username: str) -> int:
+        """Reads the shard fresh from disk so a just-written row is visible."""
+        path = self.table_path(username)
+        if path is None:
+            return 0
+        table = self._table_name(username)
+        connection = self.reader.open_db(path)
+        try:
+            row = connection.execute(f'SELECT COALESCE(MAX(local_id), 0) FROM "{table}"').fetchone()
+            return int(row[0] or 0) if row else 0
+        except sqlite3.Error:
+            return 0
+        finally:
+            connection.close()
+
+    def self_messages_after(
+        self, username: str, self_id: int, after_local_id: int
+    ) -> list[dict]:
+        path = self.table_path(username)
+        if path is None:
+            return []
+        table = self._table_name(username)
+        connection = self.reader.open_db(path)
+        try:
+            rows = connection.execute(
+                f'SELECT local_id, local_type, create_time, message_content FROM "{table}" '
+                f"WHERE local_id > ? AND real_sender_id = ? ORDER BY local_id ASC LIMIT 40",
+                (int(after_local_id), int(self_id)),
+            ).fetchall()
+        except sqlite3.Error:
+            return []
+        finally:
+            connection.close()
+        messages = []
+        for local_id, local_type, create_time, content in rows:
+            raw_type = int(local_type or 0)
+            messages.append(
+                {
+                    "localId": int(local_id or 0),
+                    "createTime": int(create_time or 0),
+                    "type": message_type(raw_type),
+                    "rawType": raw_type,
+                    "text": decode_message_content(content),
+                }
+            )
+        return messages
 
     def ensure_self_id(self) -> int:
         if self.self_id is not None:
@@ -1115,6 +1255,1271 @@ class MessagePool:
 
 
 # ---------------------------------------------------------------------------
+# UI automation sender (Win32 + Windows OCR)
+# Used only by an explicit POST /api/drafts/<id>/send. WeChat is brought to the
+# foreground, the target chat is opened and verified, then text/images are
+# pasted through the clipboard and the new outgoing row is checked in the DB.
+# ---------------------------------------------------------------------------
+
+VK_BACK = 0x08
+VK_RETURN = 0x0D
+VK_CONTROL = 0x11
+VK_A = 0x41
+VK_V = 0x56
+KEYEVENTF_KEYUP = 0x0002
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
+INPUT_MOUSE = 0
+INPUT_KEYBOARD = 1
+SW_SHOW = 5
+SW_RESTORE = 9
+PW_RENDERFULLCONTENT = 2
+CF_UNICODETEXT = 13
+CF_HDROP = 15
+GMEM_MOVEABLE = 0x0002
+
+# Layout of the Weixin 4.2.0.13 main window measured on a 1022x718 window; the left rail, chat
+# list and search box have fixed pixel sizes while the chat pane grows with the window.
+LAYOUT_REF_WIDTH = 1022
+LAYOUT_REF_HEIGHT = 718
+SEARCH_CLICK = (165, 56)
+SEARCH_BOX_CROP = (60, 30, 290, 84)
+SEARCH_RESULTS_CROP = (58, 84, 312, 500)
+HEADER_CROP = (300, 12, 760, 88)
+INPUT_CLICK = (613, 608)
+INPUT_CROP = (316, 571, 994, 654)
+TEXT_PASTE_MIN_CHANGED = 6
+IMAGE_PASTE_MIN_CHANGED = 150
+OCR_TIMEOUT_SECONDS = 25
+
+OCR_PS1 = r"""param([string]$Path, [string]$OutFile = "")
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($WinRtTask, $ResultType) { $asTask = $asTaskGeneric.MakeGenericMethod($ResultType); $netTask = $asTask.Invoke($null, @($WinRtTask)); $netTask.Wait(-1) | Out-Null; $netTask.Result }
+[Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null
+[Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime] | Out-Null
+[Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime] | Out-Null
+[Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime] | Out-Null
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($Path)) ([Windows.Storage.StorageFile])
+$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+$lang = New-Object Windows.Globalization.Language("zh-Hans-CN")
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+if ($null -eq $engine) { [System.IO.File]::WriteAllText($OutFile, "[]", (New-Object System.Text.UTF8Encoding($false))); exit 0 }
+$result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+$items = New-Object System.Collections.ArrayList
+foreach ($line in $result.Lines) {
+  $texts = @(); $minX = 1e9; $minY = 1e9; $maxX = 0.0; $maxY = 0.0
+  foreach ($w in $line.Words) {
+    $texts += $w.Text
+    $rect = $w.BoundingRect
+    $x = [double]$rect.X; $y = [double]$rect.Y; $ww = [double]$rect.Width; $hh = [double]$rect.Height
+    if ($x -lt $minX) { $minX = $x }
+    if ($y -lt $minY) { $minY = $y }
+    if (($x + $ww) -gt $maxX) { $maxX = $x + $ww }
+    if (($y + $hh) -gt $maxY) { $maxY = $y + $hh }
+  }
+  $obj = New-Object psobject -Property @{ text = ($texts -join ' '); x = [int]$minX; y = [int]$minY; w = [int]($maxX - $minX); h = [int]($maxY - $minY) }
+  [void]$items.Add($obj)
+}
+$json = ConvertTo-Json -InputObject @($items) -Compress -Depth 4
+[System.IO.File]::WriteAllText($OutFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+"""
+
+
+class SendError(RuntimeError):
+    def __init__(self, message: str, status: int = 409):
+        super().__init__(message)
+        self.status = int(status)
+        self.parts_sent: list[str] = []
+
+
+if os.name == "nt":
+    _user32 = ctypes.WinDLL("user32", use_last_error=True)
+    _gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    ULONG_PTR = ctypes.c_size_t
+
+    class _KEYBDINPUT(ctypes.Structure):
+        _fields_ = [
+            ("wVk", wt.WORD),
+            ("wScan", wt.WORD),
+            ("dwFlags", wt.DWORD),
+            ("time", wt.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
+
+    class _MOUSEINPUT(ctypes.Structure):
+        _fields_ = [
+            ("dx", wt.LONG),
+            ("dy", wt.LONG),
+            ("mouseData", wt.DWORD),
+            ("dwFlags", wt.DWORD),
+            ("time", wt.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
+
+    class _HARDWAREINPUT(ctypes.Structure):
+        _fields_ = [("uMsg", wt.DWORD), ("wParamL", wt.WORD), ("wParamH", wt.WORD)]
+
+    class _INPUT_UNION(ctypes.Union):
+        _fields_ = [("ki", _KEYBDINPUT), ("mi", _MOUSEINPUT), ("hi", _HARDWAREINPUT)]
+
+    class _INPUT(ctypes.Structure):
+        _anonymous_ = ("u",)
+        _fields_ = [("type", wt.DWORD), ("u", _INPUT_UNION)]
+
+    class _BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [
+            ("biSize", wt.DWORD),
+            ("biWidth", wt.LONG),
+            ("biHeight", wt.LONG),
+            ("biPlanes", wt.WORD),
+            ("biBitCount", wt.WORD),
+            ("biCompression", wt.DWORD),
+            ("biSizeImage", wt.DWORD),
+            ("biXPelsPerMeter", wt.LONG),
+            ("biYPelsPerMeter", wt.LONG),
+            ("biClrUsed", wt.DWORD),
+            ("biClrImportant", wt.DWORD),
+        ]
+
+    def _configure_win32() -> None:
+        try:
+            _user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        except (AttributeError, OSError):
+            try:
+                ctypes.windll.shcore.SetProcessDpiAwareness(2)
+            except (AttributeError, OSError):
+                try:
+                    _user32.SetProcessDPIAware()
+                except (AttributeError, OSError):
+                    pass
+        _user32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(_INPUT), ctypes.c_int]
+        _user32.SendInput.restype = wt.UINT
+        _user32.MapVirtualKeyW.argtypes = [wt.UINT, wt.UINT]
+        _user32.MapVirtualKeyW.restype = wt.UINT
+        _user32.GetForegroundWindow.restype = wt.HWND
+        _user32.SetForegroundWindow.argtypes = [wt.HWND]
+        _user32.SetForegroundWindow.restype = wt.BOOL
+        _user32.BringWindowToTop.argtypes = [wt.HWND]
+        _user32.BringWindowToTop.restype = wt.BOOL
+        _user32.SetActiveWindow.argtypes = [wt.HWND]
+        _user32.SetActiveWindow.restype = wt.HWND
+        _user32.SetFocus.argtypes = [wt.HWND]
+        _user32.SetFocus.restype = wt.HWND
+        _user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+        _user32.ShowWindow.restype = wt.BOOL
+        _user32.IsIconic.argtypes = [wt.HWND]
+        _user32.IsIconic.restype = wt.BOOL
+        _user32.IsWindowVisible.argtypes = [wt.HWND]
+        _user32.IsWindowVisible.restype = wt.BOOL
+        _user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+        _user32.GetAncestor.restype = wt.HWND
+        _user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+        _user32.GetWindowRect.restype = wt.BOOL
+        _user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+        _user32.GetWindowThreadProcessId.restype = wt.DWORD
+        _user32.AttachThreadInput.argtypes = [wt.DWORD, wt.DWORD, wt.BOOL]
+        _user32.AttachThreadInput.restype = wt.BOOL
+        _user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+        _user32.GetClassNameW.restype = ctypes.c_int
+        _user32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+        _user32.GetWindowTextW.restype = ctypes.c_int
+        _user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+        _user32.SetCursorPos.restype = wt.BOOL
+        _user32.GetWindowDC.argtypes = [wt.HWND]
+        _user32.GetWindowDC.restype = ctypes.c_void_p
+        _user32.ReleaseDC.argtypes = [wt.HWND, ctypes.c_void_p]
+        _user32.ReleaseDC.restype = ctypes.c_int
+        _user32.PrintWindow.argtypes = [wt.HWND, ctypes.c_void_p, wt.UINT]
+        _user32.PrintWindow.restype = wt.BOOL
+        _user32.OpenClipboard.argtypes = [wt.HWND]
+        _user32.OpenClipboard.restype = wt.BOOL
+        _user32.CloseClipboard.restype = wt.BOOL
+        _user32.EmptyClipboard.restype = wt.BOOL
+        _user32.SetClipboardData.argtypes = [wt.UINT, ctypes.c_void_p]
+        _user32.SetClipboardData.restype = ctypes.c_void_p
+        _user32.GetClipboardData.argtypes = [wt.UINT]
+        _user32.GetClipboardData.restype = ctypes.c_void_p
+        _user32.EnumWindows.argtypes = [
+            ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM),
+            wt.LPARAM,
+        ]
+        _user32.EnumWindows.restype = wt.BOOL
+        _user32.EnumChildWindows.argtypes = [
+            wt.HWND,
+            ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM),
+            wt.LPARAM,
+        ]
+        _user32.EnumChildWindows.restype = wt.BOOL
+        _gdi32.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
+        _gdi32.CreateCompatibleDC.restype = ctypes.c_void_p
+        _gdi32.CreateCompatibleBitmap.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        _gdi32.CreateCompatibleBitmap.restype = ctypes.c_void_p
+        _gdi32.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        _gdi32.SelectObject.restype = ctypes.c_void_p
+        _gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+        _gdi32.DeleteObject.restype = wt.BOOL
+        _gdi32.DeleteDC.argtypes = [ctypes.c_void_p]
+        _gdi32.DeleteDC.restype = wt.BOOL
+        _gdi32.GetDIBits.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            wt.UINT,
+            wt.UINT,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            wt.UINT,
+        ]
+        _gdi32.GetDIBits.restype = ctypes.c_int
+        _kernel32.GlobalAlloc.argtypes = [wt.UINT, ctypes.c_size_t]
+        _kernel32.GlobalAlloc.restype = ctypes.c_void_p
+        _kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        _kernel32.GlobalLock.restype = ctypes.c_void_p
+        _kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        _kernel32.GlobalUnlock.restype = wt.BOOL
+        _kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+        _kernel32.GlobalFree.restype = ctypes.c_void_p
+        _kernel32.GetCurrentThreadId.restype = wt.DWORD
+        _kernel32.QueryFullProcessImageNameW.argtypes = [
+            ctypes.c_void_p,
+            wt.DWORD,
+            wt.LPWSTR,
+            ctypes.POINTER(wt.DWORD),
+        ]
+        _kernel32.QueryFullProcessImageNameW.restype = wt.BOOL
+
+    _configure_win32()
+
+
+def _process_exe_name(pid: int) -> str:
+    handle = _kernel32.OpenProcess(0x1000, False, int(pid))
+    if not handle:
+        return ""
+    try:
+        size = wt.DWORD(1024)
+        buffer = ctypes.create_unicode_buffer(1024)
+        if _kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return os.path.basename(buffer.value).lower()
+        return ""
+    finally:
+        _k32.CloseHandle(handle)
+
+
+def _has_mmui_child(hwnd: int) -> bool:
+    found = [False]
+
+    def callback(child, _lparam):
+        try:
+            name = ctypes.create_unicode_buffer(256)
+            _user32.GetClassNameW(child, name, 256)
+            if name.value.startswith("MMUIRenderSubWindow"):
+                found[0] = True
+                return False
+        except Exception:
+            pass
+        return True
+
+    callback_ref = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(callback)
+    try:
+        _user32.EnumChildWindows(hwnd, callback_ref, 0)
+    except Exception:
+        return False
+    return found[0]
+
+
+def find_weixin_window() -> dict | None:
+    """Finds the Weixin.exe main window without showing or activating it."""
+    if os.name != "nt":
+        return None
+    candidates: list[dict] = []
+
+    def callback(hwnd, _lparam):
+        try:
+            class_name = ctypes.create_unicode_buffer(256)
+            _user32.GetClassNameW(hwnd, class_name, 256)
+            if not re.match(r"^Qt\d+QWindowIcon$", class_name.value):
+                return True
+            if not _has_mmui_child(hwnd):
+                return True
+            pid = wt.DWORD(0)
+            _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if _process_exe_name(pid.value) != "weixin.exe":
+                return True
+            rect = wt.RECT()
+            if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                return True
+            width = int(rect.right - rect.left)
+            height = int(rect.bottom - rect.top)
+            if width < 800 or height < 560:
+                return True
+            title = ctypes.create_unicode_buffer(256)
+            _user32.GetWindowTextW(hwnd, title, 256)
+            candidates.append(
+                {
+                    "hwnd": int(hwnd or 0),
+                    "title": title.value,
+                    "left": int(rect.left),
+                    "top": int(rect.top),
+                    "width": width,
+                    "height": height,
+                    "area": width * height,
+                }
+            )
+        except Exception:
+            pass
+        return True
+
+    callback_ref = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(callback)
+    try:
+        _user32.EnumWindows(callback_ref, 0)
+    except Exception:
+        return None
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item["area"], reverse=True)
+    return candidates[0]
+
+
+def _foreground_is(hwnd: int) -> bool:
+    foreground = _user32.GetForegroundWindow()
+    if not foreground:
+        return False
+    if int(foreground) == int(hwnd):
+        return True
+    root = _user32.GetAncestor(foreground, 2)
+    return bool(root) and int(root) == int(hwnd)
+
+
+def activate_weixin_window(hwnd: int) -> bool:
+    if _user32.IsIconic(hwnd):
+        _user32.ShowWindow(hwnd, SW_RESTORE)
+    else:
+        _user32.ShowWindow(hwnd, SW_SHOW)
+    time.sleep(0.08)
+    if _foreground_is(hwnd):
+        return True
+    foreground = _user32.GetForegroundWindow()
+    current_tid = int(_kernel32.GetCurrentThreadId())
+    foreground_tid = 0
+    if foreground:
+        foreground_tid = int(_user32.GetWindowThreadProcessId(foreground, None))
+    target_tid = int(_user32.GetWindowThreadProcessId(hwnd, None))
+    attached: list[int] = []
+    try:
+        for tid in (foreground_tid, target_tid):
+            if tid and tid != current_tid and tid not in attached:
+                if _user32.AttachThreadInput(current_tid, tid, True):
+                    attached.append(tid)
+        _user32.BringWindowToTop(hwnd)
+        _user32.SetForegroundWindow(hwnd)
+        _user32.SetActiveWindow(hwnd)
+        _user32.SetFocus(hwnd)
+        if not _foreground_is(hwnd):
+            switch_to = getattr(_user32, "SwitchToThisWindow", None)
+            if switch_to is not None:
+                switch_to(hwnd, True)
+    finally:
+        for tid in attached:
+            _user32.AttachThreadInput(current_tid, tid, False)
+    deadline = time.time() + 2.5
+    while time.time() < deadline:
+        if _foreground_is(hwnd):
+            return True
+        time.sleep(0.05)
+    return _foreground_is(hwnd)
+
+
+def _is_blank_capture(buf: bytes, width: int, height: int) -> bool:
+    total = width * height * 4
+    if total <= 0 or len(buf) < total:
+        return True
+    lows = []
+    step = max(4, (total // 400) * 4)
+    position = 0
+    while position + 3 < total:
+        blue = buf[position]
+        green = buf[position + 1]
+        red = buf[position + 2]
+        lows.append((red * 299 + green * 587 + blue * 114) // 1000)
+        position += step
+    if not lows:
+        return True
+    return max(lows) < 24 or (max(lows) - min(lows)) < 8
+
+
+def capture_window(info: dict) -> tuple[bytes, int, int] | None:
+    """PrintWindow of the visible Weixin window as top-down BGRA bytes."""
+    if os.name != "nt":
+        return None
+    hwnd = int(info["hwnd"])
+    width = int(info["width"])
+    height = int(info["height"])
+    if width <= 0 or height <= 0 or width > 4096 or height > 4096:
+        return None
+    window_dc = _user32.GetWindowDC(hwnd)
+    if not window_dc:
+        return None
+    memory_dc = None
+    bitmap = None
+    try:
+        memory_dc = _gdi32.CreateCompatibleDC(window_dc)
+        bitmap = _gdi32.CreateCompatibleBitmap(window_dc, width, height)
+        if not memory_dc or not bitmap:
+            return None
+        _gdi32.SelectObject(memory_dc, bitmap)
+        if not _user32.PrintWindow(hwnd, memory_dc, PW_RENDERFULLCONTENT):
+            return None
+        header = _BITMAPINFOHEADER()
+        header.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+        header.biWidth = width
+        header.biHeight = -height
+        header.biPlanes = 1
+        header.biBitCount = 32
+        header.biCompression = 0
+        buffer = ctypes.create_string_buffer(width * height * 4)
+        rows = _gdi32.GetDIBits(
+            memory_dc,
+            bitmap,
+            0,
+            height,
+            ctypes.cast(buffer, ctypes.c_void_p),
+            ctypes.cast(ctypes.byref(header), ctypes.c_void_p),
+            0,
+        )
+        if rows != height:
+            return None
+        data = buffer.raw
+        if _is_blank_capture(data, width, height):
+            return None
+        return data, width, height
+    finally:
+        if bitmap:
+            _gdi32.DeleteObject(bitmap)
+        if memory_dc:
+            _gdi32.DeleteDC(memory_dc)
+        _user32.ReleaseDC(hwnd, window_dc)
+
+
+def _clamp_crop(crop: tuple[int, int, int, int], width: int, height: int) -> tuple[int, int, int, int]:
+    x0, y0, x1, y1 = crop
+    x0 = max(0, min(width - 1, int(x0)))
+    y0 = max(0, min(height - 1, int(y0)))
+    x1 = max(x0 + 1, min(width, int(x1)))
+    y1 = max(y0 + 1, min(height, int(y1)))
+    return x0, y0, x1, y1
+
+
+def _expand_row(values: bytes, scale: int) -> bytes:
+    if scale <= 1:
+        return values
+    expanded = bytearray(len(values) * scale)
+    for offset in range(scale):
+        expanded[offset::scale] = values
+    return bytes(expanded)
+
+
+def _crop_scale_rgb_rows(
+    buf: bytes, width: int, height: int, crop: tuple[int, int, int, int], scale: int
+) -> tuple[list[bytes], int, int]:
+    x0, y0, x1, y1 = _clamp_crop(crop, width, height)
+    crop_width = x1 - x0
+    crop_height = y1 - y0
+    scale = max(1, int(scale))
+    rows: list[bytes] = []
+    for source_y in range(y0, y1):
+        base = (source_y * width + x0) * 4
+        end = base + crop_width * 4
+        source_r = buf[base + 2 : end : 4]
+        source_g = buf[base + 1 : end : 4]
+        source_b = buf[base:end:4]
+        expanded_r = _expand_row(source_r, scale)
+        expanded_g = _expand_row(source_g, scale)
+        expanded_b = _expand_row(source_b, scale)
+        row = bytearray(crop_width * scale * 3)
+        row[0::3] = expanded_r
+        row[1::3] = expanded_g
+        row[2::3] = expanded_b
+        row_bytes = bytes(row)
+        for _ in range(scale):
+            rows.append(row_bytes)
+    return rows, crop_width * scale, crop_height * scale
+
+
+def _png_chunk(tag: bytes, data: bytes) -> bytes:
+    return (
+        struct.pack(">I", len(data))
+        + tag
+        + data
+        + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    )
+
+
+def write_rgb_png(path: Path, width: int, height: int, rows: list[bytes]) -> None:
+    raw = b"".join(b"\x00" + row for row in rows)
+    payload = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + _png_chunk(b"IDAT", zlib.compress(raw, 6))
+        + _png_chunk(b"IEND", b"")
+    )
+    path.write_bytes(payload)
+
+
+def _powershell_path() -> str:
+    system_root = os.environ.get("SystemRoot", r"C:\Windows")
+    candidate = os.path.join(
+        system_root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"
+    )
+    return candidate if os.path.isfile(candidate) else "powershell"
+
+
+def ocr_boxes(
+    buf: bytes, width: int, height: int, crop: tuple[int, int, int, int], scale: int = 3
+) -> list[dict]:
+    """Runs the built-in Windows OCR on a crop; boxes are returned in window coordinates."""
+    if os.name != "nt":
+        return []
+    rows, png_width, png_height = _crop_scale_rgb_rows(buf, width, height, crop, scale)
+    x0, y0, _x1, _y1 = _clamp_crop(crop, width, height)
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        with tempfile.TemporaryDirectory(prefix="orca-weixin-ocr-") as temp_dir:
+            script_path = Path(temp_dir) / "ocr.ps1"
+            png_path = Path(temp_dir) / "crop.png"
+            out_path = Path(temp_dir) / "boxes.json"
+            script_path.write_text(OCR_PS1, encoding="ascii")
+            write_rgb_png(png_path, png_width, png_height, rows)
+            subprocess.run(
+                [
+                    _powershell_path(),
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(script_path),
+                    "-Path",
+                    str(png_path),
+                    "-OutFile",
+                    str(out_path),
+                ],
+                capture_output=True,
+                timeout=OCR_TIMEOUT_SECONDS,
+                creationflags=creation_flags,
+            )
+            raw = out_path.read_text(encoding="utf-8-sig").strip()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return []
+    if isinstance(parsed, dict):
+        parsed = [parsed]
+    if not isinstance(parsed, list):
+        return []
+    boxes = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        try:
+            boxes.append(
+                {
+                    "text": text,
+                    "x": x0 + float(item.get("x", 0)) / scale,
+                    "y": y0 + float(item.get("y", 0)) / scale,
+                    "w": float(item.get("w", 0)) / scale,
+                    "h": float(item.get("h", 0)) / scale,
+                }
+            )
+        except (TypeError, ValueError):
+            continue
+    return boxes
+
+
+def normalize_ocr_text(text: str) -> str:
+    return "".join(ch for ch in (text or "").lower() if ch.isalnum())
+
+
+def name_similarity(possible: str, target: str) -> float:
+    left = normalize_ocr_text(possible)
+    right = normalize_ocr_text(target)
+    if not left or not right:
+        return 0.0
+    if left == right:
+        return 1.0
+    ratio = difflib.SequenceMatcher(None, left, right).ratio()
+    if len(right) >= 2 and right in left:
+        ratio = max(ratio, 0.9)
+    return ratio
+
+
+def header_matches_text(boxes: list[dict], target: str) -> bool:
+    target_norm = normalize_ocr_text(target)
+    if len(target_norm) < 2:
+        return False
+    observed = normalize_ocr_text("".join(box.get("text", "") for box in boxes))
+    if not observed:
+        return False
+    ratio = difflib.SequenceMatcher(None, observed, target_norm).ratio()
+    if target_norm in observed and len(observed) - len(target_norm) <= 6:
+        ratio = max(ratio, 0.9)
+    threshold = 0.85 if len(target_norm) <= 2 else 0.75 if len(target_norm) == 3 else 0.7
+    if abs(len(observed) - len(target_norm)) > max(4, len(target_norm) // 2):
+        ratio = min(ratio, 0.5)
+    return ratio >= threshold
+
+
+def choose_search_result(boxes: list[dict], target: str) -> dict | None:
+    target_norm = normalize_ocr_text(target)
+    if len(target_norm) < 2:
+        return None
+    candidates = []
+    seen_y = set()
+    for box in sorted(boxes, key=lambda item: (item["y"], item["x"])):
+        text_norm = normalize_ocr_text(box.get("text", ""))
+        if len(text_norm) < 2:
+            continue
+        ratio = difflib.SequenceMatcher(None, text_norm, target_norm).ratio()
+        if target_norm in text_norm:
+            ratio = max(ratio, 0.92)
+        elif text_norm in target_norm and len(text_norm) / max(1, len(target_norm)) >= 0.6:
+            ratio = max(ratio, 0.7)
+        if ratio < 0.62:
+            continue
+        bucket = round(box["y"] / 6)
+        if bucket in seen_y:
+            continue
+        seen_y.add(bucket)
+        candidates.append((box["y"], -ratio, box))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return candidates[0][2]
+
+
+def region_luminance_stats(
+    buf: bytes, width: int, height: int, crop: tuple[int, int, int, int]
+) -> dict:
+    """Ink estimate inside the input box: sampled dark pixels (light theme) or light ones."""
+    x0, y0, x1, y1 = _clamp_crop(crop, width, height)
+    lums: list[int] = []
+    for y in range(y0, y1, 2):
+        base = (y * width + x0) * 4
+        for x in range(x0, x1, 2):
+            position = base + x * 4
+            blue = buf[position]
+            green = buf[position + 1]
+            red = buf[position + 2]
+            lums.append((red * 299 + green * 587 + blue * 114) // 1000)
+    if not lums:
+        return {"ink": 0, "median": 255, "sampled": 0, "light": True}
+    lums.sort()
+    median = lums[len(lums) // 2]
+    light = median >= 128
+    if light:
+        ink = sum(1 for value in lums if value < 105)
+    else:
+        ink = sum(1 for value in lums if value > 190)
+    return {"ink": ink, "median": median, "sampled": len(lums), "light": light}
+
+
+def region_changed_pixels(
+    before: bytes,
+    after: bytes,
+    width: int,
+    height: int,
+    crop: tuple[int, int, int, int],
+) -> int:
+    x0, y0, x1, y1 = _clamp_crop(crop, width, height)
+    changed = 0
+    for y in range(y0, y1, 2):
+        base = (y * width + x0) * 4
+        for x in range(x0, x1, 2):
+            position = base + x * 4
+            if (
+                abs(before[position] - after[position]) > 28
+                or abs(before[position + 1] - after[position + 1]) > 28
+                or abs(before[position + 2] - after[position + 2]) > 28
+            ):
+                changed += 1
+    return changed
+
+
+def _open_clipboard() -> bool:
+    for _ in range(12):
+        if _user32.OpenClipboard(None):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _set_clipboard_bytes(clipboard_format: int, data: bytes) -> None:
+    if not _open_clipboard():
+        raise SendError("系统剪贴板被其他程序占用，无法写入", 409)
+    try:
+        _user32.EmptyClipboard()
+        memory = _kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not memory:
+            raise SendError("无法分配剪贴板内存", 500)
+        pointer = _kernel32.GlobalLock(memory)
+        if not pointer:
+            _kernel32.GlobalFree(memory)
+            raise SendError("无法锁定剪贴板内存", 500)
+        try:
+            ctypes.memmove(pointer, data, len(data))
+        finally:
+            _kernel32.GlobalUnlock(memory)
+        if not _user32.SetClipboardData(clipboard_format, memory):
+            _kernel32.GlobalFree(memory)
+            raise SendError("写入系统剪贴板失败", 500)
+    finally:
+        _user32.CloseClipboard()
+
+
+def set_clipboard_text(text: str) -> None:
+    _set_clipboard_bytes(CF_UNICODETEXT, (text + "\0").encode("utf-16-le"))
+
+
+def set_clipboard_files(paths: list[str]) -> None:
+    header = struct.pack("<IiiII", 20, 0, 0, 0, 1)
+    listing = "".join(path + "\0" for path in paths) + "\0"
+    _set_clipboard_bytes(CF_HDROP, header + listing.encode("utf-16-le"))
+
+
+def snapshot_clipboard_text() -> str | None:
+    try:
+        if not _open_clipboard():
+            return None
+        try:
+            handle = _user32.GetClipboardData(CF_UNICODETEXT)
+            if not handle:
+                return None
+            pointer = _kernel32.GlobalLock(handle)
+            if not pointer:
+                return None
+            try:
+                return ctypes.wstring_at(pointer)
+            finally:
+                _kernel32.GlobalUnlock(handle)
+        finally:
+            _user32.CloseClipboard()
+    except Exception:
+        return None
+
+
+def restore_clipboard_text(text: str | None) -> None:
+    if text is None:
+        return
+    try:
+        set_clipboard_text(text)
+    except Exception:
+        pass
+
+
+def _key_event(vk: int, flags: int = 0) -> "_INPUT":
+    scan = int(_user32.MapVirtualKeyW(vk, 0))
+    event = _INPUT()
+    event.type = INPUT_KEYBOARD
+    event.ki = _KEYBDINPUT(
+        wVk=vk & 0xFFFF, wScan=scan & 0xFFFF, dwFlags=flags, time=0, dwExtraInfo=0
+    )
+    return event
+
+
+def _mouse_event(flags: int) -> "_INPUT":
+    event = _INPUT()
+    event.type = INPUT_MOUSE
+    event.mi = _MOUSEINPUT(dx=0, dy=0, mouseData=0, dwFlags=flags, time=0, dwExtraInfo=0)
+    return event
+
+
+def _send_inputs(events: list["_INPUT"]) -> None:
+    if not events:
+        return
+    array = (_INPUT * len(events))(*events)
+    sent = _user32.SendInput(len(events), array, ctypes.sizeof(_INPUT))
+    if sent != len(events):
+        raise SendError("系统拒绝注入输入事件或鼠标事件（前台可能被锁定）", 409)
+
+
+def _extract_image_data_url(value: object) -> tuple[bytes, str] | None:
+    if not isinstance(value, str):
+        return None
+    match = IMAGE_DATA_URL_RE.fullmatch(value)
+    if not match:
+        return None
+    subtype = match.group(1).lower()
+    ext = "jpg" if subtype == "jpeg" else subtype
+    try:
+        raw = base64.b64decode(re.sub(r"\s+", "", match.group(2)), validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if not raw or len(raw) > MAX_SEND_IMAGE_BYTES:
+        return None
+    return raw, ext
+
+
+def _message_text_equal(stored: str, expected: str) -> bool:
+    normalize = lambda value: (value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    return normalize(stored) == normalize(expected)
+
+
+def _attach_cached_thumbs(
+    reader: WeixinReader,
+    images_dir: Path,
+    conversation_id: str,
+    username: str,
+    messages: list[dict],
+    logger=log,
+) -> bool:
+    """Copies matching plain thumbnail cache files into the state images dir, best effort."""
+    changed = False
+    for index, message in enumerate(messages):
+        if not isinstance(message, dict) or message.get("imageFileNames"):
+            continue
+        local_id = int(message.get("localId", 0) or 0)
+        create_time = int(message.get("createTime", 0) or 0)
+        found = reader.find_cached_thumb(username, local_id, create_time)
+        if found is None:
+            continue
+        source, ext = found
+        try:
+            with open(source, "rb") as handle:
+                head = handle.read(16)
+        except OSError:
+            continue
+        plain_image = (
+            head[:3] == b"\xff\xd8\xff"
+            or head[:8] == b"\x89PNG\r\n\x1a\n"
+            or head[:4] == b"GIF8"
+            or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
+        )
+        if not plain_image:
+            continue
+        file_name = f"{conversation_id}-{create_time:014d}-{index + 1}.{ext}"
+        if not IMAGE_NAME_RE.fullmatch(file_name):
+            continue
+        destination = images_dir / file_name
+        try:
+            if not destination.exists():
+                images_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, destination)
+        except OSError as exc:
+            logger(f"复制缓存缩略图失败：{exc}")
+            continue
+        message["imageFileNames"] = [file_name]
+        changed = True
+    return changed
+
+
+class WeixinUiSender:
+    """Sends drafts into the local Weixin window; refuses whenever the target is not certain."""
+
+    def __init__(self, reader: WeixinReader, logger=log):
+        self.reader = reader
+        self.log = logger
+
+    def _require_foreground(self, hwnd: int) -> None:
+        if not _foreground_is(hwnd):
+            raise SendError("微信窗口当前不在前台，已取消后续输入以防发错会话", 409)
+
+    def _capture(self, info: dict) -> tuple[bytes, int, int]:
+        capture = capture_window(info)
+        if capture is None:
+            raise SendError("无法截取微信窗口画面（窗口可能被隐藏或最小化），已取消发送", 409)
+        return capture
+
+    def _header_matches(self, info: dict, target_name: str) -> bool:
+        buf, width, height = self._capture(info)
+        crop = (HEADER_CROP[0], HEADER_CROP[1], min(HEADER_CROP[2], width), HEADER_CROP[3])
+        boxes = ocr_boxes(buf, width, height, crop, scale=3)
+        return header_matches_text(boxes, target_name)
+
+    def _verified_target_name(self, username: str, stored_name: str) -> str:
+        self.reader.refresh_contacts(force=True)
+        if not _is_private_username(username):
+            raise SendError("目标会话不是私聊好友，无法发送", 409)
+        if self.reader.contacts_loaded and not self.reader.is_private_friend(username):
+            raise SendError("目标联系人不是双向好友，无法发送", 409)
+        display = (self.reader.display_name(username) or "").strip()
+        if not display or display.lower().startswith("wxid_"):
+            raise SendError("目标联系人没有可搜索的备注或昵称，无法在微信中唯一定位", 409)
+        if stored_name and stored_name.strip() and stored_name.strip() != display:
+            # A renamed contact: searching the old name could open nobody or someone else.
+            raise SendError("联系人的备注/昵称已变化，无法确认目标会话，已取消发送", 409)
+        target_norm = normalize_ocr_text(display)
+        if len(target_norm) < 2:
+            raise SendError("联系人名称过短或只含符号，无法可靠核对会话，已取消发送", 409)
+        same_name = [
+            other
+            for other, contact in self.reader.contacts.items()
+            if normalize_ocr_text(str(contact.get("display", ""))) == target_norm
+        ]
+        if len(same_name) != 1 or same_name[0] != username:
+            raise SendError("存在同名联系人，无法唯一定位目标会话，已取消发送", 409)
+        return display
+
+    def _require_geometry(self, info: dict) -> None:
+        if info["width"] < LAYOUT_REF_WIDTH - 160 or info["height"] < LAYOUT_REF_HEIGHT - 140:
+            raise SendError("微信窗口尺寸过小，无法安全定位搜索框和输入框，请放大窗口后重试", 409)
+
+    def _click(self, info: dict, window_x: int, window_y: int) -> None:
+        hwnd = info["hwnd"]
+        self._require_foreground(hwnd)
+        screen_x = int(info["left"] + window_x)
+        screen_y = int(info["top"] + window_y)
+        if not _user32.SetCursorPos(screen_x, screen_y):
+            raise SendError("无法移动鼠标到微信窗口（窗口可能不在可见屏幕内）", 409)
+        time.sleep(0.05)
+        self._require_foreground(hwnd)
+        _send_inputs([_mouse_event(MOUSEEVENTF_LEFTDOWN)])
+        time.sleep(0.04)
+        _send_inputs([_mouse_event(MOUSEEVENTF_LEFTUP)])
+        time.sleep(0.12)
+
+    def _chord(self, info: dict, modifiers: tuple[int, ...], vk: int) -> None:
+        self._require_foreground(info["hwnd"])
+        for modifier in modifiers:
+            _send_inputs([_key_event(modifier, 0)])
+            time.sleep(0.04)
+        _send_inputs([_key_event(vk, 0)])
+        time.sleep(0.05)
+        _send_inputs([_key_event(vk, KEYEVENTF_KEYUP)])
+        time.sleep(0.04)
+        for modifier in reversed(modifiers):
+            _send_inputs([_key_event(modifier, KEYEVENTF_KEYUP)])
+            time.sleep(0.03)
+
+    def _press_enter(self, info: dict) -> None:
+        self._require_foreground(info["hwnd"])
+        _send_inputs([_key_event(VK_RETURN, 0)])
+        time.sleep(0.04)
+        _send_inputs([_key_event(VK_RETURN, KEYEVENTF_KEYUP)])
+
+    @staticmethod
+    def _input_crop(width: int, height: int) -> tuple[int, int, int, int]:
+        return (INPUT_CROP[0], height - 147, min(INPUT_CROP[2], width - 24), height - 64)
+
+    def _prepare_input(self, info: dict, target_name: str) -> tuple[bytes, int, int]:
+        """Focuses the input of the verified chat, clears any leftover text and returns the empty capture."""
+        click_x = int(INPUT_CLICK[0] * info["width"] / LAYOUT_REF_WIDTH)
+        click_y = int(info["height"] - (LAYOUT_REF_HEIGHT - INPUT_CLICK[1]))
+        self._click(info, click_x, click_y)
+        time.sleep(0.25)
+        self._require_foreground(info["hwnd"])
+        self._chord(info, (VK_CONTROL,), VK_A)
+        time.sleep(0.08)
+        _send_inputs([_key_event(VK_BACK, 0)])
+        time.sleep(0.04)
+        _send_inputs([_key_event(VK_BACK, KEYEVENTF_KEYUP)])
+        time.sleep(0.35)
+        self._require_foreground(info["hwnd"])
+        if not self._header_matches(info, target_name):
+            raise SendError("发送前复核会话目标失败，已取消发送", 409)
+        return self._capture(info)
+
+    def _find_search_result(self, info: dict, target_name: str) -> dict | None:
+        for _attempt in range(4):
+            capture = self._capture(info)
+            buf, width, height = capture
+            crop = (
+                SEARCH_RESULTS_CROP[0],
+                SEARCH_RESULTS_CROP[1],
+                min(SEARCH_RESULTS_CROP[2], width - 8),
+                min(SEARCH_RESULTS_CROP[3], height - 8),
+            )
+            boxes = ocr_boxes(buf, width, height, crop, scale=2)
+            candidate = choose_search_result(boxes, target_name)
+            if candidate is not None:
+                return candidate
+            time.sleep(0.45)
+        return None
+
+    def _open_chat(self, info: dict, target_name: str) -> None:
+        search_x, search_y = SEARCH_CLICK
+        self._click(info, search_x, search_y)
+        time.sleep(0.25)
+        self._require_foreground(info["hwnd"])
+        set_clipboard_text(target_name)
+        self._chord(info, (VK_CONTROL,), VK_A)
+        time.sleep(0.08)
+        self._chord(info, (VK_CONTROL,), VK_V)
+        time.sleep(0.7)
+        capture = self._capture(info)
+        buf, width, height = capture
+        search_crop = (SEARCH_BOX_CROP[0], SEARCH_BOX_CROP[1], SEARCH_BOX_CROP[2], SEARCH_BOX_CROP[3])
+        search_boxes = ocr_boxes(buf, width, height, search_crop, scale=3)
+        search_text = normalize_ocr_text("".join(box["text"] for box in search_boxes))
+        target_norm = normalize_ocr_text(target_name)
+        if (
+            search_text
+            and target_norm not in search_text
+            and name_similarity(search_text, target_name) < 0.55
+        ):
+            raise SendError("未能确认微信搜索框里输入了联系人名称，已取消发送", 409)
+        candidate = self._find_search_result(info, target_name)
+        if candidate is None:
+            raise SendError(f"微信搜索里找不到联系人「{target_name}」，已取消发送", 409)
+        click_x = int(candidate["x"] + candidate["w"] / 2)
+        click_y = int(candidate["y"] + candidate["h"] / 2)
+        self._click(info, click_x, click_y)
+        time.sleep(0.7)
+        if not self._header_matches(info, target_name):
+            time.sleep(0.5)
+            if not self._header_matches(info, target_name):
+                raise SendError(
+                    f"点击搜索结果后无法确认当前会话是「{target_name}」，已取消发送", 409
+                )
+
+    def _verify_input_text(
+        self, info: dict, text: str, baseline: tuple[bytes, int, int]
+    ) -> tuple[bool, str]:
+        capture = self._capture(info)
+        buf, width, height = capture
+        base_buf, base_width, base_height = baseline
+        crop = self._input_crop(width, height)
+        if base_width != width or base_height != height:
+            return False, "窗口尺寸在粘贴过程中发生变化"
+        changed = region_changed_pixels(base_buf, buf, width, height, crop)
+        expected = normalize_ocr_text(text)
+        required_changed = min(80, max(TEXT_PASTE_MIN_CHANGED, len(expected) * 2))
+        if changed < required_changed:
+            return False, f"输入框像素变化过小（{changed}）"
+        if not expected:
+            return True, ""
+        boxes = ocr_boxes(buf, width, height, crop, scale=3)
+        boxes.sort(key=lambda box: (round(box["y"] / 4), box["x"]))
+        observed = normalize_ocr_text("".join(box.get("text", "") for box in boxes))
+        if observed:
+            prefix = expected[: max(len(observed), 1)]
+            ratio = difflib.SequenceMatcher(None, observed, prefix).ratio()
+            if ratio < 0.45 and observed not in expected and expected not in observed:
+                return False, observed
+        return True, ""
+
+    def _clear_input_best_effort(self, info: dict, target_name: str) -> None:
+        try:
+            if not _foreground_is(info["hwnd"]):
+                return
+            if not self._header_matches(info, target_name):
+                return
+            self._chord(info, (VK_CONTROL,), VK_A)
+            time.sleep(0.08)
+            _send_inputs([_key_event(VK_BACK, 0)])
+            time.sleep(0.04)
+            _send_inputs([_key_event(VK_BACK, KEYEVENTF_KEYUP)])
+        except Exception:
+            pass
+
+    def _wait_for_db(
+        self,
+        pool: MessagePool,
+        username: str,
+        self_id: int,
+        baseline_local_id: int,
+        kind: str,
+        expected_text: str | None,
+        timeout: float,
+    ) -> bool:
+        deadline = time.time() + timeout
+        while True:
+            try:
+                messages = pool.self_messages_after(username, self_id, baseline_local_id)
+            except Exception:
+                messages = []
+            for message in messages:
+                if kind == "text":
+                    if message["type"] == 1 and _message_text_equal(
+                        message["text"], expected_text or ""
+                    ):
+                        return True
+                elif kind == "image":
+                    if message["type"] == 3:
+                        return True
+            if time.time() >= deadline:
+                return False
+            time.sleep(0.25)
+
+    def _press_and_verify(
+        self,
+        info: dict,
+        pool: MessagePool,
+        username: str,
+        self_id: int,
+        baseline_local_id: int,
+        kind: str,
+        expected_text: str | None,
+        target_name: str,
+        cleared_baseline: tuple[bytes, int, int],
+    ) -> None:
+        self._press_enter(info)
+        if self._wait_for_db(
+            pool, username, self_id, baseline_local_id, kind, expected_text, timeout=2.0
+        ):
+            return
+        # Some WeChat installs send with Ctrl+Enter; only try that while our text is still in the input.
+        still_has_content = False
+        try:
+            if _foreground_is(info["hwnd"]) and self._header_matches(info, target_name):
+                capture = self._capture(info)
+                buf, width, height = capture
+                base_buf, base_width, base_height = cleared_baseline
+                if base_width == width and base_height == height:
+                    changed = region_changed_pixels(
+                        base_buf, buf, width, height, self._input_crop(width, height)
+                    )
+                    still_has_content = changed >= TEXT_PASTE_MIN_CHANGED
+        except SendError:
+            still_has_content = False
+        if still_has_content:
+            self._chord(info, (VK_CONTROL,), VK_RETURN)
+        if self._wait_for_db(
+            pool, username, self_id, baseline_local_id, kind, expected_text, timeout=8.0
+        ):
+            return
+        raise SendError(
+            "已按下发送键，但未能在微信数据库中确认消息发出；请到微信里核对（草稿已保留）",
+            504,
+        )
+
+    def _send_text_via_ui(
+        self,
+        info: dict,
+        pool: MessagePool,
+        self_id: int,
+        username: str,
+        target_name: str,
+        text: str,
+    ) -> None:
+        cleared_baseline = self._prepare_input(info, target_name)
+        set_clipboard_text(text)
+        self._chord(info, (VK_CONTROL,), VK_V)
+        time.sleep(min(1.2, 0.35 + len(text) * 0.002))
+        verified, observed = self._verify_input_text(info, text, cleared_baseline)
+        if not verified:
+            self._clear_input_best_effort(info, target_name)
+            detail = f"（识别到：{observed[:40]}）" if observed else ""
+            raise SendError(f"无法确认回复已正确粘贴到微信输入框{detail}，已取消发送", 409)
+        if not self._header_matches(info, target_name):
+            self._clear_input_best_effort(info, target_name)
+            raise SendError("发送前复核会话目标失败，已取消发送", 409)
+        baseline = pool.latest_local_id(username)
+        self._press_and_verify(
+            info,
+            pool,
+            username,
+            self_id,
+            baseline,
+            "text",
+            text,
+            target_name,
+            cleared_baseline,
+        )
+
+    def _send_image_via_ui(
+        self,
+        info: dict,
+        pool: MessagePool,
+        self_id: int,
+        username: str,
+        target_name: str,
+        image_path: Path,
+    ) -> None:
+        cleared_baseline = self._prepare_input(info, target_name)
+        self._require_foreground(info["hwnd"])
+        set_clipboard_files([str(image_path)])
+        self._chord(info, (VK_CONTROL,), VK_V)
+        time.sleep(1.1)
+        after = self._capture(info)
+        width = after[1]
+        height = after[2]
+        changed = region_changed_pixels(
+            cleared_baseline[0], after[0], width, height, self._input_crop(width, height)
+        )
+        if changed < IMAGE_PASTE_MIN_CHANGED:
+            self._clear_input_best_effort(info, target_name)
+            raise SendError("图片没有进入微信输入框（剪贴板或粘贴被拒绝），已取消发送", 409)
+        if not self._header_matches(info, target_name):
+            self._clear_input_best_effort(info, target_name)
+            raise SendError("发送前复核会话目标失败，已取消发送", 409)
+        baseline = pool.latest_local_id(username)
+        self._press_and_verify(
+            info,
+            pool,
+            username,
+            self_id,
+            baseline,
+            "image",
+            None,
+            target_name,
+            cleared_baseline,
+        )
+
+    def send_parts(
+        self,
+        username: str,
+        stored_sender_name: str,
+        text: str,
+        image_paths: list[Path],
+    ) -> list[str]:
+        if os.name != "nt":
+            raise SendError("自动发送只支持 Windows 本机微信", 503)
+        self.reader.ensure_keys()
+        target_name = self._verified_target_name(username, stored_sender_name)
+        info = find_weixin_window()
+        if info is None:
+            raise SendError("找不到正在运行的微信主窗口（Weixin.exe），请确认微信已登录并保持运行", 503)
+        self._require_geometry(info)
+        if not activate_weixin_window(info["hwnd"]):
+            raise SendError("无法把微信窗口置于前台，已取消发送", 409)
+        time.sleep(0.35)
+        previous_clipboard = snapshot_clipboard_text()
+        parts_sent: list[str] = []
+        hwnd = info["hwnd"]
+        try:
+            self._require_foreground(hwnd)
+            if not self._header_matches(info, target_name):
+                self._open_chat(info, target_name)
+            if not self._header_matches(info, target_name):
+                raise SendError(
+                    f"无法确认当前打开的是「{target_name}」的会话，已取消发送", 409
+                )
+            pool = MessagePool(self.reader)
+            try:
+                self_id = pool.ensure_self_id()
+                if text:
+                    self._send_text_via_ui(
+                        info, pool, self_id, username, target_name, text
+                    )
+                    parts_sent.append("文字")
+                    time.sleep(0.35)
+                for index, image_path in enumerate(image_paths):
+                    self._send_image_via_ui(
+                        info, pool, self_id, username, target_name, image_path
+                    )
+                    parts_sent.append(f"图片{index + 1}")
+                    time.sleep(0.35)
+            except SendError as exc:
+                exc.parts_sent = list(parts_sent)
+                raise
+            finally:
+                pool.close()
+            return parts_sent
+        finally:
+            restore_clipboard_text(previous_clipboard)
+
+
+# ---------------------------------------------------------------------------
 # Persistent panel state
 # ---------------------------------------------------------------------------
 
@@ -1189,16 +2594,34 @@ class StateStore:
         with self.lock:
             return len(self.state.get("drafts", []))
 
+    @staticmethod
+    def _public_messages(messages: object) -> list[dict]:
+        output: list[dict] = []
+        for message in messages if isinstance(messages, list) else []:
+            if not isinstance(message, dict):
+                continue
+            item = {
+                "receivedAt": str(message.get("receivedAt", "")),
+                "text": str(message.get("text", "")),
+            }
+            raw_names = message.get("imageFileNames")
+            if isinstance(raw_names, list):
+                names = [
+                    name
+                    for name in raw_names
+                    if isinstance(name, str) and IMAGE_NAME_RE.fullmatch(name)
+                ]
+                if names:
+                    item["imageFileNames"] = names
+            output.append(item)
+        return output
+
     def public_payload(self) -> dict:
         with self.lock:
             state = self.state
             pending = []
             for draft in state.get("drafts", []):
-                messages = [
-                    {"receivedAt": str(message.get("receivedAt", "")), "text": str(message.get("text", ""))}
-                    for message in draft.get("messages", [])
-                    if isinstance(message, dict)
-                ]
+                messages = self._public_messages(draft.get("messages", []))
                 if not messages:
                     continue
                 pending.append(
@@ -1218,14 +2641,39 @@ class StateStore:
             pending.sort(key=lambda item: item[0], reverse=True)
             sent_replies = []
             for reply in state.get("sentReplies", []):
-                if not isinstance(reply, dict) or not isinstance(reply.get("id"), str):
+                if not isinstance(reply, dict):
                     continue
-                sent_replies.append(reply)
+                reply_id = reply.get("id")
+                if not isinstance(reply_id, str) or not reply_id:
+                    continue
+                sent_replies.append(
+                    {
+                        "id": reply_id,
+                        "conversationId": str(reply.get("conversationId", "")),
+                        "senderName": str(reply.get("senderName", "")),
+                        "sentAt": str(reply.get("sentAt", "")),
+                        "messages": self._public_messages(reply.get("messages", [])),
+                        "reply": str(reply.get("reply", "")),
+                    }
+                )
             return {
                 "drafts": [item[1] for item in pending],
                 "sentReplies": sent_replies,
-                "isSendToWecomEnabled": False,
+                "isSendToWecomEnabled": True,
             }
+
+    def get_draft(self, draft_id: str) -> dict | None:
+        with self.lock:
+            for draft in self.state.get("drafts", []):
+                if draft.get("id") == draft_id:
+                    snapshot = dict(draft)
+                    snapshot["messages"] = [
+                        dict(message)
+                        for message in draft.get("messages", [])
+                        if isinstance(message, dict)
+                    ]
+                    return snapshot
+            return None
 
     def has_draft(self, draft_id: str) -> bool:
         with self.lock:
@@ -1261,6 +2709,48 @@ class StateStore:
             self.persist_locked()
             return True
 
+    def record_sent(self, draft_id: str, snapshot: dict, reply_text: str) -> bool:
+        """Closes the draft and records what went out; the poll loop may already have closed it."""
+        with self.lock:
+            state = self.state
+            drafts = state.get("drafts", [])
+            index = next(
+                (i for i, draft in enumerate(drafts) if draft.get("id") == draft_id), None
+            )
+            draft = drafts.pop(index) if index is not None else snapshot
+            username = draft.get("username")
+            if username:
+                last_id = int(draft.get("lastLocalId", 0))
+                if not last_id:
+                    for message in draft.get("messages", []):
+                        last_id = max(last_id, int(message.get("localId", 0)))
+                _set_dismissed(state, username, last_id)
+            sequence = int(state.get("seq", 1))
+            conversation_id = str(draft.get("conversationId", ""))
+            sent_replies = state.setdefault("sentReplies", [])
+            sent_replies.append(
+                {
+                    "id": f"sr_{sequence}",
+                    "conversationId": conversation_id,
+                    "senderName": str(draft.get("senderName", "")),
+                    "sentAt": iso_utc(int(time.time())),
+                    "messages": self._public_messages(draft.get("messages", [])),
+                    "reply": reply_text,
+                }
+            )
+            state["seq"] = sequence + 1
+            by_conversation: dict[str, list[dict]] = {}
+            for reply in sent_replies:
+                key = str(reply.get("conversationId", "")) if isinstance(reply, dict) else ""
+                by_conversation.setdefault(key, []).append(reply)
+            trimmed: list[dict] = []
+            for replies in by_conversation.values():
+                trimmed.extend(replies[-RECENT_SENT_REPLIES_PER_CONVERSATION:])
+            trimmed.sort(key=lambda reply: str(reply.get("sentAt", "")))
+            state["sentReplies"] = trimmed
+            self.persist_locked()
+            return True
+
 
 # ---------------------------------------------------------------------------
 # Monitor: turns new private inbound messages into drafts
@@ -1282,12 +2772,35 @@ class Monitor:
         reader: WeixinReader,
         store: StateStore,
         backfill_hours: float,
+        images_dir: Path | None = None,
         logger=log,
     ):
         self.reader = reader
         self.store = store
         self.backfill_hours = max(0.0, float(backfill_hours))
+        self.images_dir = Path(images_dir) if images_dir is not None else store.path.parent / "images"
         self.log = logger
+
+    def _attach_thumbs_locked(self, draft: dict) -> bool:
+        return _attach_cached_thumbs(
+            self.reader,
+            self.images_dir,
+            str(draft.get("conversationId", "")),
+            str(draft.get("username", "")),
+            draft.get("messages", []),
+            self.log,
+        )
+
+    def rehydrate_thumbs(self) -> int:
+        """Best effort for drafts carried over in the state file: attach cached plain thumbnails."""
+        changed = 0
+        with self.store.lock:
+            for draft in self.store.state.get("drafts", []):
+                if self._attach_thumbs_locked(draft):
+                    changed += 1
+            if changed:
+                self.store.persist_locked()
+        return changed
 
     def _create_draft_locked(
         self, username: str, sender_name: str, messages: list[dict]
@@ -1308,6 +2821,7 @@ class Monitor:
             "lastLocalId": max(int(message["localId"]) for message in messages),
             "lastCreateTime": max(int(message["createTime"]) for message in messages),
         }
+        self._attach_thumbs_locked(draft)
         state["seq"] = sequence + 1
         state["drafts"].append(draft)
         return draft
@@ -1367,6 +2881,7 @@ class Monitor:
                     draft["messages"] = fresh
                     draft["draft"] = ""
                     _update_draft_from_messages(draft, sender_name)
+                    self._attach_thumbs_locked(draft)
                     action = "replaced"
                 self.store.persist_locked()
             elif draft is not None:
@@ -1390,6 +2905,7 @@ class Monitor:
                         messages = messages[-MAX_MESSAGES_PER_DRAFT:]
                     draft["messages"] = messages
                     _update_draft_from_messages(draft, sender_name)
+                    self._attach_thumbs_locked(draft)
                     action = "appended"
                     self.store.persist_locked()
                 elif draft.get("senderName") != sender_name:
@@ -1526,10 +3042,21 @@ class PanelHTTPServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second process bind the same port and overwrite the panel token.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, address, handler, store: StateStore, token: str):
+    def __init__(
+        self,
+        address,
+        handler,
+        store: StateStore,
+        token: str,
+        images_dir: Path,
+        sender: "WeixinUiSender | None" = None,
+    ):
         super().__init__(address, handler)
         self.store = store
         self.panel_token = token
+        self.images_dir = Path(images_dir)
+        self.sender = sender
+        self.send_lock = threading.Lock()
 
 
 class PanelHandler(BaseHTTPRequestHandler):
@@ -1550,14 +3077,17 @@ class PanelHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def _read_json_body(self) -> dict | None:
+    def _read_json_body(self, limit: int = MAX_BODY_BYTES) -> dict | str | None:
         raw_length = self.headers.get("Content-Length")
         try:
             length = int(raw_length or "0")
         except ValueError:
             return None
-        if length < 0 or length > MAX_BODY_BYTES:
+        if length < 0:
             return None
+        if length > limit:
+            self.close_connection = True
+            return "too-large"
         if length == 0:
             return {}
         data = self.rfile.read(length)
@@ -1566,6 +3096,17 @@ class PanelHandler(BaseHTTPRequestHandler):
         except (UnicodeDecodeError, ValueError):
             return None
         return parsed if isinstance(parsed, dict) else None
+
+    def _send_bytes(self, status: int, payload: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _token_ok(self) -> bool:
         provided = self.headers.get("X-Panel-Token")
@@ -1603,8 +3144,11 @@ class PanelHandler(BaseHTTPRequestHandler):
             if not _valid_draft_id(draft_id):
                 self._send_json(400, {"error": "草稿编号不合法"})
                 return
-            body = self._read_json_body()
-            if body is None:
+            body = self._read_json_body(MAX_SEND_BODY_BYTES if action == "send" else MAX_BODY_BYTES)
+            if body == "too-large":
+                self._send_json(413, {"error": "发送内容过大，请减少图片数量或尺寸" if action == "send" else "请求内容过大"})
+                return
+            if not isinstance(body, dict):
                 self._send_json(400, {"error": "请求内容不合法"})
                 return
             if action == "save":
@@ -1623,15 +3167,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                 else:
                     self._send_json(404, {"error": "草稿不存在或已处理"})
                 return
-            if not self.server.store.has_draft(draft_id):
-                self._send_json(404, {"error": "草稿不存在或已处理"})
-                return
-            self._send_json(
-                501,
-                {
-                    "error": "本地微信监听只读接入，未开通自动发送；请点击“复制”后到微信里粘贴发送",
-                },
-            )
+            self._handle_send(draft_id, body)
             return
 
         match = re.fullmatch(r"/api/images/([^/]+)", path)
@@ -1640,10 +3176,103 @@ class PanelHandler(BaseHTTPRequestHandler):
             if not IMAGE_NAME_RE.fullmatch(file_name):
                 self._send_json(400, {"error": "图片文件名不合法"})
                 return
-            self._send_json(404, {"error": "图片不存在"})
+            ext = file_name.rsplit(".", 1)[-1].lower()
+            image_path = self.server.images_dir / file_name
+            try:
+                if not image_path.is_file():
+                    raise FileNotFoundError
+                payload = image_path.read_bytes()
+            except OSError:
+                self._send_json(404, {"error": "图片不存在"})
+                return
+            self._send_bytes(
+                200, payload, IMAGE_CONTENT_TYPES.get(ext, "application/octet-stream")
+            )
             return
 
         self._send_json(404, {"error": "not found"})
+
+    def _handle_send(self, draft_id: str, body: dict) -> None:
+        draft_text = body.get("draft")
+        if not isinstance(draft_text, str):
+            self._send_json(400, {"error": "草稿内容不合法"})
+            return
+        raw_urls = body.get("imageDataUrls")
+        if raw_urls is None and "imageDataUrl" in body:
+            raw_urls = [body.get("imageDataUrl")]
+        if raw_urls is None:
+            raw_urls = []
+        if not isinstance(raw_urls, list):
+            self._send_json(400, {"error": "图片内容不合法"})
+            return
+        if len(raw_urls) > MAX_SEND_IMAGES:
+            self._send_json(400, {"error": f"一次最多发送 {MAX_SEND_IMAGES} 张图片"})
+            return
+        decoded_images: list[tuple[bytes, str]] = []
+        for value in raw_urls:
+            decoded = _extract_image_data_url(value)
+            if decoded is None:
+                self._send_json(
+                    400,
+                    {"error": "图片内容不合法或超过 8MB（仅支持 PNG/JPEG/GIF/WebP）"},
+                )
+                return
+            decoded_images.append(decoded)
+        if not draft_text.strip() and not decoded_images:
+            self._send_json(400, {"error": "草稿内容为空，请先填写回复或添加图片"})
+            return
+        store = self.server.store
+        sender = self.server.sender
+        if sender is None:
+            self._send_json(503, {"error": "发送服务未初始化"})
+            return
+        if not store.has_draft(draft_id):
+            self._send_json(404, {"error": "草稿不存在或已处理"})
+            return
+        if not self.server.send_lock.acquire(blocking=False):
+            self._send_json(409, {"error": "已有另一条消息正在发送，请稍后再试"})
+            return
+        temp_dir: Path | None = None
+        try:
+            store.save_draft(draft_id, draft_text)
+            snapshot = store.get_draft(draft_id)
+            if snapshot is None:
+                self._send_json(404, {"error": "草稿不存在或已处理"})
+                return
+            username = str(snapshot.get("username") or "")
+            if not username:
+                self._send_json(409, {"error": "草稿缺少联系信息，无法定位微信会话"})
+                return
+            image_paths: list[Path] = []
+            if decoded_images:
+                temp_dir = Path(tempfile.mkdtemp(prefix="orca-wechat-send-"))
+                for index, (raw, ext) in enumerate(decoded_images):
+                    path = temp_dir / f"image-{index + 1}.{ext}"
+                    path.write_bytes(raw)
+                    image_paths.append(path)
+            sender.send_parts(
+                username,
+                str(snapshot.get("senderName") or ""),
+                draft_text,
+                image_paths,
+            )
+            reply_text = draft_text.strip()
+            if not reply_text:
+                reply_text = " ".join("[图片]" for _ in image_paths)
+            store.record_sent(draft_id, snapshot, reply_text)
+            self._send_json(200, {"ok": True})
+        except SendError as exc:
+            message = str(exc)
+            if exc.parts_sent:
+                message += f"（已发出：{'、'.join(exc.parts_sent)}；其余内容未发送，草稿已保留）"
+            self._send_json(exc.status or 409, {"error": message})
+        except Exception as exc:  # never leave the panel hanging without a reason
+            self.server.store.log(f"发送异常：{type(exc).__name__}: {exc}")
+            self._send_json(500, {"error": f"发送失败：{type(exc).__name__}: {exc}"})
+        finally:
+            if temp_dir is not None:
+                shutil.rmtree(temp_dir, ignore_errors=True)
+            self.server.send_lock.release()
 
 
 # ---------------------------------------------------------------------------
@@ -1735,11 +3364,16 @@ def main(argv: list[str] | None = None) -> int:
         else Path.home() / ".orca" / "bots" / args.bot / LISTENER_DIR_NAME
     )
     state_dir.mkdir(parents=True, exist_ok=True)
+    images_dir = state_dir / "images"
+    images_dir.mkdir(parents=True, exist_ok=True)
     store = StateStore(state_dir / STATE_FILE_NAME)
-    monitor = Monitor(reader, store, args.backfill_hours)
+    monitor = Monitor(reader, store, args.backfill_hours, images_dir)
+    sender = WeixinUiSender(reader)
     token = secrets.token_hex(32)
     try:
-        server = PanelHTTPServer(("127.0.0.1", args.port), PanelHandler, store, token)
+        server = PanelHTTPServer(
+            ("127.0.0.1", args.port), PanelHandler, store, token, images_dir, sender
+        )
     except OSError as exc:
         log(
             f"无法监听 127.0.0.1:{args.port}：{exc}。"
@@ -1762,6 +3396,13 @@ def main(argv: list[str] | None = None) -> int:
     log(f"微信账号：{reader.account_name}（{reader.db_storage}）")
     log(f"本地微信面板监听已启动：http://127.0.0.1:{args.port}")
     log(f"面板口令文件：{token_path}")
+    log("发送功能已启用：通过微信窗口界面自动化发送，仅在能核对当前会话联系人时才会发送")
+    try:
+        rehydrated = monitor.rehydrate_thumbs()
+        if rehydrated:
+            log(f"已为 {rehydrated} 条历史草稿补充缓存缩略图")
+    except Exception as exc:
+        log(f"补充历史草稿缩略图失败：{exc}")
 
     stop = threading.Event()
 

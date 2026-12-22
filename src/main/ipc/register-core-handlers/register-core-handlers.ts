@@ -114,7 +114,7 @@ export async function registerCoreHandlers(
     })
     registerBunAotRuntimeHandlers(store)
     registerWslDistroUnregisteredHandler()
-    registerLazyRareIpcHandlers(store)
+    registerLazyRareIpcHandlers(store, commitMessageAgentEnv)
     registerLazySetupIpcHandlers(store, codexAccounts, keybindings)
     registerLazyCodexAccountHandlers(codexAccounts, () => store.getSettings())
     registerAgentHookHandlers(ipcMain, runtime, {
