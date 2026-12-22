@@ -32,7 +32,7 @@ export function BotPreviewEdge({
         defaultValue_one: '{{count}} needs you'
       })
     : signal === 'unread'
-      ? t('bots.chats.unread', 'Unread')
+      ? t('bots.completed', 'Completed')
       : signal === 'working'
         ? t('sidebar.cardSlot.working', 'Working')
         : null

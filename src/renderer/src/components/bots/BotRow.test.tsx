@@ -8,6 +8,7 @@ import { installSharedBotHostCatalog } from '@/runtime/hosts/shared-bot-hosts/sh
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotRow } from './BotRow'
+import { BotRowLineView } from './BotRowActivityLine'
 import { BotSidebarRow } from './BotSidebarRow'
 
 vi.mock('./team-share/BotTeamShareDialogHost', () => ({
@@ -72,12 +73,13 @@ describe('BotSidebarRow in-progress count', () => {
       </TooltipProvider>
     )
 
-  it('shows how many works are in progress at the row end and hides the completion dot meanwhile', () => {
+  it('shows how many works are in progress at the row end and avatar, and hides the completion check meanwhile', () => {
     const { container, rerender } = renderRow({ status: 'working', working: 3, isUnread: true })
     expect(screen.getByRole('img', { name: '3 working' })).toBeTruthy()
+    expect(container.querySelector('[data-bot-working-count]')?.textContent).toBe('3')
     expect(container.querySelector('[data-bot-completion-mark]')).toBeNull()
 
-    // Once the work settles, the pending completion dot takes over the avatar corner.
+    // Once the work settles, the pending completion check takes over the avatar corner.
     rerender(
       <TooltipProvider>
         <BotSidebarRow
@@ -101,7 +103,25 @@ describe('BotSidebarRow in-progress count', () => {
       </TooltipProvider>
     )
     expect(screen.queryByRole('img', { name: '3 working' })).toBeNull()
-    expect(container.querySelector('[data-bot-completion-mark]')).not.toBeNull()
+    expect(container.querySelector('[data-bot-working-count]')).toBeNull()
+    const completion = container.querySelector('[data-bot-completion-mark]')
+    expect(completion).not.toBeNull()
+    expect(completion?.className).toContain('bg-status-success')
+    expect(container.querySelector('[data-worktree-card-status-slot] .sr-only')?.textContent).toBe(
+      'Completed'
+    )
+  })
+})
+
+describe('BotRowLineView completed state', () => {
+  it('shows a Completed pill for a quiet unread line and hides it once read', () => {
+    const { container, rerender } = render(
+      <BotRowLineView line={null} fallback="Idle" unread completed now={0} />
+    )
+    expect(container.querySelector('[data-bot-completed-tag]')?.textContent).toBe('Completed')
+
+    rerender(<BotRowLineView line={null} fallback="Idle" unread now={0} />)
+    expect(container.querySelector('[data-bot-completed-tag]')).toBeNull()
   })
 })
 

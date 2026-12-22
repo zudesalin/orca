@@ -20,7 +20,7 @@ import type { MatchRange } from '../../../../shared/palette-match/normalized-tex
 import { botPurposeSnippet } from '../../../../shared/bots/bot-sidebar-search'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from './BotAvatar'
-import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
+import { BotCompletedTag, BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { useBotNow } from './use-bot-now'
 import { BotGroupTabIcon } from './BotGroupTabIcon'
 import { selectBotGroupRowLine } from './bot-row-activity-line'
@@ -48,10 +48,13 @@ export function BotPaletteLine({
   skipHostReads?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { line, now, needsYou } = useBotRowLine(bot, home, undefined, { skipHostReads })
+  const { line, now, needsYou, status, working } = useBotRowLine(bot, home, undefined, {
+    skipHostReads
+  })
   // Says so while its server is down, as its sidebar row does.
   const down = useBotHostDown(bot.hostId)
   const offline = down !== null
+  const completed = home.isUnread && !offline && status === 'active' && working === 0
   const matchedPurpose = purposeRanges !== null && purposeRanges.length > 0 && purpose !== ''
   // Read whenever the purpose matched, even when offline or waiting shows instead.
   const matchNote = matchedPurpose ? (
@@ -77,9 +80,17 @@ export function BotPaletteLine({
     ) : null
   }
   return (
-    <span className={cn(home.isUnread && !offline && 'text-foreground')}>
-      <BotRowLineText line={line} now={now} down={down} />
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-1.5',
+        home.isUnread && !offline && 'text-foreground'
+      )}
+    >
+      <span className="min-w-0 truncate">
+        <BotRowLineText line={line} now={now} down={down} />
+      </span>
       {matchNote}
+      {completed ? <BotCompletedTag /> : null}
     </span>
   )
 }
@@ -182,7 +193,8 @@ function AvatarWithStatus({
         </span>
       ) : unread ? (
         <span className="absolute -right-1 -bottom-1 flex rounded-full bg-popover p-px">
-          <BotCompletionMark className="size-2" />
+          <BotCompletionMark className="size-3.5" />
+          <span className="sr-only">{t('bots.completed', 'Completed')}</span>
         </span>
       ) : null}
       {countShown ? (

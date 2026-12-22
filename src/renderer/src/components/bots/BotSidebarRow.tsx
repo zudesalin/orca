@@ -156,13 +156,14 @@ export function BotSidebarRow({
   >(null)
   const isMultiSelected = selection?.isMultiSelected === true
   const isWindowMarker = Boolean(windowMarkerKey)
-  // Working shows once, at the row's end, where every working row shows it.
+  // Working shows at the row's end and as the shared count disc on its picture; completion shows
+  // on the picture and as the line's "Completed" pill.
   const badgeStatus = status === 'working' ? null : status
   const badge = {
     status: badgeStatus,
     sleeping: useBotAvatarBadgeSleeping(workspaceId, badgeStatus, hostId, windowMarkerKey),
-    // Working and attention already mark the picture; unread shows only when they do not.
-    unread: !isWindowMarker && isUnread && status !== 'working' && working === 0,
+    unread: !isWindowMarker && isUnread && status !== 'working',
+    working: isWindowMarker ? 0 : working,
     stopTip
   }
   return (

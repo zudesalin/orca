@@ -170,6 +170,36 @@ const PANEL = (width: number): Row[] => [
 /** The real panel's width budget, with and without the Items filter. */
 export const panel340 = scene(340, PANEL(340))
 export const panel300 = scene(300, PANEL(300))
+export const completed = defineFixture({
+  width: 364,
+  store: {
+    folderWorkspaces: [
+      makeFolderWorkspace({
+        id: fixtureCos.folderWorkspaceId,
+        name: fixtureCos.name,
+        folderPath: `~/.orca/bots/${fixtureCos.folder}`,
+        executionHostId: 'local',
+        isUnread: true
+      })
+    ]
+  },
+  setup: () => {
+    stubBots([fixtureCos])
+  },
+  render: () => (
+    <div className="flex flex-col gap-2 bg-background p-3">
+      <div className="text-[11px] text-muted-foreground">340 px · completed, unviewed</div>
+      <PanelFrame width={340}>
+        <BotPanelHeader
+          bot={on('local')}
+          now={{ needsYou: 0, working: 0 }}
+          quiet={NOTHING}
+          picture={noPicture}
+        />
+      </PanelFrame>
+    </div>
+  )
+})
 export const groupWide = scene(440, [], true)
 export const groupNormal = scene(340, [], true)
 export const groupNarrow = scene(260, [], true)

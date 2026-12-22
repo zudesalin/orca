@@ -30,7 +30,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BOT_GROUP_FACE_SLOT, botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { botErrorMessage } from './bot-presentation'
-import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
+import { BotCompletedTag, BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { BotPickAvatar } from './BotPickAvatar'
 import { BotGroupFaces } from './BotGroupFaces'
 import { botQuietLine } from './BotPanelHeader'
@@ -164,7 +164,7 @@ export function BotGroupPanelHeader({
     working > 0 && !offline
       ? t('bots.panel.working', '{{count}} working', { count: working })
       : null,
-    unread ? t('bots.chats.unread', 'Unread') : null
+    unread ? t('bots.completed', 'Completed') : null
   ]
     .filter(Boolean)
     .join(' · ')
@@ -173,7 +173,9 @@ export function BotGroupPanelHeader({
     now
   )
   const line = (compact: boolean): React.ReactNode =>
-    needsYou > 0 || working > 0 ? (
+    unread ? (
+      <BotCompletedTag />
+    ) : needsYou > 0 || working > 0 ? (
       <>
         {needsYou > 0 ? needs : null}
         {needsYou > 0 && working > 0 ? (
@@ -194,8 +196,9 @@ export function BotGroupPanelHeader({
     <span className="block truncate text-sm font-semibold leading-5">{group.name}</span>
   )
   const chatsLabel = t('bots.chats.title', 'Chats')
-  const fullLine =
-    needsYou > 0 && working > 0
+  const fullLine = unread
+    ? t('bots.completed', 'Completed')
+    : needsYou > 0 && working > 0
       ? `${needs} · ${workingText}`
       : needsYou > 0
         ? needs
@@ -228,8 +231,8 @@ export function BotGroupPanelHeader({
                     <BotWorkingCountMark count={working} />
                   </span>
                 ) : unread ? (
-                  <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full bg-sidebar">
-                    <BotCompletionMark className="size-2" />
+                  <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 flex items-center justify-center rounded-full bg-sidebar p-px">
+                    <BotCompletionMark className="size-3.5" />
                   </span>
                 ) : null}
               </button>

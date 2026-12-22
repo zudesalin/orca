@@ -17,7 +17,7 @@ import {
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup, BotGroupReplyMode } from '../../../../shared/bots/bot-group'
 import { toast } from 'sonner'
-import { BotAvatar } from './BotAvatar'
+import { BotPickAvatar } from './BotPickAvatar'
 
 function replyModeValue(mode: BotGroupReplyMode): string {
   return mode.kind === 'bot' ? `bot:${mode.botId}` : mode.kind
@@ -119,7 +119,7 @@ export function BotGroupReplyPicker({
               indicator="check"
               onSelect={() => void choose({ kind: 'bot', botId: bot.id })}
             >
-              <BotAvatar bot={bot} className="size-5" />
+              <BotPickAvatar bot={bot} className="size-5 rounded-md text-3xs" />
               <span className="truncate" title={bot.name}>
                 {bot.name}
               </span>

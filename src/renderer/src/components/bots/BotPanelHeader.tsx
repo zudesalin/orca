@@ -37,7 +37,7 @@ import { formatWaitTime } from './bot-wait-copy'
 import { useBotStatusWorkerWorkspaces } from './use-bot-worker-statuses'
 import { useBotUsageLimitStops } from './use-bot-usage-limit-stops'
 import { UsageLimitStopMark } from './BotUsageLimitMark'
-import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
+import { BotCompletedTag, BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { appStoreActions } from '@/store/actions'
 
@@ -95,13 +95,16 @@ function BotNowLine({
   home,
   quiet,
   needsYou,
-  offline
+  offline,
+  completed = false
 }: {
   bot: Bot
   home: FolderWorkspace
   quiet: BotQuietFacts
   needsYou: number
   offline: boolean
+  /** Quiet and unviewed: its finished state reads "Completed" instead of "Idle". */
+  completed?: boolean
 }): React.JSX.Element {
   // Paused and an asking chat's words still come first; its count is the Items tab's.
   const rowLine = useBotRowLine(bot, home, needsYou)
@@ -110,8 +113,20 @@ function BotNowLine({
   const limit = quiet.running === null ? rowLine.limit : null
   if (line || limit) {
     return (
+      <div className="flex min-w-0 items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          <BotPanelHostLine hostId={bot.hostId} offline={offline}>
+            {() => <BotRowLineText line={line} limit={limit} now={now} />}
+          </BotPanelHostLine>
+        </div>
+        {completed ? <BotCompletedTag /> : null}
+      </div>
+    )
+  }
+  if (completed) {
+    return (
       <BotPanelHostLine hostId={bot.hostId} offline={offline}>
-        {() => <BotRowLineText line={line} limit={limit} now={now} />}
+        {() => <BotCompletedTag />}
       </BotPanelHostLine>
     )
   }
@@ -149,8 +164,8 @@ function QuietMark({ bot, home }: { bot: Bot; home: FolderWorkspace }): React.JS
     <UsageLimitStopMark stop={stop} className="size-2.5" />
   ) : home.isUnread ? (
     <span className="flex items-center justify-center">
-      <BotCompletionMark className="size-2" />
-      <span className="sr-only">{t('bots.chats.unread', 'Unread')}</span>
+      <BotCompletionMark className="size-3.5" />
+      <span className="sr-only">{t('bots.completed', 'Completed')}</span>
     </span>
   ) : (
     <AgentStateDot state="idle" title={null} />
@@ -192,6 +207,8 @@ export function BotPanelHeader({
   }
   // A running automation is at least one work in progress when no session count reaches here.
   const runningCount = now.working > 0 ? now.working : quiet.running !== null ? 1 : 0
+  const completed =
+    !bot.paused && !offline && now.needsYou === 0 && runningCount === 0 && Boolean(home?.isUnread)
   return (
     <div className="flex items-center gap-2.5 px-2 pb-1 pt-1 @max-[284px]:gap-1.5">
       <fieldset disabled={offline || readOnly} className="contents">
@@ -229,6 +246,7 @@ export function BotPanelHeader({
             quiet={quiet}
             needsYou={now.needsYou}
             offline={offline}
+            completed={completed}
           />
         ) : (
           <BotPanelHostLine hostId={bot.hostId} offline={offline}>

@@ -31027,6 +31027,7 @@
     }
   },
   "bots": {
+    "completed": "Completed",
     "sharedAgents": {
       "ownerOffline": "{{ownerName}}’s computer is offline",
       "unshared": "This agent is no longer shared."
