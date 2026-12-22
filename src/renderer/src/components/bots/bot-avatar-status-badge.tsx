@@ -30,8 +30,42 @@ const TRAILING_MARKS = /[\p{P}\p{S}]+$/u
 export type BotAvatarBadgeState = {
   status: WorktreeStatus | null
   sleeping: boolean
+  /** A finished result the user has not opened yet; shown as a blue dot while status is quiet. */
+  unread?: boolean
+  /** Works still in progress; shown as an amber count disc at the corner while it runs. */
+  working?: number
   /** Stopped on a usage limit while quiet: a solid amber gauge badge, with this as its tooltip. */
   stopTip?: UsageLimitStopBadgeTip | null
+}
+
+/** The amber disc that names how many of the bot's works are still in progress. */
+export function BotWorkingCountMark({
+  count,
+  className = ''
+}: {
+  count: number
+  className?: string
+}): React.JSX.Element {
+  return (
+    <span
+      data-bot-working-count={count}
+      aria-hidden
+      className={`flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-agent-working px-1 text-3xs leading-none font-semibold text-black tabular-nums ${className}`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
+/** The blue dot that marks a finished bot result the user has not opened yet. */
+export function BotCompletionMark({ className = '' }: { className?: string }): React.JSX.Element {
+  return (
+    <span
+      data-bot-completion-mark=""
+      aria-hidden
+      className={`inline-block rounded-full bg-unread ${className}`}
+    />
+  )
 }
 
 // Why: screen readers get the tip's two lines as two sentences, stopped in the title's language
@@ -61,29 +95,53 @@ export function useBotAvatarBadgeSleeping(
   )
 }
 
-function hasAvatarStatusBadge({ status, sleeping, stopTip }: BotAvatarBadgeState): boolean {
+// A count disc belongs to work still running; a stopped or failed state keeps the corner.
+const WORKING_COUNT_STATUSES = new Set<WorktreeStatus | null>([
+  null,
+  'active',
+  'working',
+  'monitoring'
+])
+
+function avatarWorkingCount(state: BotAvatarBadgeState): number {
+  const { status, working = 0 } = state
+  return working > 0 && WORKING_COUNT_STATUSES.has(status) ? working : 0
+}
+
+function isCompletionUnread(state: BotAvatarBadgeState): boolean {
+  return (
+    Boolean(state.unread) &&
+    avatarWorkingCount(state) === 0 &&
+    (state.status === null || QUIET_STATUSES.has(state.status))
+  )
+}
+
+function hasAvatarStatusBadge(state: BotAvatarBadgeState): boolean {
+  const { status, sleeping, stopTip } = state
   return (
     Boolean(stopTip) ||
-    (status !== null && (sleeping || (status !== 'active' && status !== 'done')))
+    avatarWorkingCount(state) > 0 ||
+    (status !== null && (sleeping || (status !== 'active' && status !== 'done'))) ||
+    isCompletionUnread(state)
   )
 }
 
 /** A 2px gap around the badge, cut from the picture so the row's own background (hover and
  *  selection included) shows through instead of a painted disc. */
-export function botAvatarBadgeCutout({
-  status,
-  sleeping,
-  stopTip = null
-}: BotAvatarBadgeState): React.CSSProperties | undefined {
-  if (!hasAvatarStatusBadge({ status, sleeping, stopTip })) {
+export function botAvatarBadgeCutout(state: BotAvatarBadgeState): React.CSSProperties | undefined {
+  const { status, sleeping, stopTip = null } = state
+  if (!hasAvatarStatusBadge(state)) {
     return undefined
   }
-  // The usage-limit badge is a 16px disc; status icons are 12px and dots 8px.
-  const radius = stopTip
-    ? 10
-    : ICON_STATUSES.has(status) || (sleeping && QUIET_STATUSES.has(status))
-      ? 8
-      : 6
+  // The usage-limit badge and the working count disc are 16px and 14px; status icons are 12px and
+  // dots 8px.
+  const radius =
+    stopTip || avatarWorkingCount(state) > 0
+      ? 10
+      : ICON_STATUSES.has(status) ||
+          (sleeping && QUIET_STATUSES.has(status) && !isCompletionUnread(state))
+        ? 8
+        : 6
   return {
     maskImage: `radial-gradient(circle at calc(100% - 3px) calc(100% - 3px), transparent ${radius}px, #000 ${radius + 0.5}px)`,
     // A stopped bot's picture fades so the amber badge carries the row.
@@ -92,11 +150,8 @@ export function botAvatarBadgeCutout({
 }
 
 /** The badge, centred 3px in from the picture's bottom-right corner; pair it with the cutout. */
-export function BotAvatarStatusBadge({
-  status,
-  sleeping,
-  stopTip = null
-}: BotAvatarBadgeState): React.JSX.Element | null {
+export function BotAvatarStatusBadge(state: BotAvatarBadgeState): React.JSX.Element | null {
+  const { status, sleeping, stopTip = null } = state
   const t = useTranslate()
   const anchor = 'absolute right-[3px] bottom-[3px] flex size-0 items-center justify-center'
   if (stopTip) {
@@ -123,17 +178,29 @@ export function BotAvatarStatusBadge({
       </span>
     )
   }
-  if (status === null || !hasAvatarStatusBadge({ status, sleeping })) {
+  if (!hasAvatarStatusBadge(state)) {
     return null
   }
+  const working = avatarWorkingCount(state)
+  const completion = working === 0 && isCompletionUnread(state)
   const label =
-    status === 'inactive'
-      ? t('bots.row.paused', 'Paused')
-      : getWorktreeStatusLabel(status) || status
+    working > 0
+      ? t('bots.panel.working', '{{count}} working', { count: working })
+      : completion
+        ? t('bots.chats.unread', 'Unread')
+        : status === null
+          ? ''
+          : status === 'inactive'
+            ? t('bots.row.paused', 'Paused')
+            : getWorktreeStatusLabel(status) || status
   const glyph =
-    sleeping && QUIET_STATUSES.has(status) ? (
+    working > 0 ? (
+      <BotWorkingCountMark count={working} />
+    ) : completion ? (
+      <BotCompletionMark className="size-2" />
+    ) : sleeping && status !== null && QUIET_STATUSES.has(status) ? (
       <Moon className="size-3 text-muted-foreground" />
-    ) : (
+    ) : status === null ? null : (
       <StatusIndicator status={status} showTooltip={false} />
     )
   return (

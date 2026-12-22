@@ -88,7 +88,8 @@ export function BotRow({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const details = useBotRowDetails(bot, home, { skipHostReads: isMarker })
-  const { workspaceId, status, hostLabel, down, offline, description, line, limit, now } = details
+  const { workspaceId, status, hostLabel, down, offline, description, line, limit, now, working } =
+    details
   const isUnread = home.isUnread && !offline
   const upNextNew = useBotUpNextUnseen(isMarker ? null : bot)
   const age = isMarker || offline ? null : botRowLineAge(line, now, intlLocale)
@@ -137,6 +138,7 @@ export function BotRow({
         workspaceId={workspaceId}
         hostId={bot.hostId}
         status={offline ? null : status}
+        working={offline || isMarker ? 0 : working}
         // The badge alone says it: its tip names the limit and when it resumes.
         stopTip={
           !isMarker && !offline && limit
@@ -192,6 +194,7 @@ export function BotRow({
               botName={bot.name}
               fold={fold}
               working={!offline && status === 'working'}
+              workingCount={offline || isMarker ? 0 : working}
             />
           ) : null
         }
@@ -309,12 +312,15 @@ function BotRowHostIcon({ label }: { label: string }): React.JSX.Element {
 function BotRowFoldToggle({
   botName,
   fold,
-  working
+  working,
+  workingCount
 }: {
   botName: string
   fold: BotRowFold
   /** The bot itself is working: the row's working mark sits here, on the strip. */
   working: boolean
+  /** How many of the bot's own works are in progress, shown beside its working mark. */
+  workingCount: number
 }): React.JSX.Element {
   const t = useTranslate()
   const statusId = useId()
@@ -322,6 +328,8 @@ function BotRowFoldToggle({
   const live = folded ? botFoldLiveStatus(counts) : null
   // One mark: a folded workspace's ask outranks the bot's own work, which outranks the rest.
   const mark = live === 'permission' ? live : working ? 'working' : live
+  const count = mark === 'working' ? Math.max(workingCount, folded ? counts.working : 0) : 0
+  const workingLabel = t('bots.panel.working', '{{count}} working', { count })
   const label = folded
     ? t('bots.chats.unfold', 'Unfold {{name}}', { name: botName })
     : t('bots.chats.fold', 'Fold {{name}}', { name: botName })
@@ -354,12 +362,17 @@ function BotRowFoldToggle({
           ever made said nothing at a glance. Folded or not, the bot's own work shows here too. */}
       {mark === 'working' ? (
         <span id={statusId} className="sr-only">
-          {getWorktreeStatusLabel(mark)}
+          {count > 0 ? workingLabel : getWorktreeStatusLabel(mark)}
         </span>
       ) : null}
       {mark ? (
-        <span className="flex items-center">
+        <span className="flex shrink-0 items-center gap-0.5">
           <StatusIndicator status={mark} showTooltip={false} />
+          {mark === 'working' && count > 0 ? (
+            <span aria-hidden className="text-2xs leading-none text-muted-foreground tabular-nums">
+              {count > 99 ? '99+' : count}
+            </span>
+          ) : null}
         </span>
       ) : null}
       <span className="flex size-4 items-center justify-center">

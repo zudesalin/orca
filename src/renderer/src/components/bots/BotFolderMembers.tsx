@@ -7,7 +7,7 @@ import { botRefKey } from '@/lib/bot-hosts'
 import { botGroupMemberBots } from '../../../../shared/bots/bot-group-roster'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { useBotComputerLabel, useBotHostLabels } from './use-bot-host-label'
-import { BotAvatar } from './BotAvatar'
+import { BotPickAvatar } from './BotPickAvatar'
 import { BotPickFilter, BotPickNoMatches, BotPickRow } from './BotPickList'
 import { FolderGlyph } from './BotFolderMenu'
 import { folderNameKey, type BotFolder } from './bot-sidebar-folders'
@@ -126,7 +126,7 @@ export function BotFolderMembers({
                 }}
                 picture={
                   entry.kind === 'bot' ? (
-                    <BotAvatar bot={entry.bot} className="size-7 rounded-md text-xs" />
+                    <BotPickAvatar bot={entry.bot} className="size-7 rounded-md text-xs" />
                   ) : (
                     <Users className="size-7 text-muted-foreground" />
                   )

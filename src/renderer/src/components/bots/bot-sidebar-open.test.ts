@@ -707,4 +707,67 @@ describe('bot sidebar and workspace open', () => {
       Object.defineProperty(window, 'api', { configurable: true, value: previousApi })
     }
   })
+
+  it('clears the bot completion unread flag when its workspace opens, and again after the next completion', async () => {
+    mocks.rpc.mockImplementation(async () => ({}))
+    const previousApi = window.api
+    const persistedUnread: boolean[] = []
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: {
+        ...previousApi,
+        folderWorkspaces: {
+          update: async ({
+            folderWorkspaceId,
+            updates
+          }: {
+            folderWorkspaceId: string
+            updates: { isUnread?: boolean }
+          }) => {
+            const current = useAppStore
+              .getState()
+              .folderWorkspaces.find((workspace) => workspace.id === folderWorkspaceId)
+            if (!current) {
+              return null
+            }
+            if (updates.isUnread !== undefined) {
+              persistedUnread.push(updates.isUnread)
+            }
+            return { ...current, ...updates }
+          }
+        }
+      }
+    })
+    const setHomeUnread = (isUnread: boolean): void => {
+      useAppStore.setState((state) => ({
+        folderWorkspaces: state.folderWorkspaces.map((workspace) =>
+          workspace.id === HOME_ID ? { ...workspace, isUnread } : workspace
+        )
+      }))
+    }
+    const homeUnread = (): boolean | undefined =>
+      useAppStore.getState().folderWorkspaces.find((workspace) => workspace.id === HOME_ID)
+        ?.isUnread
+
+    try {
+      setHomeUnread(true)
+      expect(homeUnread()).toBe(true)
+      useAppStore.getState().createUnifiedTab(HOME_KEY, 'agent-session', {
+        entityId: 'home-chat',
+        label: 'Home',
+        activate: true
+      })
+      await expect(openBotWorkspace(BOT)).resolves.toBe(true)
+      await vi.waitFor(() => expect(homeUnread()).toBe(false))
+      expect(persistedUnread).toEqual([false])
+
+      // The next completed turn raises the home flag again; opening it clears the mark again.
+      setHomeUnread(true)
+      await expect(openBotWorkspace(BOT)).resolves.toBe(true)
+      await vi.waitFor(() => expect(homeUnread()).toBe(false))
+      expect(persistedUnread).toEqual([false, false])
+    } finally {
+      Object.defineProperty(window, 'api', { configurable: true, value: previousApi })
+    }
+  })
 })

@@ -6,7 +6,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { BotAvatar } from './BotAvatar'
+import { BotPickAvatar } from './BotPickAvatar'
 import { BotPickRow } from './BotPickList'
 import { useBotHostLabel } from './use-bot-host-label'
 
@@ -46,7 +46,7 @@ export function BotGroupMemberRow({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
       picture={
-        <BotAvatar
+        <BotPickAvatar
           bot={bot}
           className={compact ? 'size-6 rounded-md text-xs' : 'size-7 rounded-lg text-sm'}
         />

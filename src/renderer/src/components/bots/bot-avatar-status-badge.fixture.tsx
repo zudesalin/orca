@@ -7,6 +7,20 @@ import {
 
 const states: [string, BotAvatarBadgeState][] = [
   ['Available', { status: 'active', sleeping: false }],
+  ['Unread', { status: 'active', sleeping: false, unread: true }],
+  ['Unread · no status', { status: null, sleeping: false, unread: true }],
+  ['Unread · paused', { status: 'inactive', sleeping: false, unread: true }],
+  ['Unread · sleeping', { status: 'active', sleeping: true, unread: true }],
+  ['Unread · working', { status: 'working', sleeping: false, unread: true }],
+  ['Working · 1 in progress', { status: 'working', sleeping: false, working: 1 }],
+  ['Working · 3 in progress', { status: 'working', sleeping: false, working: 3 }],
+  [
+    'Working · 3 in progress + unread',
+    { status: 'working', sleeping: false, working: 3, unread: true }
+  ],
+  ['Active · 2 in progress', { status: 'active', sleeping: false, working: 2 }],
+  ['Monitoring · 12 in progress', { status: 'monitoring', sleeping: false, working: 12 }],
+  ['Needs permission · 2 in progress', { status: 'permission', sleeping: false, working: 2 }],
   ['Done', { status: 'done', sleeping: false }],
   ['Sleeping', { status: 'active', sleeping: true }],
   ['Working', { status: 'working', sleeping: false }],

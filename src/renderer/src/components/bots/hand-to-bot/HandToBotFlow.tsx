@@ -28,6 +28,7 @@ import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/bot-take-over
 import type { Bot } from '../../../../../shared/bot-types'
 import { BotAvatar } from '../BotAvatar'
 import { BotCreateButton } from '../BotCreateButton'
+import { BotPickAvatar } from '../BotPickAvatar'
 import { BotPickFilter, BotPickRow, BotPickRows, FILTER_FROM, filterByName } from '../BotPickList'
 import { NewBotDialog } from '../NewBotDialog'
 import { openBotSession } from '../bot-session-open'
@@ -244,7 +245,7 @@ export function HandToBotFlow({
                   return (
                     <RadioGroupItemSlot key={key} value={key} disabled={has}>
                       <BotPickRow
-                        picture={<BotAvatar bot={bot} className="size-7 rounded-lg text-sm" />}
+                        picture={<BotPickAvatar bot={bot} className="size-7 rounded-lg text-sm" />}
                         name={bot.name}
                         detail={purposes.get(botRefKey(bot)) ?? null}
                         on={key === pickedKey}

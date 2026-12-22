@@ -10,6 +10,7 @@ import type { BotChatOrigin, BotChatTreeChat } from '../../../../shared/bots/bot
 import { CONNECTOR_SOURCE_NAMES } from '../../../../shared/connectors/external-conversation-link'
 import { CONNECTOR_SOURCE_ICONS } from '../native-chat/NativeChatConnectorAskerTag'
 import { usageLimitStopTip } from './BotUsageLimitMark'
+import { BotCompletionMark } from './bot-avatar-status-badge'
 import type { BotUsageLimitStop } from './use-bot-usage-limit-stops'
 
 const ORIGIN_ICONS: Record<BotChatOrigin, ComponentType<{ className?: string }>> = {
@@ -89,7 +90,7 @@ export function BotChatStatusSlot({
   stop = null,
   onClick
 }: {
-  chat: Pick<BotChatTreeChat, 'origin' | 'live' | 'homeOf'>
+  chat: Pick<BotChatTreeChat, 'origin' | 'live' | 'homeOf'> & { unread?: boolean }
   className?: string
   iconClassName?: string
   /** Stopped on its usage limit while quiet: the corner shows the stopped mark. */
@@ -100,7 +101,10 @@ export function BotChatStatusSlot({
   const kind = useChatKindLabel(chat)
   const liveState = useBotChatStateLabel(chat.live)
   const stopped = liveState === null && stop !== null
-  const state = stopped ? usageLimitStopTip(t, stop) : liveState
+  const completion = liveState === null && !stopped && Boolean(chat.unread)
+  const state = stopped
+    ? usageLimitStopTip(t, stop)
+    : (liveState ?? (completion ? t('bots.chats.unread', 'Unread') : null))
   // Another person's Home Chat draws a house, as the viewer's own does; unknown origins fall back to MessageSquare.
   const Icon = ORIGIN_ICONS[chat.homeOf ? 'home' : knownOrigin(chat.origin)]
   return (
@@ -121,8 +125,10 @@ export function BotChatStatusSlot({
                 <GaugeMaxIcon className="size-[8px] text-status-warning" strokeWidth={3} />
               ) : chat.live === 'replying' ? (
                 <AgentWorkingSpinner size={7} />
-              ) : (
+              ) : chat.live === 'needs-you' ? (
                 <span className="block size-[7px] rounded-full bg-agent-question" />
+              ) : (
+                <BotCompletionMark className="block size-[7px]" />
               )}
             </span>
           ) : null}

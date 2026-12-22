@@ -18,6 +18,7 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from './agent-session/open/chat-open-intent'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './workspace/activation/worktree-activation'
+import { markBotHomeRead } from './bot-read-marks'
 import {
   isTabOwnedByThisWindow,
   selectInOwnerWindow,
@@ -173,6 +174,7 @@ export async function openBotGroupRoom(
   const existing = roomTab(state, group, roomId)
   if (existing) {
     showRoomTab(workspace, existing.id, group.hostId)
+    markBotHomeRead(group.folderWorkspaceId, group.hostId)
     return true
   }
   const drawHere = (tabId?: string): string =>
@@ -206,13 +208,19 @@ export async function openBotGroupRoom(
     })
     if (sent) {
       if (completion === 'submitted') {
+        markBotHomeRead(group.folderWorkspaceId, group.hostId)
         return true
       }
       const pending = new Promise<string | null>((resolve) => afterPendingTab(tabId, resolve))
-      return (await waitForPromiseWithSignal(pending, signal)) !== null
+      const shown = await waitForPromiseWithSignal(pending, signal)
+      if (shown !== null && !signal?.aborted) {
+        markBotHomeRead(group.folderWorkspaceId, group.hostId)
+      }
+      return shown !== null
     }
   }
   showRoomTab(workspace, drawHere(), group.hostId)
+  markBotHomeRead(group.folderWorkspaceId, group.hostId)
   return true
 }
 

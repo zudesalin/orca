@@ -29,6 +29,7 @@ import { structuredAgentSessionOwnerForTab } from '@/runtime/native-chat/session
 import { useAppStore } from '@/store'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { BotAvatar } from './BotAvatar'
+import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { openBotHomePanelFromSidebar } from './BotRow'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
@@ -73,9 +74,11 @@ export function useBotPreviewFacts(
       rows.map(({ bot, home }, index) => {
         const entry = homeWorkersByHostIdentity.get(getFolderWorkspaceHostIdentity(home))
         const mark = hostMarks[index]
+        const own = entry?.own ?? 'inactive'
+        const workerStatuses = entry?.workerStatuses ?? EMPTY_WORKER_STATUSES
         const facts = botPreviewFacts({
-          own: entry?.own ?? 'inactive',
-          workspaces: entry?.workerStatuses ?? EMPTY_WORKER_STATUSES,
+          own,
+          workspaces: workerStatuses,
           homeUnread: home.isUnread,
           paused: bot.paused
         })
@@ -87,7 +90,10 @@ export function useBotPreviewFacts(
             : mark === 'p'
               ? 'attention'
               : botPreviewSignal({ ...facts, attention })
-        return { ...facts, bot, home, attention, sortSignal }
+        const working =
+          (own === 'working' || own === 'monitoring' ? 1 : 0) +
+          workerStatuses.filter((status) => status === 'working' || status === 'monitoring').length
+        return { ...facts, bot, home, attention, sortSignal, down: mark === 'd', working }
       }),
     [rows, homeWorkersByHostIdentity, hostMarks]
   )
@@ -95,17 +101,29 @@ export function useBotPreviewFacts(
 
 type Facts = ReturnType<typeof useBotPreviewFacts>[number]
 function label(fact: Facts, t: Translate): string {
-  const status =
-    botPreviewSignal(fact) === 'attention'
-      ? t('sidebar.cardSlot.needsYou', 'Needs you')
-      : fact.status === 'working' || fact.status === 'monitoring'
+  const running = fact.status === 'working' || fact.status === 'monitoring'
+  const attention = botPreviewSignal(fact) === 'attention'
+  const status = attention
+    ? t('sidebar.cardSlot.needsYou', 'Needs you')
+    : running && fact.working > 0
+      ? t('bots.panel.working', '{{count}} working', { count: fact.working })
+      : running
         ? t('sidebar.cardSlot.working', 'Working')
         : fact.paused
           ? t('bots.row.paused', 'Paused')
           : t('bots.row.idle', 'Idle')
-  return [fact.bot.name, status, ...(fact.unread ? [t('bots.chats.unread', 'Unread')] : [])].join(
-    ' · '
-  )
+  const working =
+    attention && fact.working > 0 && !fact.down
+      ? t('bots.panel.working', '{{count}} working', { count: fact.working })
+      : null
+  return [
+    fact.bot.name,
+    status,
+    working,
+    ...(fact.unread ? [t('bots.chats.unread', 'Unread')] : [])
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 // Each face is its own target, spread apart and still under the pointer; the header around them still folds.
@@ -260,6 +278,10 @@ export function BotCollapsedPreview({
               const { fact, key, signal } = ordered[index]!
               const isCurrent = index === currentIndex
               const cardOpen = key === openCardKey && openMenuKey === null
+              // Unread outranks working in the shared ranking, so read running from status.
+              const running =
+                !fact.down && (fact.status === 'working' || fact.status === 'monitoring')
+              const completion = fact.unread && !fact.down && !running && signal !== 'attention'
               return (
                 <ContextMenu
                   key={key}
@@ -288,7 +310,7 @@ export function BotCollapsedPreview({
                           aria-current={isCurrent || undefined}
                           className={cn(
                             FACE_CLASS_NAME,
-                            signal === 'attention' || signal === 'working'
+                            signal === 'attention' || running
                               ? cn(
                                   signal === 'attention'
                                     ? ATTENTION_RING_CLASS_NAME
@@ -314,7 +336,16 @@ export function BotCollapsedPreview({
                           onContextMenu={() => setOpenCardKey(null)}
                         >
                           <BotAvatar bot={fact.bot} className="size-5 rounded-full text-2xs" />
-                          {signal === 'working' ? <BotPreviewWorkingRing /> : null}
+                          {running && signal !== 'attention' ? <BotPreviewWorkingRing /> : null}
+                          {running && signal !== 'attention' && fact.working > 0 ? (
+                            <BotWorkingCountMark
+                              count={fact.working}
+                              className="pointer-events-none absolute right-0 bottom-0 z-10 ring-2 ring-worktree-sidebar"
+                            />
+                          ) : null}
+                          {completion ? (
+                            <BotCompletionMark className="pointer-events-none absolute right-0 bottom-0 z-10 size-1.5 ring-[1.5px] ring-worktree-sidebar" />
+                          ) : null}
                         </button>
                       </ContextMenuTrigger>
                     }

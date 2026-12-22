@@ -8,6 +8,7 @@ import { installSharedBotHostCatalog } from '@/runtime/hosts/shared-bot-hosts/sh
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotRow } from './BotRow'
+import { BotSidebarRow } from './BotSidebarRow'
 
 vi.mock('./team-share/BotTeamShareDialogHost', () => ({
   BotTeamShareDialogHost: ({ bot }: { bot: Bot }) => <div role="dialog">{bot.id}</div>
@@ -40,6 +41,68 @@ afterEach(() => {
   vi.restoreAllMocks()
   uninstall()
   Reflect.deleteProperty(window, 'api')
+})
+
+describe('BotSidebarRow in-progress count', () => {
+  const renderRow = (props: {
+    status: 'working' | 'active'
+    working?: number
+    isUnread?: boolean
+  }) =>
+    render(
+      <TooltipProvider>
+        <BotSidebarRow
+          entryKey="ada"
+          avatar={<span>A</span>}
+          name="Ada"
+          workspaceId="folder:fw-ada"
+          hostId="local"
+          status={props.status}
+          working={props.working}
+          isUnread={props.isUnread ?? false}
+          isActive={false}
+          onOpen={() => {}}
+          onRename={async () => {}}
+          age={null}
+          line={null}
+          hoverDetails={() => null}
+          menuItems={null}
+          menuFooter={null}
+        />
+      </TooltipProvider>
+    )
+
+  it('shows how many works are in progress at the row end and hides the completion dot meanwhile', () => {
+    const { container, rerender } = renderRow({ status: 'working', working: 3, isUnread: true })
+    expect(screen.getByRole('img', { name: '3 working' })).toBeTruthy()
+    expect(container.querySelector('[data-bot-completion-mark]')).toBeNull()
+
+    // Once the work settles, the pending completion dot takes over the avatar corner.
+    rerender(
+      <TooltipProvider>
+        <BotSidebarRow
+          entryKey="ada"
+          avatar={<span>A</span>}
+          name="Ada"
+          workspaceId="folder:fw-ada"
+          hostId="local"
+          status="active"
+          working={0}
+          isUnread
+          isActive={false}
+          onOpen={() => {}}
+          onRename={async () => {}}
+          age={null}
+          line={null}
+          hoverDetails={() => null}
+          menuItems={null}
+          menuFooter={null}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.queryByRole('img', { name: '3 working' })).toBeNull()
+    expect(container.querySelector('[data-bot-completion-mark]')).not.toBeNull()
+  })
 })
 
 describe('BotRow context menu', () => {

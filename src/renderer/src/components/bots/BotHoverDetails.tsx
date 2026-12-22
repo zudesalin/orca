@@ -43,8 +43,21 @@ export function useBotRowDetails(
   const description = useBotSoulDescription(
     skipHostReads ? null : { bot, folderPath: home.folderPath }
   )
-  const { line, limit, now, status } = useBotRowLine(bot, home, undefined, { skipHostReads })
-  return { workspaceId, status, hostLabel, down, offline, description, line, limit, now }
+  const { line, limit, now, status, working } = useBotRowLine(bot, home, undefined, {
+    skipHostReads
+  })
+  return {
+    workspaceId,
+    status,
+    hostLabel,
+    down,
+    offline,
+    description,
+    line,
+    limit,
+    now,
+    working
+  }
 }
 
 export function BotHoverDetails({
@@ -61,7 +74,7 @@ export function BotHoverDetails({
   /** Set for a popped-out bot marker row: renders feed-only state without starting host reads. */
   windowKey?: string | null
 }): React.JSX.Element {
-  const { workspaceId, status, hostLabel, down, description, line, now } = details
+  const { workspaceId, status, hostLabel, down, description, line, now, working } = details
   const t = useTranslate()
   const shareLine = useBotShareLine(bot)
   const others = useBotOthersWorkScope(windowKey ? null : bot)
@@ -81,7 +94,11 @@ export function BotHoverDetails({
       ? t('bots.row.paused', 'Paused')
       : liveStatus === 'active'
         ? t('bots.row.idle', 'Idle')
-        : (liveStatus === 'working' && action) || getWorktreeStatusLabel(liveStatus)
+        : liveStatus === 'working' && action
+          ? action
+          : liveStatus === 'working' && working > 0
+            ? t('bots.panel.working', '{{count}} working', { count: working })
+            : getWorktreeStatusLabel(liveStatus)
   const StatusIcon =
     down === 'connecting'
       ? Loader2

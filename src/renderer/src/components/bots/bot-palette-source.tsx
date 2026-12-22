@@ -266,7 +266,7 @@ function botRow(
     dimmed: bot.paused && !offline,
     // An unreachable server's bot fails to open: its picture and name dim, its line says it's disconnected.
     subdued: offline,
-    leading: <BotPaletteAvatar bot={bot} home={home} />,
+    leading: <BotPaletteAvatar bot={bot} home={home} skipHostReads={skipHostReads} />,
     line: (
       <BotPaletteLine
         bot={bot}
@@ -338,7 +338,7 @@ function groupRow(
   return {
     id,
     title: group.name,
-    leading: <BotGroupPaletteAvatar group={group} members={members} />,
+    leading: <BotGroupPaletteAvatar group={group} home={home} members={members} />,
     line: <BotGroupPaletteLine group={group} home={home} members={members} />,
     trailing: (
       <PaletteHostBadgeChip badge={hostLabel ? { hostId: group.hostId, label: hostLabel } : null} />

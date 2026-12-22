@@ -30,7 +30,8 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BOT_GROUP_FACE_SLOT, botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { botErrorMessage } from './bot-presentation'
-import { BotAvatar } from './BotAvatar'
+import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
+import { BotPickAvatar } from './BotPickAvatar'
 import { BotGroupFaces } from './BotGroupFaces'
 import { botQuietLine } from './BotPanelHeader'
 
@@ -54,7 +55,7 @@ function MemberRow({ bot }: { bot: Bot }): React.JSX.Element {
   )
   return (
     <DropdownMenuItem onSelect={() => void openBotHomeTab(bot)}>
-      <BotAvatar bot={bot} className="size-7 shrink-0 rounded-full text-sm" />
+      <BotPickAvatar bot={bot} className="size-7 rounded-full text-sm" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] leading-5">{bot.name}</span>
         <span className="block truncate text-xs leading-4 text-muted-foreground">
@@ -134,6 +135,10 @@ export function BotGroupPanelHeader({
   const t = useTranslate()
   // The group's own server, so an empty room still says it is down.
   const offline = useBotHostOffline(group.hostId)
+  const home = useAppStore((state) =>
+    selectFolderWorkspaceOnHost(state, group.folderWorkspaceId, group.hostId)
+  )
+  const unread = Boolean(home?.isUnread) && !offline && needsYou === 0 && working === 0
   const [managing, setManaging] = useState(false)
   const deleteGroup = useBotGroupDelete()
   const names = members.slice(0, NAMED).map((bot) => bot.name)
@@ -154,6 +159,15 @@ export function BotGroupPanelHeader({
     count: working,
     defaultValue_one: '{{count}} working'
   })
+  const pictureLabel = [
+    membersLabel,
+    working > 0 && !offline
+      ? t('bots.panel.working', '{{count}} working', { count: working })
+      : null,
+    unread ? t('bots.chats.unread', 'Unread') : null
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const idle = botQuietLine(
     { running: null, next: next ? { name: next.bot.name, at: next.at } : null },
     now
@@ -196,7 +210,7 @@ export function BotGroupPanelHeader({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label={membersLabel}
+                aria-label={pictureLabel}
                 className="relative size-9 shrink-0 rounded-[9px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:ring-1 data-[state=open]:ring-ring"
               >
                 {members.length > 0 ? (
@@ -209,6 +223,15 @@ export function BotGroupPanelHeader({
                     <Users className="size-4" />
                   </span>
                 )}
+                {!offline && working > 0 ? (
+                  <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 flex items-center justify-center rounded-full bg-sidebar p-px">
+                    <BotWorkingCountMark count={working} />
+                  </span>
+                ) : unread ? (
+                  <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full bg-sidebar">
+                    <BotCompletionMark className="size-2" />
+                  </span>
+                ) : null}
               </button>
             </DropdownMenuTrigger>
           </TooltipTrigger>

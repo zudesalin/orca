@@ -4,6 +4,7 @@ import { focusOpenSessionInTwinRow } from '@/lib/agent-session/open/twin-row-ses
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { targetBotChatLatest } from '@/lib/agent-session/open/bot-link-item-target'
 import { botTarget, callBotRpc, type BotOnHost, type BotRef } from '@/lib/bot-hosts'
+import { markBotHomeRead } from '@/lib/bot-read-marks'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { activateAndRevealFolderWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { isFromOwnerRouting, routeBotOpen } from '@/lib/workspace/ownership/route-bot-open'
@@ -167,7 +168,12 @@ export async function openBotChatTab(
     { structuredSession: { sessionId, workspaceId } },
     { retry, deps: sessionOpenDeps(signal) },
     target
-  )
+  ).then((opened) => {
+    if (opened) {
+      markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
+    }
+    return opened
+  })
 }
 
 export async function openReviewedBotChat(
@@ -238,13 +244,17 @@ export function openBotSession(
     cancelPendingChatOpen()
     targetBotChatLatest(sessionId)
     requestNativeChatComposerFocus(shown.id, { revealDraft: true })
+    markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
     return
   }
   if (!teammate) {
     const agent = resolved?.agent ?? bot
-    void openBotChatTab(agent, sessionId).then((opened) =>
-      opened ? markSeen(agent, [sessionId]) : undefined
-    )
+    void openBotChatTab(agent, sessionId).then((opened) => {
+      if (opened) {
+        markBotHomeRead(agent.folderWorkspaceId, agent.hostId)
+        void markSeen(agent, [sessionId])
+      }
+    })
     return
   }
   if (!teammate.target) {
