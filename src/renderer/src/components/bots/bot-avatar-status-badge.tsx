@@ -1,6 +1,6 @@
 // A bot picture's corner badge, drawn the same in both card styles: worktree cards size theirs per style.
 import type React from 'react'
-import { Moon } from 'lucide-react'
+import { Check, Moon } from 'lucide-react'
 import { GaugeMaxIcon } from '@/components/icons/GaugeMaxIcon'
 import { STATE_INDICATOR_TOOLTIP_DELAY_MS } from '@/components/agent/status/StateIndicatorTooltip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -57,14 +57,38 @@ export function BotWorkingCountMark({
   )
 }
 
-/** The blue dot that marks a finished bot result the user has not opened yet. */
-export function BotCompletionMark({ className = '' }: { className?: string }): React.JSX.Element {
+/** The green check that marks a finished bot result the user has not opened yet. */
+export function BotCompletionMark({
+  className = 'size-3.5'
+}: {
+  className?: string
+} = {}): React.JSX.Element {
   return (
     <span
       data-bot-completion-mark=""
       aria-hidden
-      className={`inline-block rounded-full bg-unread ${className}`}
-    />
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-status-success text-background ${className}`}
+    >
+      <Check className="size-[64%]" strokeWidth={3.5} />
+    </span>
+  )
+}
+
+/** The visible "Completed" pill beside a bot's line while its finished result is still unviewed. */
+export function BotCompletedTag({
+  className = ''
+}: {
+  className?: string
+} = {}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <span
+      data-bot-completed-tag=""
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border border-status-success-border bg-status-success-background px-1.5 py-0.5 text-3xs leading-none font-medium text-status-success ${className}`}
+    >
+      <Check className="size-2.5 shrink-0" strokeWidth={3} aria-hidden />
+      {t('bots.completed', 'Completed')}
+    </span>
   )
 }
 
@@ -133,10 +157,10 @@ export function botAvatarBadgeCutout(state: BotAvatarBadgeState): React.CSSPrope
   if (!hasAvatarStatusBadge(state)) {
     return undefined
   }
-  // The usage-limit badge and the working count disc are 16px and 14px; status icons are 12px and
-  // dots 8px.
+  // The usage-limit badge, working count disc and completion check are 14-16px; status icons are
+  // 12px and dots 8px.
   const radius =
-    stopTip || avatarWorkingCount(state) > 0
+    stopTip || avatarWorkingCount(state) > 0 || isCompletionUnread(state)
       ? 10
       : ICON_STATUSES.has(status) ||
           (sleeping && QUIET_STATUSES.has(status) && !isCompletionUnread(state))
@@ -187,7 +211,7 @@ export function BotAvatarStatusBadge(state: BotAvatarBadgeState): React.JSX.Elem
     working > 0
       ? t('bots.panel.working', '{{count}} working', { count: working })
       : completion
-        ? t('bots.chats.unread', 'Unread')
+        ? t('bots.completed', 'Completed')
         : status === null
           ? ''
           : status === 'inactive'
@@ -197,7 +221,7 @@ export function BotAvatarStatusBadge(state: BotAvatarBadgeState): React.JSX.Elem
     working > 0 ? (
       <BotWorkingCountMark count={working} />
     ) : completion ? (
-      <BotCompletionMark className="size-2" />
+      <BotCompletionMark className="size-3.5" />
     ) : sleeping && status !== null && QUIET_STATUSES.has(status) ? (
       <Moon className="size-3 text-muted-foreground" />
     ) : status === null ? null : (
@@ -205,7 +229,7 @@ export function BotAvatarStatusBadge(state: BotAvatarBadgeState): React.JSX.Elem
     )
   return (
     <span data-worktree-card-status-slot="" className={anchor}>
-      <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden>
+      <span className="flex shrink-0 items-center justify-center" aria-hidden>
         {glyph}
       </span>
       <span className="sr-only">{label}</span>

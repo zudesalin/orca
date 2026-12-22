@@ -91,6 +91,8 @@ export function BotRow({
   const { workspaceId, status, hostLabel, down, offline, description, line, limit, now, working } =
     details
   const isUnread = home.isUnread && !offline
+  // Quiet, finished and still unviewed: the row says "Completed" beside its line.
+  const completed = isUnread && !isMarker && !bot.paused && status === 'active' && working === 0
   const upNextNew = useBotUpNextUnseen(isMarker ? null : bot)
   const age = isMarker || offline ? null : botRowLineAge(line, now, intlLocale)
   const shareLine = useBotShareLine(bot)
@@ -169,6 +171,7 @@ export function BotRow({
               line={line}
               fallback={description}
               unread={isUnread}
+              completed={completed}
               now={now}
               down={down}
               leading={hostPill}

@@ -257,7 +257,7 @@ export function BotChatTreeGroup({
         <div className="group/bot-chat relative flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent has-focus-visible:bg-accent has-[[data-chat-menu]_[data-state=open]]:bg-accent">
           <button
             type="button"
-            aria-label={[label, chat.unread ? t('bots.chats.unread', 'Unread') : null]
+            aria-label={[label, chat.unread ? t('bots.completed', 'Completed') : null]
               .filter(Boolean)
               .join(' · ')}
             className="absolute inset-0 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"

@@ -22,6 +22,11 @@ import {
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from './BotAvatar'
+import {
+  BotAvatarStatusBadge,
+  botAvatarBadgeCutout,
+  useBotAvatarBadgeSleeping
+} from './bot-avatar-status-badge'
 import { BotHoverNeedsYou } from './BotHoverNeedsYou'
 import { BotHoverLatestLine, botHostDownText, useBotRowLine } from './BotRowActivityLine'
 import { useBotSoulDescription } from './bot-soul-description'
@@ -56,7 +61,8 @@ export function useBotRowDetails(
     line,
     limit,
     now,
-    working
+    working,
+    unread: !offline && Boolean(home.isUnread)
   }
 }
 
@@ -74,7 +80,7 @@ export function BotHoverDetails({
   /** Set for a popped-out bot marker row: renders feed-only state without starting host reads. */
   windowKey?: string | null
 }): React.JSX.Element {
-  const { workspaceId, status, hostLabel, down, description, line, now, working } = details
+  const { workspaceId, status, hostLabel, down, description, line, now, working, unread } = details
   const t = useTranslate()
   const shareLine = useBotShareLine(bot)
   const others = useBotOthersWorkScope(windowKey ? null : bot)
@@ -85,6 +91,14 @@ export function BotHoverDetails({
     ? formatAgentToolPreview(current.entry, current.state) || getAgentRowPrimaryText(current.entry)
     : ''
   const liveStatus = status === 'permission' ? status : action ? 'working' : status
+  const sleeping = useBotAvatarBadgeSleeping(workspaceId, liveStatus, bot.hostId, windowKey)
+  const badge = {
+    status: down ? null : liveStatus,
+    sleeping,
+    unread: unread && !down && !bot.paused,
+    working: liveStatus === 'working' ? working : 0
+  }
+  const completed = unread && !down && !bot.paused && liveStatus === 'active' && working === 0
   const homeLabel = windowKey
     ? t('sidebar.windowMenu.showWindow', 'Show Window')
     : t('bots.hover.openHome', 'Open {{name}}’s Home', { name: bot.name })
@@ -93,7 +107,9 @@ export function BotHoverDetails({
     : bot.paused
       ? t('bots.row.paused', 'Paused')
       : liveStatus === 'active'
-        ? t('bots.row.idle', 'Idle')
+        ? completed
+          ? t('bots.completed', 'Completed')
+          : t('bots.row.idle', 'Idle')
         : liveStatus === 'working' && action
           ? action
           : liveStatus === 'working' && working > 0
@@ -112,7 +128,14 @@ export function BotHoverDetails({
   return (
     <div className="flex flex-col">
       <div className="flex items-start gap-2.5">
-        <BotAvatar bot={bot} className="size-10 rounded-lg text-sm" />
+        <span className="relative flex shrink-0">
+          <BotAvatar
+            bot={bot}
+            className="size-10 rounded-lg text-sm"
+            style={botAvatarBadgeCutout(badge)}
+          />
+          <BotAvatarStatusBadge {...badge} />
+        </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
           <div className="flex min-w-0 items-center gap-1.5">
             <BotHoverHostIcon

@@ -76,6 +76,8 @@ export function BotGroupRow({
   // Recompute only when agentStatusEpoch or group changes (turn/state updates and freshness ticks).
   const [selectGroupStatus] = useState(createBotGroupStatusSelector)
   const status = useAppStore((state) => selectGroupStatus(state, group))
+  const completed =
+    Boolean(home.isUnread) && !windowMarkerKey && status !== 'working' && status !== 'permission'
   const line: BotRowLine = {
     kind: 'activity',
     place: null,
@@ -126,7 +128,9 @@ export function BotGroupRow({
       }}
       age={windowMarkerKey ? null : botRowLineAge(line, now, intlLocale)}
       line={
-        windowMarkerKey ? null : <BotRowLineView line={line} unread={home.isUnread} now={now} />
+        windowMarkerKey ? null : (
+          <BotRowLineView line={line} unread={home.isUnread} completed={completed} now={now} />
+        )
       }
       hoverDetails={() => (
         <BotGroupHoverDetails

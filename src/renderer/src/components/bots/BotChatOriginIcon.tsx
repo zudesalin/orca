@@ -75,10 +75,10 @@ export function useBotChatLabel(
   return [title, kind === title ? null : kind, state].filter(Boolean).join(' · ')
 }
 
-// A 1 px gap around the 7 px corner badge, which sits 3 px past the icon's edge.
+// A 1 px gap around the 9 px corner badge, which sits 3 px past the icon's edge.
 const BADGE_CUTOUT: React.CSSProperties = {
   maskImage:
-    'radial-gradient(circle at calc(100% - 0.5px) calc(100% - 0.5px), transparent 4.5px, #000 5px)'
+    'radial-gradient(circle at calc(100% - 1px) calc(100% - 1px), transparent 5.5px, #000 6px)'
 }
 
 /** A chat's glyph slot: its icon always, with a corner badge while live: the spinner while the bot
@@ -104,7 +104,7 @@ export function BotChatStatusSlot({
   const completion = liveState === null && !stopped && Boolean(chat.unread)
   const state = stopped
     ? usageLimitStopTip(t, stop)
-    : (liveState ?? (completion ? t('bots.chats.unread', 'Unread') : null))
+    : (liveState ?? (completion ? t('bots.completed', 'Completed') : null))
   // Another person's Home Chat draws a house, as the viewer's own does; unknown origins fall back to MessageSquare.
   const Icon = ORIGIN_ICONS[chat.homeOf ? 'home' : knownOrigin(chat.origin)]
   return (
@@ -120,7 +120,7 @@ export function BotChatStatusSlot({
             <Icon className="block size-full text-muted-foreground" />
           </span>
           {state ? (
-            <span className="absolute -right-[3px] -bottom-[3px] flex size-[7px]">
+            <span className="absolute -right-[3px] -bottom-[3px] flex size-[9px]">
               {stopped ? (
                 <GaugeMaxIcon className="size-[8px] text-status-warning" strokeWidth={3} />
               ) : chat.live === 'replying' ? (
@@ -128,7 +128,7 @@ export function BotChatStatusSlot({
               ) : chat.live === 'needs-you' ? (
                 <span className="block size-[7px] rounded-full bg-agent-question" />
               ) : (
-                <BotCompletionMark className="block size-[7px]" />
+                <BotCompletionMark className="size-[9px]" />
               )}
             </span>
           ) : null}

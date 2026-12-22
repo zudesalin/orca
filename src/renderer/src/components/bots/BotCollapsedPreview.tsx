@@ -103,6 +103,7 @@ type Facts = ReturnType<typeof useBotPreviewFacts>[number]
 function label(fact: Facts, t: Translate): string {
   const running = fact.status === 'working' || fact.status === 'monitoring'
   const attention = botPreviewSignal(fact) === 'attention'
+  const completion = fact.unread && !fact.down && !running && !attention
   const status = attention
     ? t('sidebar.cardSlot.needsYou', 'Needs you')
     : running && fact.working > 0
@@ -111,19 +112,14 @@ function label(fact: Facts, t: Translate): string {
         ? t('sidebar.cardSlot.working', 'Working')
         : fact.paused
           ? t('bots.row.paused', 'Paused')
-          : t('bots.row.idle', 'Idle')
+          : completion
+            ? t('bots.completed', 'Completed')
+            : t('bots.row.idle', 'Idle')
   const working =
     attention && fact.working > 0 && !fact.down
       ? t('bots.panel.working', '{{count}} working', { count: fact.working })
       : null
-  return [
-    fact.bot.name,
-    status,
-    working,
-    ...(fact.unread ? [t('bots.chats.unread', 'Unread')] : [])
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return [fact.bot.name, status, working].filter(Boolean).join(' · ')
 }
 
 // Each face is its own target, spread apart and still under the pointer; the header around them still folds.
@@ -344,7 +340,7 @@ export function BotCollapsedPreview({
                             />
                           ) : null}
                           {completion ? (
-                            <BotCompletionMark className="pointer-events-none absolute right-0 bottom-0 z-10 size-1.5 ring-[1.5px] ring-worktree-sidebar" />
+                            <BotCompletionMark className="pointer-events-none absolute right-0 bottom-0 z-10 size-3 ring-2 ring-worktree-sidebar" />
                           ) : null}
                         </button>
                       </ContextMenuTrigger>

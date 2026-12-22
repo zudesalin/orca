@@ -42,6 +42,7 @@ import {
   usageLimitStopText,
   type BotRowLimit
 } from '../../../../shared/bots/bot-usage-limit-stop'
+import { BotCompletedTag } from './bot-avatar-status-badge'
 import { useBotUsageLimitStops } from './use-bot-usage-limit-stops'
 
 const NO_LINKS: NonNullable<FolderWorkspace['externalConversations']> = []
@@ -227,6 +228,7 @@ export function BotRowLineView({
   line,
   fallback = null,
   unread,
+  completed = false,
   now,
   down = null,
   leading = null,
@@ -236,6 +238,8 @@ export function BotRowLineView({
   /** Shown when there is no line: the bot's purpose, so the row has no blank line. */
   fallback?: string | null
   unread: boolean
+  /** Finished and still unviewed: a green "Completed" pill follows the line. */
+  completed?: boolean
   now: number
   /** Its server can't be reached (away, or still connecting), so the line says so in place of its
    *  last activity. */
@@ -251,6 +255,7 @@ export function BotRowLineView({
       <span className={cn('min-w-0 flex-1 truncate', unread && 'text-foreground')}>
         <BotRowLineText line={line} fallback={fallback} now={now} down={down} />
       </span>
+      {completed ? <BotCompletedTag /> : null}
       {trailing}
     </div>
   )

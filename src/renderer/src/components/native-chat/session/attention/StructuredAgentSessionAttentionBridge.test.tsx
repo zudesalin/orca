@@ -19,6 +19,11 @@ import {
   structuredAgentSessionTabId
 } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { StructuredAgentSessionAttentionBridge } from './StructuredAgentSessionAttentionBridge'
+import { publishBots } from '@/lib/bot-catalog-snapshot'
+import { makeTestBot } from '../../../../../../shared/bots/bot.test-fixture'
+import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
+import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
+import { markBotHomeRead } from '@/lib/bot-read-marks'
 
 const listeners = new Set<StructuredAgentSessionTurnCompletionListener>()
 vi.mock('@/runtime/native-chat/status/structured-agent-session-turn-completion-feed', () => ({
@@ -34,6 +39,18 @@ vi.mock('@/runtime/native-chat/status/structured-agent-session-turn-completion-f
 vi.mock('@/attention/agent-attention-notification-delivery', () => ({
   deliverAgentAttentionNotification: () => {},
   readAgentAttentionNotificationSound: () => undefined
+}))
+// A bot's catalog reads its groups and own chats from its host.
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: async (_target: unknown, method: string) => {
+    if (method === 'bots.groups.list') {
+      return { groups: [] }
+    }
+    if (method === 'bots.chats.own') {
+      return { chats: {} }
+    }
+    throw new Error(`no ${method}`)
+  }
 }))
 
 afterEach(() => {
@@ -124,4 +141,117 @@ it('leaves an environment-owned worker to its owning host', () => {
 
   act(() => complete('worker-session', 1))
   expect(readStamp()).toBe(1)
+})
+
+it('a bot home chat turn end sets its completed state, entering clears and persists it, and the next completion sets it again', async () => {
+  const HOME_ID = 'fw-ada'
+  const HOME_KEY = folderWorkspaceKey(HOME_ID)
+  const previousApi = window.api
+  const persisted: (boolean | undefined)[] = []
+  Object.defineProperty(window, 'api', {
+    configurable: true,
+    value: {
+      ...previousApi,
+      folderWorkspaces: {
+        update: async ({
+          folderWorkspaceId,
+          updates
+        }: {
+          folderWorkspaceId: string
+          updates: { isUnread?: boolean }
+        }) => {
+          persisted.push(updates.isUnread)
+          const current = useAppStore
+            .getState()
+            .folderWorkspaces.find((workspace) => workspace.id === folderWorkspaceId)
+          return current ? { ...current, ...updates } : null
+        }
+      }
+    }
+  })
+  const bot = makeTestBot({
+    id: 'ada',
+    name: 'Ada',
+    folderWorkspaceId: HOME_ID,
+    chatSessionId: 'bot-home-chat'
+  })
+  const home = makeFolderWorkspace({ id: HOME_ID, executionHostId: 'local', isUnread: false })
+  const homeTab = makeStructuredChatTab({
+    id: structuredAgentSessionTabId('bot-home-chat'),
+    entityId: 'bot-home-chat',
+    worktreeId: HOME_KEY,
+    executionHostId: 'local'
+  })
+  publishBots([bot])
+  const previousUpdateFolder = useAppStore.getState().updateFolderWorkspace
+  useAppStore.setState({
+    activeWorktreeId: 'repo::/elsewhere',
+    folderWorkspaces: [home],
+    unifiedTabsByWorktree: { [HOME_KEY]: [homeTab] },
+    updateFolderWorkspace: async (id, updates) => {
+      persisted.push(updates.isUnread)
+      useAppStore.setState((state) => ({
+        folderWorkspaces: state.folderWorkspaces.map((workspace) =>
+          workspace.id === id ? { ...workspace, ...updates } : workspace
+        )
+      }))
+      return true
+    }
+  })
+  const unread = (): boolean | undefined =>
+    useAppStore.getState().folderWorkspaces.find((workspace) => workspace.id === HOME_ID)?.isUnread
+  const emit = (completedAt: number): void => {
+    for (const listener of listeners) {
+      listener({
+        type: 'completion',
+        completion: {
+          scope: {
+            executionHostId: 'local',
+            wslDistro: null,
+            workspaceId: HOME_KEY,
+            workspaceKind: 'folder'
+          },
+          sessionId: 'bot-home-chat',
+          turnId: `turn-${completedAt}`,
+          outcome: 'success',
+          completedAt
+        }
+      })
+    }
+  }
+  const view = render(<StructuredAgentSessionAttentionBridge />)
+  try {
+    await act(async () => {
+      emit(1)
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => expect(unread()).toBe(true))
+    expect(persisted).toContain(true)
+
+    // Clicking the bot reads its home: the mark clears and the read is persisted.
+    await act(async () => {
+      markBotHomeRead(HOME_ID, 'local')
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => expect(unread()).toBe(false))
+    expect(persisted.at(-1)).toBe(false)
+    expect(persisted.filter((value) => value === false).length).toBeGreaterThanOrEqual(1)
+
+    // The next completed turn lights the same bot again.
+    await act(async () => {
+      emit(2)
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => expect(unread()).toBe(true))
+    expect(persisted.at(-1)).toBe(true)
+  } finally {
+    view.unmount()
+    publishBots([])
+    useAppStore.setState({
+      folderWorkspaces: [],
+      unifiedTabsByWorktree: {},
+      updateFolderWorkspace: previousUpdateFolder
+    })
+    Object.defineProperty(window, 'api', { configurable: true, value: previousApi })
+  }
 })

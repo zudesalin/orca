@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
   BotAvatarStatusBadge,
+  BotCompletedTag,
   botAvatarBadgeCutout,
   type BotAvatarBadgeState
 } from './bot-avatar-status-badge'
@@ -20,15 +21,19 @@ function renderBadge(state: BotAvatarBadgeState): HTMLElement {
 }
 
 describe('BotAvatarStatusBadge completion mark', () => {
-  it('shows the unread dot for a quiet finished bot and hides it once read', () => {
+  it('shows a green check for a quiet finished bot and hides it once read', () => {
     const finished = { status: 'done', sleeping: false, unread: true } satisfies BotAvatarBadgeState
     const { container, rerender } = render(
       <TooltipProvider>
         <BotAvatarStatusBadge {...finished} />
       </TooltipProvider>
     )
-    expect(container.querySelector('[data-bot-completion-mark]')).not.toBeNull()
-    expect(container.textContent).toBe('Unread')
+    const mark = container.querySelector('[data-bot-completion-mark]')
+    expect(mark).not.toBeNull()
+    expect(mark?.className).toContain('bg-status-success')
+    expect(mark?.querySelector('.lucide-check')).not.toBeNull()
+    expect(container.textContent).toBe('Completed')
+    expect(botAvatarBadgeCutout(finished)?.maskImage).toContain('transparent 10px')
 
     // Entering the bot clears its unread flag.
     rerender(
@@ -62,7 +67,7 @@ describe('BotAvatarStatusBadge completion mark', () => {
     }
   })
 
-  it('shows the dot for a null status and for a sleeping quiet bot, without a second glyph', () => {
+  it('shows the check for a null status and for a sleeping quiet bot, without a second glyph', () => {
     const container = renderBadge({ status: null, sleeping: false, unread: true })
     expect(container.querySelector('[data-bot-completion-mark]')).not.toBeNull()
     cleanup()
@@ -75,7 +80,7 @@ describe('BotAvatarStatusBadge completion mark', () => {
     const sleepingContainer = renderBadge(sleeping)
     expect(sleepingContainer.querySelector('[data-bot-completion-mark]')).not.toBeNull()
     expect(sleepingContainer.querySelector('.lucide-moon')).toBeNull()
-    expect(botAvatarBadgeCutout(sleeping)?.maskImage).toContain('transparent 6px')
+    expect(botAvatarBadgeCutout(sleeping)?.maskImage).toContain('transparent 10px')
     cleanup()
 
     expect(
@@ -94,6 +99,16 @@ describe('BotAvatarStatusBadge completion mark', () => {
     expect(container.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain(
       'Usage limit reached'
     )
+  })
+})
+
+describe('BotCompletedTag', () => {
+  it('names the finished state in words with a green check', () => {
+    const { container } = render(<BotCompletedTag />)
+    const tag = container.querySelector('[data-bot-completed-tag]')
+    expect(tag?.textContent).toBe('Completed')
+    expect(tag?.className).toContain('text-status-success')
+    expect(tag?.querySelector('.lucide-check')).not.toBeNull()
   })
 })
 
