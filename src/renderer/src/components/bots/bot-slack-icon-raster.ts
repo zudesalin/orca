@@ -1,10 +1,12 @@
 // A mascot's look drawn once as the 512 px PNG its bot's Slack app shows: the mascot's SVG on its tile
 // color, then its outfit's large art over it where the picture places it, as the big in-app picture draws.
+// A portrait preset is already the full-bleed square the icon needs.
 import { encodeBase64Bytes } from '@/lib/base64-bytes'
-import { BOT_AVATAR_SIZE, type BotMascotId } from '../../../../shared/bot-avatar'
+import { BOT_AVATAR_SIZE, mascotTakesLook, type BotMascotId } from '../../../../shared/bot-avatar'
 import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
 import type { BotAvatarOutfit } from '../../../../shared/bots/bot-avatar-outfit'
 import { readBotMascotSvg } from './bot-mascot-look'
+import { BOT_MASCOT_URLS } from './bot-mascots'
 import { getBotOutfitSheetUrl, readBotOutfitArt } from './bot-outfit-art'
 
 const TILE = 128
@@ -21,12 +23,42 @@ async function loadImage(src: string): Promise<HTMLImageElement> {
   return image
 }
 
+async function canvasPng(
+  draw: (context: CanvasRenderingContext2D) => Promise<void>
+): Promise<string | null> {
+  const canvas = document.createElement('canvas')
+  canvas.width = BOT_AVATAR_SIZE
+  canvas.height = BOT_AVATAR_SIZE
+  try {
+    const context = canvas.getContext('2d')
+    if (!context) {
+      return null
+    }
+    await draw(context)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) {
+      return null
+    }
+    return encodeBase64Bytes(new Uint8Array(await blob.arrayBuffer()))
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
+}
+
 /** Base64 PNG of the look; null when its art can't be read (a failed outfit read is tried on the next look). */
 export async function drawBotSlackIcon(
   id: BotMascotId,
   color: string | null,
   outfit: BotAvatarOutfit | null
 ): Promise<string | null> {
+  if (!mascotTakesLook(id)) {
+    const image = await loadImage(BOT_MASCOT_URLS[id])
+    return canvasPng(async (context) => {
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(image, 0, 0, BOT_AVATAR_SIZE, BOT_AVATAR_SIZE)
+    })
+  }
   const art = outfit ? await readBotOutfitArt(outfit) : null
   if (art === undefined) {
     return null
@@ -44,14 +76,7 @@ export async function drawBotSlackIcon(
     loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized(svg))}`),
     layer && large && sheetUrl ? loadImage(sheetUrl) : null
   ])
-  const canvas = document.createElement('canvas')
-  canvas.width = BOT_AVATAR_SIZE
-  canvas.height = BOT_AVATAR_SIZE
-  try {
-    const context = canvas.getContext('2d')
-    if (!context) {
-      return null
-    }
+  return canvasPng(async (context) => {
     context.imageSmoothingQuality = 'high'
     context.drawImage(mascot, 0, 0, BOT_AVATAR_SIZE, BOT_AVATAR_SIZE)
     if (worn && layer && large) {
@@ -59,13 +84,5 @@ export async function drawBotSlackIcon(
       const [x, y, width, height] = layer.at.map((v) => (v / TILE) * BOT_AVATAR_SIZE)
       context.drawImage(worn, sx, sy, sw, sh, x, y, width, height)
     }
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) {
-      return null
-    }
-    return encodeBase64Bytes(new Uint8Array(await blob.arrayBuffer()))
-  } finally {
-    canvas.width = 0
-    canvas.height = 0
-  }
+  })
 }

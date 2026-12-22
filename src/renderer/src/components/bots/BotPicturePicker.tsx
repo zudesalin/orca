@@ -4,8 +4,13 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
-import { PICKABLE_BOT_MASCOT_IDS, type BotMascotId } from '../../../../shared/bot-avatar'
+import {
+  mascotTakesLook,
+  PICKABLE_BOT_MASCOT_IDS,
+  type BotMascotId
+} from '../../../../shared/bot-avatar'
 import type { BotAvatarOutfit } from '../../../../shared/bots/bot-avatar-outfit'
+import { botPresetName } from '../../../../shared/bots/bot-mascot-presets'
 import { BOT_AVATAR_ACCEPT } from './bot-avatar-intake'
 import { useBotMascotTileLooks, type BotMascotTileLook } from './bot-mascot-look'
 import { BotOutfitBadge, BotPictureLook } from './BotPictureLook'
@@ -71,9 +76,14 @@ export function pictureMascotIndex(
   return value.kind === 'mascot' ? value.index : Math.max(0, custom?.after ?? 0)
 }
 
-/** Whether the color and outfit apply: a mascot does, and so does a retired one; an image does not. */
+/** Whether the color and outfit apply: an original mascot does, and so does a retired one; a portrait
+ *  or an image carries its own look. */
 export function pictureTakesLook(value: BotPictureValue, custom: BotPictureCustom | null): boolean {
-  return value.kind === 'mascot' || custom === null || Boolean(custom.mascot)
+  if (value.kind === 'mascot') {
+    const id = PICKABLE_BOT_MASCOT_IDS[value.index] ?? PICKABLE_BOT_MASCOT_IDS[0]
+    return id !== undefined && mascotTakesLook(id)
+  }
+  return custom === null || (custom.mascot !== undefined && mascotTakesLook(custom.mascot))
 }
 
 /** A bot's picture: a carousel of the mascots (plus any custom picture); upload, paste, drop or
@@ -160,6 +170,9 @@ export function BotPicturePicker({
   const currentKey: PictureFaceKey = showingCustom
     ? CUSTOM_FACE
     : (PICKABLE_BOT_MASCOT_IDS[mascotIndex] ?? PICKABLE_BOT_MASCOT_IDS[0])
+  const shownPreset =
+    !showingCustom && !generating ? PICKABLE_BOT_MASCOT_IDS[mascotIndex] : undefined
+  const shownPresetName = shownPreset ? botPresetName(shownPreset) : null
   const lookOf = useBotMascotTileLooks(outfit, 'large')
   // The description field mounts the first time it opens, not with every open, and stays for the
   // fold back.
@@ -291,10 +304,12 @@ export function BotPicturePicker({
               ? t('bots.avatar.generate.face', 'Generate a picture')
               : showingCustom
                 ? custom.description
-                : t('bots.new.pictureMascot', 'Mascot {{n}} of {{total}}', {
-                    n: mascotIndex + 1,
-                    total: PICKABLE_BOT_MASCOT_IDS.length
-                  })
+                : shownPresetName
+                  ? t(shownPresetName.key, shownPresetName.fallback)
+                  : t('bots.new.pictureMascot', 'Mascot {{n}} of {{total}}', {
+                      n: mascotIndex + 1,
+                      total: PICKABLE_BOT_MASCOT_IDS.length
+                    })
           }
           badge={
             dressable && !dropping ? (
@@ -315,6 +330,11 @@ export function BotPicturePicker({
             })
           }
         />
+        {shownPresetName && !dropping ? (
+          <p className="mt-1 text-center text-xs font-medium text-muted-foreground">
+            {t(shownPresetName.key, shownPresetName.fallback)}
+          </p>
+        ) : null}
         {/* The description field takes the swatches' place; the rows cross-fade. */}
         <BotPictureRowFold open={!generating}>
           {onColorChange || onOutfitChange ? (

@@ -8,7 +8,7 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     line: 'A weekly brief on the projects you pick.',
     firstChat:
       'Writes what changed, what’s blocked and what needs a decision for the projects you pick.',
-    mascot: 'G1',
+    mascot: 'U11',
     watches: 'Linear projects and GitHub repos',
     does: 'Writes what changed, what’s blocked and what needs a decision.',
     reports: 'Here, Fridays at 3 PM',
@@ -37,7 +37,7 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     line: 'Flags docs that no longer match merged code.',
     firstChat:
       'Reads last week’s merged pull requests and lists docs pages that now say something wrong.',
-    mascot: 'L2',
+    mascot: 'U1',
     watches: 'Merged pull requests and the docs in the repos you pick',
     does: 'Lists docs pages that no longer match what merged, with the line that is now wrong.',
     reports: 'Here, Wednesdays at 10 AM',
@@ -66,7 +66,7 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     line: 'Turns a discussion into a short spec you can share.',
     firstChat:
       'Give it a Slack thread or a doc. It drafts a one-page spec and asks about anything left open.',
-    mascot: 'T1',
+    mascot: 'U1',
     watches: 'Slack threads and docs you hand it',
     does: 'Drafts a one-page spec: problem, decision, scope, open questions.',
     reports: 'Here, when you ask',
@@ -86,7 +86,7 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     line: 'Finds stale, duplicate and unowned issues.',
     firstChat:
       'Lists issues untouched for 60 days, likely duplicates and issues with no owner, for a team you pick.',
-    mascot: 'P3',
+    mascot: 'U12',
     watches: 'Linear issues for the team you pick',
     does: 'Lists stale issues, likely duplicates and issues with no owner.',
     reports: 'Here, on the 1st of each month',

@@ -1,5 +1,5 @@
 import { defineFixture, type ComponentFixture } from '../../component-fixtures/component-fixture'
-import { BOT_MASCOT_IDS } from '../../../../shared/bot-avatar'
+import { OUTFIT_BOT_MASCOT_IDS } from '../../../../shared/bot-avatar'
 import type { BotAvatarOutfit } from '../../../../shared/bots/bot-avatar-outfit'
 import { BotAvatar } from './BotAvatar'
 
@@ -8,7 +8,7 @@ import { BotAvatar } from './BotAvatar'
 function OutfitSheet({ outfit }: { outfit: BotAvatarOutfit }): React.JSX.Element {
   return (
     <div className="grid grid-cols-5 gap-4 p-4">
-      {BOT_MASCOT_IDS.map((id) => (
+      {OUTFIT_BOT_MASCOT_IDS.map((id) => (
         <div key={id} className="flex flex-col items-center gap-2">
           <span className="text-xs text-muted-foreground">{id}</span>
           <BotAvatar

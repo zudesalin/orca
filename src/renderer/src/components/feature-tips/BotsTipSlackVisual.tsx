@@ -109,7 +109,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.reply))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:41 AM">
+              <BotMessage avatar={BOT_MASCOT_URLS.U11} name={releaseBot} time="9:41 AM">
                 <div className="bt-sl-text">
                   {t('featureTips.botsTeammate.slackReply', 'On it. Running 4 agents in parallel.')}
                 </div>
@@ -156,7 +156,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           <div className="bt-grow" {...on(cueOn(time, p.review))}>
             <div>
               <BotMessage
-                avatar={BOT_MASCOT_URLS.E1}
+                avatar={BOT_MASCOT_URLS.U5}
                 name={t('featureTips.botsTeammate.reviewBot', 'Review bot')}
                 time="9:55 AM"
               >
@@ -171,7 +171,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.memory))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:56 AM">
+              <BotMessage avatar={BOT_MASCOT_URLS.U11} name={releaseBot} time="9:56 AM">
                 <div className="bt-sl-text">
                   {t(
                     'featureTips.botsTeammate.slackMemory',
@@ -187,7 +187,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.pullRequest))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:58 AM">
+              <BotMessage avatar={BOT_MASCOT_URLS.U11} name={releaseBot} time="9:58 AM">
                 <div className="bt-sl-text">
                   {t('featureTips.botsTeammate.slackReady', 'Ready for review.')}
                 </div>

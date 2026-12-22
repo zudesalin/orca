@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native'
-import type { BotMascotId } from '../../../src/shared/bot-avatar'
+import type { BotMascotId, OutfitBotMascotId } from '../../../src/shared/bot-avatar'
 
 // The desktop's mascot pictures at 256 px, like their rims: mobile draws them at most 88 pt, so desktop's 512 px set
 // would only add page bytes. Literal paths, which the bundler follows; read on use, so code that never draws a bot
@@ -46,11 +46,35 @@ export function mobileBotMascotAsset(id: BotMascotId): ImageSourcePropType {
       return require('../../assets/bot-mascots/S2.webp')
     case 'T1':
       return require('../../assets/bot-mascots/T1.webp')
+    case 'U1':
+      return require('../../assets/bot-mascots/U1.webp')
+    case 'U2':
+      return require('../../assets/bot-mascots/U2.webp')
+    case 'U3':
+      return require('../../assets/bot-mascots/U3.webp')
+    case 'U4':
+      return require('../../assets/bot-mascots/U4.webp')
+    case 'U5':
+      return require('../../assets/bot-mascots/U5.webp')
+    case 'U6':
+      return require('../../assets/bot-mascots/U6.webp')
+    case 'U7':
+      return require('../../assets/bot-mascots/U7.webp')
+    case 'U8':
+      return require('../../assets/bot-mascots/U8.webp')
+    case 'U9':
+      return require('../../assets/bot-mascots/U9.webp')
+    case 'U10':
+      return require('../../assets/bot-mascots/U10.webp')
+    case 'U11':
+      return require('../../assets/bot-mascots/U11.webp')
+    case 'U12':
+      return require('../../assets/bot-mascots/U12.webp')
   }
 }
 
 /** The mascot's light rim alone, drawn under it on a dark tile so a dark mascot doesn't sink into it. */
-export function mobileBotMascotRimAsset(id: BotMascotId): ImageSourcePropType {
+export function mobileBotMascotRimAsset(id: OutfitBotMascotId): ImageSourcePropType {
   switch (id) {
     case 'A1':
       return require('../../../src/shared/bot-mascots/A1-rim.webp')

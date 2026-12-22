@@ -174,7 +174,7 @@ export const BotsTipItemsVisual = memo(function BotsTipItemsVisual({
         <div className="bt-win bt-win-items dark">
           <div className="bt-center">
             <BotsTipWindowTabs>
-              <img src={BOT_MASCOT_URLS.A1} alt="" className="size-3.5 rounded-[4px]" />
+              <img src={BOT_MASCOT_URLS.U11} alt="" className="size-3.5 rounded-[4px]" />
               <span>{demo.bot.name}</span>
             </BotsTipWindowTabs>
             <div className="bt-chat">
@@ -297,7 +297,7 @@ export const BotsTipItemsVisual = memo(function BotsTipItemsVisual({
             </div>
             <div className="bt-rbody">
               <div className="bt-rhead">
-                <img src={BOT_MASCOT_URLS.A1} alt="" className="size-9 rounded-[9px]" />
+                <img src={BOT_MASCOT_URLS.U11} alt="" className="size-9 rounded-[9px]" />
                 <div>
                   <div className="bt-rname">{demo.bot.name}</div>
                   <div className="bt-rsub">{subtitles[subtitle]}</div>

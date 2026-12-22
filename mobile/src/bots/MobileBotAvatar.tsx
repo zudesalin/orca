@@ -9,7 +9,7 @@ import {
   OUTFIT_SHEET_COLUMNS,
   OUTFIT_SHEET_ROWS
 } from './mobile-bot-outfit-assets'
-import type { BotMascotId } from '../../../src/shared/bot-avatar'
+import { mascotTakesLook, type OutfitBotMascotId } from '../../../src/shared/bot-avatar'
 import type { BotAvatarOutfit } from '../../../src/shared/bots/bot-avatar-outfit'
 import {
   DEFAULT_BOT_AVATAR_COLOR,
@@ -53,8 +53,18 @@ export function MobileBotAvatar({
       </View>
     )
   }
-  // The mascot pictures are transparent: their tile color goes behind, on a dark one the light rim, and
-  // any outfit on top.
+  // The original mascots are transparent: their tile color goes behind, on a dark one the light rim, and
+  // any outfit on top. Portrait presets are opaque full-bleed illustrations with their own background.
+  const id = avatar.id
+  if (!mascotTakesLook(id)) {
+    return (
+      <Image
+        source={mobileBotMascotAsset(id)}
+        style={[styles.tile, frame]}
+        accessibilityIgnoresInvertColors
+      />
+    )
+  }
   const color = avatar.color ?? DEFAULT_BOT_AVATAR_COLOR
   // A bundled picture keeps its own pixel size unless told otherwise.
   const layer = { width: size, height: size }
@@ -62,19 +72,19 @@ export function MobileBotAvatar({
     <View style={[styles.tile, frame, { backgroundColor: color }]}>
       {isDarkBotAvatarColor(color) ? (
         <Image
-          source={mobileBotMascotRimAsset(avatar.id)}
+          source={mobileBotMascotRimAsset(id)}
           style={[StyleSheet.absoluteFill, layer]}
           accessibilityIgnoresInvertColors
         />
       ) : null}
       {avatar.outfit && mobileBotOutfitReplacesPicture(avatar.outfit) ? null : (
         <Image
-          source={mobileBotMascotAsset(avatar.id)}
+          source={mobileBotMascotAsset(id)}
           style={[StyleSheet.absoluteFill, layer]}
           accessibilityIgnoresInvertColors
         />
       )}
-      {avatar.outfit ? <OutfitLayer outfit={avatar.outfit} id={avatar.id} size={size} /> : null}
+      {avatar.outfit ? <OutfitLayer outfit={avatar.outfit} id={id} size={size} /> : null}
     </View>
   )
 }
@@ -86,7 +96,7 @@ function OutfitLayer({
   size
 }: {
   outfit: BotAvatarOutfit
-  id: BotMascotId
+  id: OutfitBotMascotId
   size: number
 }) {
   const styles = useThemedStyles(stylesSheet)
