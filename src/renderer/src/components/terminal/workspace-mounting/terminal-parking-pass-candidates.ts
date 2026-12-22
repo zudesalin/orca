@@ -54,6 +54,7 @@ export function collectTerminalParkingPassCandidates(
   const {
     activeView,
     activityTerminalPortals,
+    embeddedWorktreeIdSet,
     measurableBackgroundWorktreeIdsRef,
     measuringTerminalWorktreeIdsRef,
     mountedWorktreeIdsRef,
@@ -109,7 +110,9 @@ export function collectTerminalParkingPassCandidates(
       owner.budget.delete(worktreeId)
       continue
     }
-    const isVisible = activeView === 'terminal' && renderedActiveWorktreeId === worktreeId
+    const isVisible =
+      activeView === 'terminal' &&
+      (renderedActiveWorktreeId === worktreeId || embeddedWorktreeIdSet.has(worktreeId))
     const shouldMeasureHiddenWorktree =
       !isVisible && measurableBackgroundWorktreeIdsRef.current.has(worktreeId)
     const hasActivityTerminalPortal = activityTerminalPortals.some(

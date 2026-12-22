@@ -185,6 +185,7 @@ export function clientLayoutCommand(
     case 'openBrowserTab':
     case 'openAgentSessionTab':
     case 'openRoomTab':
+    case 'openWorktreeTab':
       return placement(model.workspaces[command.workspace], command, visible, mintId)
     case 'movePaneToNewTab': {
       const workspace = model.workspaces[command.workspace]

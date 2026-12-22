@@ -20,7 +20,7 @@ export function closesOnServerLayout(
   if (!layout || !tab) {
     return false
   }
-  if (tab.kind === 'room') {
+  if (tab.kind === 'room' || tab.kind === 'worktree') {
     return true
   }
   if (

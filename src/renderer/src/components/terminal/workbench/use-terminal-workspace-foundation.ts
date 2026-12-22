@@ -3,7 +3,7 @@ import { MountedTerminalWorktrees } from '../workspace-mounting/split-group-moun
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { useAppStore } from '../../../store/index'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useWorktreeMap } from '../../../store/slices/worktrees/listing/use-worktree-catalog'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import type { WorktreeTabBucketProjection } from '@/lib/workspace/tabs/worktree-tab-bucket-projection'
@@ -24,6 +24,10 @@ import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree
 import { selectKnownWorktreeById } from '@/store/workspaces/selection/known-worktree-selection'
 import { isFloatingWorkspaceId } from '../../../../../shared/workspace/identity/floating-workspace-worktree'
 import type { AppState } from '../../../store/types'
+
+const EMPTY_WORKTREE_IDS: readonly string[] = []
+const EMBEDDED_ID_SEPARATOR = '\u0000'
+const EMBEDDED_PART_SEPARATOR = '\u0001'
 
 /** Activation admits detected rows the sidebar hides; without a surface the active workspace renders blank. */
 function selectUnlistedActiveWorktreePath(state: AppState): string | null {
@@ -104,6 +108,80 @@ export function useTerminalWorkspaceFoundation() {
     [workspaceSurfaceIds]
   )
   const activeView = useAppStoreKey('activeView')
+  // Why a string key: the workbench re-renders on unrelated tab writes, while mount/park effects key on identity.
+  const embeddedWorktreeSnapshot = useAppStoreFields(
+    ['activeWorktreeId', 'activeView', 'groupsByWorktree', 'unifiedTabsByWorktree'],
+    (state) => {
+      const workspaceId = state.activeWorktreeId
+      if (!workspaceId || state.activeView !== 'terminal') {
+        return ''
+      }
+      const groups = state.groupsByWorktree[workspaceId]
+      const tabs = state.unifiedTabsByWorktree[workspaceId]
+      if (!groups?.length || !tabs?.length) {
+        return ''
+      }
+      const activeTabIdByGroup = new Map<string, string | null>()
+      for (const group of groups) {
+        activeTabIdByGroup.set(group.id, group.activeTabId)
+      }
+      const embeddedIds: string[] = []
+      const seenTargets = new Set<string>()
+      const activeTerminalTabIds = new Set<string>()
+      for (const tab of tabs) {
+        if (tab.contentType !== 'worktree' || activeTabIdByGroup.get(tab.groupId) !== tab.id) {
+          continue
+        }
+        const targetId = tab.entityId
+        if (!targetId || seenTargets.has(targetId)) {
+          continue
+        }
+        seenTargets.add(targetId)
+        embeddedIds.push(targetId)
+        const targetGroups = state.groupsByWorktree[targetId]
+        const targetTabs = state.unifiedTabsByWorktree[targetId]
+        if (!targetGroups?.length || !targetTabs?.length) {
+          continue
+        }
+        for (const group of targetGroups) {
+          const activeId = group.activeTabId
+          if (!activeId) {
+            continue
+          }
+          const activeTab =
+            targetTabs.find((candidate) => candidate.id === activeId) ??
+            targetTabs.find(
+              (candidate) => candidate.contentType === 'terminal' && candidate.entityId === activeId
+            )
+          if (activeTab?.contentType === 'terminal') {
+            activeTerminalTabIds.add(activeId)
+            activeTerminalTabIds.add(activeTab.id)
+            activeTerminalTabIds.add(activeTab.entityId)
+          }
+        }
+      }
+      if (embeddedIds.length === 0) {
+        return ''
+      }
+      return `${embeddedIds.join(EMBEDDED_ID_SEPARATOR)}${EMBEDDED_PART_SEPARATOR}${Array.from(
+        activeTerminalTabIds
+      ).join(EMBEDDED_ID_SEPARATOR)}`
+    }
+  )
+  const [embeddedWorktreeIds, embeddedActiveTerminalTabIds] = useMemo(() => {
+    if (!embeddedWorktreeSnapshot) {
+      return [EMPTY_WORKTREE_IDS, EMPTY_WORKTREE_IDS] as const
+    }
+    const [idsPart, terminalsPart = ''] = embeddedWorktreeSnapshot.split(EMBEDDED_PART_SEPARATOR)
+    return [
+      idsPart ? idsPart.split(EMBEDDED_ID_SEPARATOR) : EMPTY_WORKTREE_IDS,
+      terminalsPart ? terminalsPart.split(EMBEDDED_ID_SEPARATOR) : EMPTY_WORKTREE_IDS
+    ] as const
+  }, [embeddedWorktreeSnapshot])
+  const embeddedWorktreeIdSet = useMemo<ReadonlySet<string>>(
+    () => new Set(embeddedWorktreeIds),
+    [embeddedWorktreeIds]
+  )
   // Root subscriptions track mount/parking transitions; LiveTerminalTabBar alone consumes title-only updates.
   const tabsByWorktree = useAppStoreKey('tabsByWorktree', (tabsByWorktree) =>
     terminalTopologyProjectionRef.current!.project(tabsByWorktree)
@@ -144,6 +222,9 @@ export function useTerminalWorkspaceFoundation() {
     renderedActiveWorktreeId,
     activeWorktreeDeferralHostId,
     activeView,
+    embeddedWorktreeIds,
+    embeddedWorktreeIdSet,
+    embeddedActiveTerminalTabIds,
     tabsByWorktree,
     pendingStartupByTabId,
     terminalParkingEnabled,

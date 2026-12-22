@@ -1,16 +1,13 @@
 import { memo } from 'react'
-import { shallow } from '@/store/shallow'
-import type { GitFileStatus } from '../../../../../shared/git/status/git-status-types'
 import type { OpenFile } from '../../../store/slices/editor/types/open-file'
 import SortableTab from '../terminal-tabs/SortableTab'
 import TerminalSortableTab from '../terminal-tabs/TerminalSortableTab'
 import EditorFileTab from '../editor-tabs/EditorFileTab'
 import BrowserTab from '../browser-tabs/BrowserTab'
-import type { DropIndicator } from '../strip/drop-indicator'
 import type { TabDragItemData } from '../../tab-group/drag/tab-drag-data'
 import { resolveTerminalItemTab, type TabBarItem } from './tab-bar-item-model'
 import { getTabDragLabel } from './tab-bar-item-label'
-import type { TabBarItemActions } from './use-tab-bar-item-actions'
+import { sameTabBarItemRowProps, type TabBarItemRowProps } from './tab-bar-item-row-props'
 import {
   useStructuredChatTabNaming,
   useStructuredChatTabNamingFailure,
@@ -51,35 +48,6 @@ import { botGroupRenameErrorMessage } from '../../bots/bot-presentation'
 import { toast } from 'sonner'
 import { terminalTabHasUnreadActivity } from '../terminal-tabs/terminal-tab-activity-status'
 import { useTranslate } from '@/i18n/use-translate'
-
-// Why only values and `actions`: anything a tab draws must be a compared prop, or a skipped render shows it stale.
-type TabBarItemRowProps = {
-  item: TabBarItem
-  actions: TabBarItemActions
-  worktreeId: string
-  groupId: string
-  generatedTabTitlesEnabled: boolean
-  tabCount: number
-  hasTabsToLeft: boolean
-  hasTabsToRight: boolean
-  isActive: boolean
-  isExpanded: boolean
-  /** Live agent from the status projection so mid-chat harness switches update the tab icon without mutating layout. */
-  liveAgent?: string
-  /** Display-only disambiguated label for colliding plain-shell tabs in this worktree. */
-  displayTitleOverride?: string
-  /** Underlying folder title for `displayTitleOverride`, kept as a primitive for memo equality. */
-  displayTitleBase?: string
-  dropIndicator: DropIndicator
-  canToggleViewMode: boolean
-  isChatView: boolean
-  /** Unified tab whose view mode the terminal tab toggles; absent when it has none. */
-  viewModeTabId: string | undefined
-  canDuplicate: boolean
-  canCloseSplitPane: boolean
-  /** This editor tab's own status, so a git status write re-renders only the tabs it changed. */
-  gitStatus: GitFileStatus | null
-}
 
 function TabBarItemRow({
   item,
@@ -313,7 +281,7 @@ function TabBarItemRow({
       />
     )
   }
-  if (effectiveItem.type === 'room') {
+  if (effectiveItem.type === 'room' || effectiveItem.type === 'worktree') {
     return (
       <SortableTab
         {...sortableTabProps}
@@ -329,19 +297,24 @@ function TabBarItemRow({
         onActivate={actions.activateAgentSession}
         onToggleExpand={() => {}}
         canSplitTerminal={false}
-        // A room's name is its group's or its thread's, kept on the group's host, not on this tab.
-        onSetCustomTitle={(_tabId, name) => {
-          renameBotGroupRoom(
-            effectiveItem.data.entityId,
-            name,
-            effectiveItem.data.customLabel ?? effectiveItem.data.label
-          ).catch((error: unknown) => toast.error(botGroupRenameErrorMessage(error)))
-        }}
-        identityIcon={<BotGroupTabIcon members={room.members} />}
-        identityDetail={
-          room.members.length > 0 ? room.members.map((member) => member.name).join(', ') : undefined
-        }
-        unread={roomUnread}
+        {...(effectiveItem.type === 'room'
+          ? {
+              // A room's name is its group's or its thread's, kept on the group's host, not on this tab.
+              onSetCustomTitle: (_tabId: string, name: string | null) => {
+                renameBotGroupRoom(
+                  effectiveItem.data.entityId,
+                  name,
+                  effectiveItem.data.customLabel ?? effectiveItem.data.label
+                ).catch((error: unknown) => toast.error(botGroupRenameErrorMessage(error)))
+              },
+              identityIcon: <BotGroupTabIcon members={room.members} />,
+              identityDetail:
+                room.members.length > 0
+                  ? room.members.map((member) => member.name).join(', ')
+                  : undefined,
+              unread: roomUnread
+            }
+          : {})}
       />
     )
   }
@@ -397,19 +370,6 @@ function TabBarItemRow({
         actions.makePreviewFilePermanent(effectiveItem.data.id, effectiveItem.data.tabId)
       }
     />
-  )
-}
-
-// Why field-by-field: the strip rebuilds every `item` and its `data` on any tab write, so identity never survives.
-function sameTabBarItemRowProps(previous: TabBarItemRowProps, next: TabBarItemRowProps): boolean {
-  const { item: previousItem, ...previousRest } = previous
-  const { item: nextItem, ...nextRest } = next
-  const { data: previousData, ...previousIdentity } = previousItem
-  const { data: nextData, ...nextIdentity } = nextItem
-  return (
-    shallow(previousRest, nextRest) &&
-    shallow(previousIdentity, nextIdentity) &&
-    shallow(previousData, nextData)
   )
 }
 

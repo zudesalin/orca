@@ -140,12 +140,15 @@ export function useTabGroupActivationCommands({
 
   const activateAgentSession = useCallback(
     (tabId: string) => {
-      const room = groupTabs.find((item) => item.id === tabId && item.contentType === 'room')
+      const room = groupTabs.find(
+        (item) =>
+          item.id === tabId && (item.contentType === 'room' || item.contentType === 'worktree')
+      )
       if (!room) {
         activateStructuredAgentSessionTab({ worktreeId, tabId })
         return
       }
-      // A room has no host session to select; it is in front once its tab is.
+      // A room or embedded worktree has no host session to select; it is in front once its tab is.
       focusGroup(worktreeId, groupId)
       activateTab(room.id)
       setActiveTabType('agent-session', worktreeId)

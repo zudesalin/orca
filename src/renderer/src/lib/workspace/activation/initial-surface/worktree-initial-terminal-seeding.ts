@@ -41,6 +41,8 @@ export type GatedEmptyWorkspaceReseedIntent = {
   seedUserDefaultSurface: boolean
   initialCwd?: string
   executionHostId?: ExecutionHostId
+  /** Home workspace showing this workspace as an embedded tab keeps surface ownership active. */
+  embeddedIn?: string
 }
 
 /** Re-seed after an empty gate unless its activation owns the surface or no longer owns the host. */
@@ -50,11 +52,18 @@ export function reseedGatedEmptyWorkspace(
 ): void {
   const { callerProvidesSurface, seedUserDefaultSurface, executionHostId, initialCwd } = intent
   const state = useAppStore.getState()
+  const embedded =
+    intent.embeddedIn !== undefined &&
+    (state.unifiedTabsByWorktree[intent.embeddedIn] ?? []).some(
+      (tab) => tab.contentType === 'worktree' && tab.entityId === workspaceKey
+    )
   if (
     callerProvidesSurface === true ||
     isEmptyWorkspaceDefaultSurfacePending(workspaceKey) ||
-    state.activeWorktreeId !== workspaceKey ||
-    (executionHostId !== undefined && state.activeWorkspaceExecutionHostId !== executionHostId)
+    (!embedded &&
+      (state.activeWorktreeId !== workspaceKey ||
+        (executionHostId !== undefined &&
+          state.activeWorkspaceExecutionHostId !== executionHostId)))
   ) {
     return
   }

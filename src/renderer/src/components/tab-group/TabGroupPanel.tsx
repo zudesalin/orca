@@ -31,6 +31,7 @@ import {
 } from '../terminal/workbench/AllTabsElsewhereNotice'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
 import { TabGroupEditorSlot } from './TabGroupEditorSlot'
+import { EmbeddedWorktreeTabSurface } from '../terminal/workbench/EmbeddedWorktreeTabSurface'
 import { useIsQuickCommandEditorOpen } from '../tab-bar/quick-commands/quick-command-editor-presence'
 import { captureWorkspaceEmptiedReaction } from '../../lib/workspace/tabs/close/workspace-emptied-reaction'
 import { isFocusKeepingPress } from '@/lib/overlay-interaction/focus-keeping-press'
@@ -311,6 +312,10 @@ export default function TabGroupPanel({
               attachEditorFileDropOwner={attachEditorFileDropOwner}
             />
           )}
+
+        {isVisible && activeTabId && activeTabEntityId && activeTabContentType === 'worktree' ? (
+          <EmbeddedWorktreeTabSurface targetWorkspaceId={activeTabEntityId} isVisible={isVisible} />
+        ) : null}
 
         {isVisible && (showsSplitLanding || allTabsElsewhere) ? (
           <SplitPaneLanding

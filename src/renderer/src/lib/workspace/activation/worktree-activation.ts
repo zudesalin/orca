@@ -28,6 +28,7 @@ import { openFloatingWorkspace } from './worktree-activation-floating'
 import { findPendingWorktreeCreationId } from '../creation/pending-worktree-creation'
 import { buildActivationStateTransition, recordShownTabFocus } from './worktree-activation-visit'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './folder-workspace-activation'
+import { openBotWorkerInHomeTab } from './bot-worker-home-tab'
 
 import {
   workspaceActivationResult,
@@ -62,6 +63,15 @@ export function activateAndRevealWorktreeWithOutcome(
     state.updatePendingWorktreeCreation(pendingCreationId, { loaderVisible: true })
     state.setActiveView('terminal')
     return { opened: { primaryTabId: null } }
+  }
+  // Bot/group workers open as a tab beside their Home chat instead of replacing the workspace page.
+  const embeddedInHome = openBotWorkerInHomeTab(
+    worktreeId,
+    opts,
+    activateAndRevealFolderWorkspaceWithOutcome
+  )
+  if (embeddedInHome) {
+    return embeddedInHome
   }
   const hasActivationWork = Boolean(
     opts?.startup || opts?.setup || opts?.defaultTabs || opts?.issueCommand

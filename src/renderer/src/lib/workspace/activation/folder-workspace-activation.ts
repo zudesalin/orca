@@ -26,6 +26,7 @@ import type {
   FolderWorkspaceActivationOptions,
   WorkspaceActivationOutcome
 } from '@/lib/workspace/activation/worktree-activation-outcome'
+import { openBotWorkerInHomeTab } from './bot-worker-home-tab'
 
 const canInspectAgentActivationInventory = (): boolean =>
   typeof window !== 'undefined' &&
@@ -65,6 +66,14 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
   if (blocksFolderWorkspaceActivation(pathStatus)) {
     notifyBlockedFolderWorkspacePath(pathStatus, folderWorkspace.folderPath)
     return { refused: { reason: 'path-blocked', failureNotified: true } }
+  }
+  const embeddedInHome = openBotWorkerInHomeTab(
+    workspaceKey,
+    opts,
+    activateAndRevealFolderWorkspaceWithOutcome
+  )
+  if (embeddedInHome) {
+    return embeddedInHome
   }
 
   const previousActive = readPreviousActive(state)

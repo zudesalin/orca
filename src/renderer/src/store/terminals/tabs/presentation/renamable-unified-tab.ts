@@ -15,7 +15,9 @@ function findUnifiedTabForPresentation(
       if (
         !fallback &&
         entry.id === tabId &&
-        (entry.contentType === 'agent-session' || (includeRoom && entry.contentType === 'room'))
+        (entry.contentType === 'agent-session' ||
+          entry.contentType === 'worktree' ||
+          (includeRoom && entry.contentType === 'room'))
       ) {
         fallback = entry
       }

@@ -47,6 +47,7 @@ export const SERVER_ROUTED_LAYOUT_COMMANDS = [
   'openBrowserPage',
   'closeBrowserPage',
   'openRoomTab',
+  'openWorktreeTab',
   'closeTabs'
 ] as const satisfies readonly WindowLayoutCommand['type'][]
 
@@ -138,7 +139,8 @@ export function serverLayoutApplyFor(
     command.type === 'openBrowserTab' ||
     command.type === 'openBrowserPage' ||
     command.type === 'closeBrowserPage' ||
-    command.type === 'openRoomTab'
+    command.type === 'openRoomTab' ||
+    command.type === 'openWorktreeTab'
   ) {
     // Group ids are the server's own: frames carry them unchanged; the mark names no tab; a browser tab keeps its ids.
     return { route, command }

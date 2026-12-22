@@ -14,7 +14,7 @@ import { withWorkspace } from './workspace-layout-removal'
 import { withRefreshedClientHost } from './workspace-layout-browser-client-host'
 import { placeContentTab, promotePreviewTab } from './workspace-layout-tab-commands'
 
-function contentTab(
+export function contentTab(
   context: LayoutContext,
   fields: Pick<LayoutContentTab, 'kind' | 'entityId'> & Partial<LayoutContentTab>
 ): LayoutContentTab {

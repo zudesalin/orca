@@ -67,7 +67,7 @@ function trySelectRevealedTab(worktreeId: string, tabId: string): boolean {
   if (tab.contentType === 'terminal') {
     const activeLeafId = state.terminalLayoutsByTabId[tab.entityId]?.activeLeafId ?? null
     focusTerminalTabSurface(tab.entityId, activeLeafId)
-  } else if (tab.contentType === 'room') {
+  } else if (tab.contentType === 'room' || tab.contentType === 'worktree') {
     state.setActiveTabType('agent-session', worktreeId)
   }
   return true

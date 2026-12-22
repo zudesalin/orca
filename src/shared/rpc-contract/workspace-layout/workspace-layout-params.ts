@@ -128,6 +128,18 @@ function buildWorkspaceLayoutApplySchema() {
     split: NewGroupSplit
   })
 
+  /** An embedded worker workspace tab in a home workspace; its entity is the target workspace key. */
+  const OpenWorktreeTabCommand = z.object({
+    type: z.literal('openWorktreeTab'),
+    ...onTab,
+    targetWorkspaceId: z.string().min(1),
+    groupId: z.string().min(1).optional(),
+    afterTabId: z.string().min(1).optional(),
+    index: z.number().int().nonnegative().optional(),
+    createdAt: z.number().int().nonnegative().optional(),
+    split: NewGroupSplit
+  })
+
   /** A page the window added to a browser tab, under its own id. */
   const OpenBrowserPageCommand = z.object({ type: z.literal('openBrowserPage'), ...onBrowserPage })
   const CloseBrowserPageCommand = z.object({
@@ -256,6 +268,7 @@ function buildWorkspaceLayoutApplySchema() {
       ClearEditorFileUntitledCommand,
       OpenSimulatorTabCommand,
       OpenRoomTabCommand,
+      OpenWorktreeTabCommand,
       MoveTabToWorkspaceCommand,
       RenameEditorFilesCommand,
       SleepCommand,

@@ -18,6 +18,7 @@ export function TerminalSplitWorkspaceSurfaces({
     activityTerminalPortals,
     anyMountedWorktreeHasLayout,
     backgroundMountTabIdsByWorktreeRef,
+    embeddedWorktreeIdSet,
     probeHoldsByWorktreeRef,
     effectiveActiveLayout,
     effectiveParkedTerminalWorktreeIds,
@@ -48,7 +49,11 @@ export function TerminalSplitWorkspaceSurfaces({
       }`}
     >
       {workspaceSurfaces
-        .filter((workspace) => mountedWorktreeIdsRef.current.has(workspace.id))
+        .filter(
+          (workspace) =>
+            mountedWorktreeIdsRef.current.has(workspace.id) &&
+            !embeddedWorktreeIdSet.has(workspace.id)
+        )
         .map((workspace) => {
           const layout = getEffectiveLayoutForWorktree(workspace.id)
           if (!layout) {
