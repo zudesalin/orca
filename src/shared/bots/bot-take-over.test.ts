@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { botTakeOverKickoff } from './bot-take-over'
+import {
+  BOT_TAKE_OVER_CONTEXT_MAX,
+  BOT_TAKE_OVER_GOAL_MAX,
+  BotTakeOverSchema,
+  botTakeOverKickoff,
+  boundBotTakeOverContext,
+  withBotTakeOverContext
+} from './bot-take-over'
 
 describe('botTakeOverKickoff', () => {
   it('names the workspace absolute path and tells the bot to use full paths on macOS and Windows path shapes', () => {
@@ -46,5 +53,70 @@ describe('botTakeOverKickoff', () => {
     expect(trailingSpaceKickoff).toContain(
       'Its path is /Users/alex/projects/demo-app ; use full paths under it when pointing at its files'
     )
+  })
+
+  it('passes saved-session context to the bot instead of asking what to do with the workspace', () => {
+    const kickoff = botTakeOverKickoff({
+      workspace: { id: 'repo-1::/Users/alex/projects/demo-app', name: 'demo-app' },
+      agents: ['Claude'],
+      context: 'Continue work from the prior session: fix auth.ts, then run the tests.'
+    })
+
+    expect(kickoff).toContain('fix auth.ts, then run the tests.')
+    expect(kickoff).not.toContain('Your owner gave no goal for it yet.')
+    expect(kickoff).not.toContain('What should I do with it?')
+  })
+})
+
+describe('bot take-over hand-off context', () => {
+  it('bounds oversized context to the schema limit, keeping the start and the closing instructions', () => {
+    const start = 'Start of the session context.'
+    const finish = 'Final instructions: continue the remaining work.'
+    const bounded = boundBotTakeOverContext(
+      `${start}${'x'.repeat(BOT_TAKE_OVER_CONTEXT_MAX * 2)}${finish}`
+    )
+
+    expect(bounded.length).toBeLessThanOrEqual(BOT_TAKE_OVER_CONTEXT_MAX)
+    expect(bounded.startsWith(start)).toBe(true)
+    expect(bounded.endsWith(finish)).toBe(true)
+    expect(() =>
+      BotTakeOverSchema.parse({
+        workspace: { id: 'repo-1::/tmp/demo', name: 'demo' },
+        agents: [],
+        context: bounded
+      })
+    ).not.toThrow()
+  })
+
+  it('sends context on hosts that take it and falls back to the bounded goal on older hosts', () => {
+    const takeOver = {
+      workspace: { id: 'repo-1::/tmp/demo', name: 'demo' },
+      agents: []
+    }
+
+    expect(withBotTakeOverContext(takeOver, '  saved session context  ', true)).toEqual({
+      ...takeOver,
+      context: 'saved session context'
+    })
+
+    const legacy = withBotTakeOverContext(
+      takeOver,
+      `saved session context ${'y'.repeat(BOT_TAKE_OVER_GOAL_MAX * 2)}`,
+      false
+    )
+    expect(legacy.context).toBeUndefined()
+    expect(legacy.goal?.startsWith('saved session context ')).toBe(true)
+    expect(legacy.goal?.length).toBeLessThanOrEqual(BOT_TAKE_OVER_GOAL_MAX)
+    expect(() => BotTakeOverSchema.parse(legacy)).not.toThrow()
+  })
+
+  it('rejects context past the schema limit', () => {
+    expect(() =>
+      BotTakeOverSchema.parse({
+        workspace: { id: 'repo-1::/tmp/demo', name: 'demo' },
+        agents: [],
+        context: 'x'.repeat(BOT_TAKE_OVER_CONTEXT_MAX + 1)
+      })
+    ).toThrow()
   })
 })

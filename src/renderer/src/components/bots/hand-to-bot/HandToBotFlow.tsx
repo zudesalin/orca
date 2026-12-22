@@ -5,7 +5,6 @@ import { botRefKey, isSameBot } from '@/lib/bot-hosts'
 import React, { useMemo, useRef, useState } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   Dialog,
   DialogContent,
@@ -18,37 +17,27 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItemSlot } from '@/components/ui/radio-group'
 import { useTranslate } from '@/i18n/use-translate'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
-import { takeOverWorkspace, useBots } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
 import { useWorktreeAgentRows } from '@/components/sidebar/workspace-card/activity/useWorktreeAgentRows'
-import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
-import { sortBotsBySidebarOrder } from '../../../../../shared/bots/bot-homes'
-import { BOT_TAKE_OVER_GOAL_MAX, type BotTakeOver } from '../../../../../shared/bots/bot-take-over'
+import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/bot-take-over'
 import type { Bot } from '../../../../../shared/bot-types'
-import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
-import type { Worktree } from '../../../../../shared/worktree/types'
 import { BotAvatar } from '../BotAvatar'
 import { BotCreateButton } from '../BotCreateButton'
 import { BotPickFilter, BotPickRow, BotPickRows, FILTER_FROM, filterByName } from '../BotPickList'
 import { NewBotDialog } from '../NewBotDialog'
 import { openBotSession } from '../bot-session-open'
-import { botErrorMessage } from '../bot-presentation'
 import { botOfFolders, selectFolderAncestors } from '../use-worktree-bot'
 import { useBotPurposes } from '../use-bot-purposes'
 import { closeHandToBot, type HandToBotRequest } from './hand-to-bot-open'
+import { botsForWorkspaceHost } from './hand-to-bot-bots'
+import { botTakeOverForWorktree } from './bot-take-over-source'
+import { handOffWorkspaceToBot, handOffWorkspaceToBotFailureMessage } from './hand-off-workspace'
 import {
-  botHomeParentFor,
-  moveUnderParent,
-  placementOf,
-  restorePlacement
-} from './hand-to-bot-workspace'
-import {
-  handOverWorkspace,
   suggestedBotAgent,
   suggestedBotName,
   suggestedBotPurpose
@@ -80,12 +69,7 @@ export function HandToBotFlow({
   const listed = useBots()
   // This computer's bots can take a workspace anywhere; a server's bot only one on its own server.
   const bots = useMemo(
-    () =>
-      sortBotsBySidebarOrder(
-        listed.filter(
-          (bot) => bot.hostId === LOCAL_EXECUTION_HOST_ID || bot.hostId === workspaceHostId
-        )
-      ),
+    () => botsForWorkspaceHost(listed, workspaceHostId),
     [listed, workspaceHostId]
   )
   // A bot made here may go where the listed ones may: this computer, or the workspace's own server.
@@ -99,10 +83,6 @@ export function HandToBotFlow({
   )
   const owner = botOfFolders(folders, bots)
   const agents = useWorktreeAgentRows(worktree.id).filter((row) => row.rowSource !== 'subagent')
-  const takeOver = useTakeOver(
-    worktree,
-    agents.map((row) => row.agentType)
-  )
   const picked = bots.find((bot) => botRefKey(bot) === pickedKey) ?? null
   const shown = filterByName(bots, query, (bot) => bot.name)
   const name = worktree.displayName
@@ -111,26 +91,21 @@ export function HandToBotFlow({
    *  the reason, with the workspace where it was, so the owner can try again. */
   const handOver = async (bot: Bot, chat: 'home' | 'new'): Promise<boolean> => {
     setFailure(null)
-    const home = botHomeParentFor(worktree, bot)
-    if (!home) {
-      setFailure(
-        t('bots.handToBot.cantMove', "{{name}} can't move under {{bot}} from here.", {
-          name,
-          bot: bot.name
-        })
-      )
-      return false
-    }
-    const before = placementOf(worktree)
     const trimmed = goal.trim()
-    const outcome = await handOverWorkspace({
-      move: () => moveUnderParent(worktree, home),
-      notify: () =>
-        takeOverWorkspace(bot, {
-          chat,
-          takeOver: { ...takeOver, ...(trimmed ? { goal: trimmed } : {}) }
-        }),
-      restore: () => restorePlacement(worktree, before, folderWorkspaceKey(bot.folderWorkspaceId))
+    const takeOver = {
+      ...botTakeOverForWorktree(
+        useAppStore.getState(),
+        worktree,
+        agents.map((row) => row.agentType)
+      ),
+      ...(trimmed ? { goal: trimmed } : {})
+    }
+    const outcome = await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      chat,
+      takeOver,
+      hostSupportsContext: false
     })
     if (outcome.ok) {
       if (chat === 'new') {
@@ -138,26 +113,7 @@ export function HandToBotFlow({
       }
       return true
     }
-    const reason = botErrorMessage(outcome.error)
-    setFailure(
-      outcome.stage === 'move'
-        ? reason
-        : outcome.placement === 'restored'
-          ? t('bots.handToBot.putBack', '{{reason}} {{name}} stayed where it was.', {
-              reason,
-              name
-            })
-          : outcome.placement === 'moved-since'
-            ? t('bots.handToBot.movedSince', '{{reason}} {{name}} stays where you moved it.', {
-                reason,
-                name
-              })
-            : t(
-                'bots.handToBot.leftMoved',
-                '{{reason}} {{name}} is under {{bot}} now; move it back from its menu.',
-                { reason, name, bot: bot.name }
-              )
-    )
+    setFailure(handOffWorkspaceToBotFailureMessage(t, outcome, name, bot))
     return false
   }
 
@@ -350,33 +306,5 @@ export function HandToBotFlow({
         </form>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** What Orca tells the bot about the workspace: where it is and who works there. */
-function useTakeOver(worktree: Worktree, agentTypes: readonly string[]): BotTakeOver {
-  const project = useAppStoreKey(
-    'repos',
-    (repos) => repos.find((repo) => repo.id === worktree.repoId)?.displayName
-  )
-  const parsed = parseExecutionHostId(worktree.hostId)
-  const environment = parsed?.kind === 'runtime' ? parsed.environmentId : undefined
-  // A paired computer, by the name the owner gave it.
-  const computer = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
-    environment ? runtimeEnvironments.find((entry) => entry.id === environment)?.name : undefined
-  )
-  const agents = agentTypes.join('\n')
-  return useMemo(
-    () => ({
-      workspace: {
-        id: worktree.id,
-        name: worktree.displayName,
-        ...(project ? { project } : {}),
-        ...(computer ? { computer } : {}),
-        ...(environment ? { environment } : {})
-      },
-      agents: agents ? agents.split('\n').map((type) => formatAgentTypeLabel(type)) : []
-    }),
-    [agents, computer, environment, project, worktree.displayName, worktree.id]
   )
 }
