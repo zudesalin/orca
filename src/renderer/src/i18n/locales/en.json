@@ -25779,7 +25779,17 @@
       "modeLatestStatus": "Latest status (recommended)",
       "modeFullTranscript": "Full transcript",
       "modeFullCost": "Slower, and uses more of your plan or API credits.",
-      "startSessionSentence": "Start session"
+      "startSessionSentence": "Start session",
+      "dialogTitleBot": "Hand off to a bot",
+      "handOffTo": "Hand off to",
+      "handOffAgent": "Agent",
+      "handOffBot": "Bot",
+      "bot": "Bot",
+      "workspaceUnavailable": "This workspace is no longer available.",
+      "noBots": "No bots are available for this workspace host.",
+      "handingOff": "Handing off…",
+      "handOffToBot": "Hand off to bot",
+      "handOffMoveFailed": "Could not hand {{name}} over to {{bot}}: {{reason}}"
     },
     "status": {
       "bar": {

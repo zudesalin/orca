@@ -1,0 +1,101 @@
+// Handing a workspace to a bot from the workspace menu or the Hand off dialog: move it under the bot's
+// home, then tell the bot in its Home or a new chat, leaving no half-done hand-over when either fails.
+import { takeOverWorkspace } from '@/lib/bot-catalog'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import type { Translate } from '@/i18n/use-translate'
+import { withBotTakeOverContext, type BotTakeOver } from '../../../../../shared/bots/bot-take-over'
+import {
+  handOverWorkspace,
+  type HandOverOutcome
+} from '../../../../../shared/bots/hand-over-workspace'
+import type { Bot } from '../../../../../shared/bot-types'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import type { Worktree } from '../../../../../shared/worktree/types'
+import { botErrorMessage, botFailureMessage } from '../bot-presentation'
+import {
+  botHomeParentFor,
+  moveUnderParent,
+  placementOf,
+  restorePlacement
+} from './hand-to-bot-workspace'
+
+export type HandOffWorkspaceToBotOutcome = HandOverOutcome | { ok: false; stage: 'cantMove' }
+
+export function handOffWorkspaceToBot(args: {
+  worktree: Worktree
+  bot: Bot
+  chat: 'home' | 'new'
+  takeOver: BotTakeOver
+  /** Saved session context to continue the work from, sent when the bot's host takes it. */
+  context?: string | null
+  hostSupportsContext: boolean
+}): Promise<HandOffWorkspaceToBotOutcome> {
+  const { worktree, bot, chat, takeOver, context, hostSupportsContext } = args
+  const home = botHomeParentFor(worktree, bot)
+  if (!home) {
+    return Promise.resolve({ ok: false, stage: 'cantMove' })
+  }
+  const before = placementOf(worktree)
+  return handOverWorkspace({
+    move: () => moveUnderParent(worktree, home),
+    notify: () =>
+      takeOverWorkspace(bot, {
+        chat,
+        takeOver: withBotTakeOverContext(takeOver, context, hostSupportsContext)
+      }),
+    restore: () => restorePlacement(worktree, before, folderWorkspaceKey(bot.folderWorkspaceId))
+  })
+}
+
+/** The host's own refusal reason when it worded one for people; a generic retry otherwise. */
+function handOffReason(error: unknown): string {
+  const coded = botFailureMessage(error)
+  if (coded) {
+    return coded
+  }
+  if (error instanceof RuntimeRpcCallError && error.code === 'invalid_argument') {
+    const text = error.message.trim()
+    if (text && !/^[a-z0-9_]+$/.test(text)) {
+      return text
+    }
+  }
+  return botErrorMessage(error)
+}
+
+/** A failed hand-over as the dialog shows it: why it failed, and where the workspace sits now. */
+export function handOffWorkspaceToBotFailureMessage(
+  t: Translate,
+  outcome: Exclude<HandOffWorkspaceToBotOutcome, { ok: true }>,
+  workspaceName: string,
+  bot: Bot
+): string {
+  if (outcome.stage === 'cantMove') {
+    return t('bots.handToBot.cantMove', "{{name}} can't move under {{bot}} from here.", {
+      name: workspaceName,
+      bot: bot.name
+    })
+  }
+  const reason = handOffReason(outcome.error)
+  if (outcome.stage === 'move') {
+    return t(
+      'components.agentSessionContinuation.handOffMoveFailed',
+      'Could not hand {{name}} over to {{bot}}: {{reason}}',
+      { name: workspaceName, bot: bot.name, reason }
+    )
+  }
+  return outcome.placement === 'restored'
+    ? t('bots.handToBot.putBack', '{{reason}} {{name}} stayed where it was.', {
+        reason,
+        name: workspaceName
+      })
+    : outcome.placement === 'moved-since'
+      ? t('bots.handToBot.movedSince', '{{reason}} {{name}} stays where you moved it.', {
+          reason,
+          name: workspaceName
+        })
+      : t(
+          'bots.handToBot.leftMoved',
+          '{{reason}} {{name}} is under {{bot}} now; move it back from its menu.',
+          { reason, name: workspaceName, bot: bot.name }
+        )
+}

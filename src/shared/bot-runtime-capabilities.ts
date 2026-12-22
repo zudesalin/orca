@@ -14,6 +14,10 @@ export const BOTS_CONNECTORS_RUNTIME_CAPABILITY = 'bots.connectors.v1' as const
 
 export const BOTS_SLACK_SCOPED_REMOVE_RUNTIME_CAPABILITY = 'bots.slack.scoped-remove.v1' as const
 
+// Host takes `context` on bots.takeOver (saved session context passed to the bot); an older host refuses
+// the field, so a client sends the context as the bounded goal there.
+export const BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY = 'bots.take-over-context.v1' as const
+
 // Host creates bots from built-in template packages (bots.create fromTemplate); an older host knows only the
 // five seed-only templates, and its enum rejects any other templateId.
 export const BOTS_TEMPLATES_RUNTIME_CAPABILITY = 'bots.templates.v2' as const
@@ -183,6 +187,7 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_CONNECTORS_RUNTIME_CAPABILITY,
   BOTS_SLACK_SCOPED_REMOVE_RUNTIME_CAPABILITY,
   BOTS_TEMPLATES_RUNTIME_CAPABILITY,
+  BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY,
   BOTS_CHAT_MENTIONS_RUNTIME_CAPABILITY,
   BOTS_ITEMS_RUNTIME_CAPABILITY,
   BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY,
