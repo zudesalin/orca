@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { WECOM_SEND_MAX_IMAGE_BYTES } from '../../shared/wecom/wecom-drafts-contract'
 import { createWecomDraftsService, type WecomDraftsService } from './wecom-drafts-service'
 
 const PANEL_TOKEN = 'secret-panel-token'
@@ -254,6 +255,68 @@ describe('wecom drafts service', () => {
       code: 'service-error',
       error: '企微窗口没有打开'
     })
+  })
+
+  it('validates outbound images and empty sends before posting, then forwards images with the text', async () => {
+    const service = serviceWith()
+    const pngDataUrl = `data:image/png;base64,${Buffer.from('PNG').toString('base64')}`
+    const oversized = `data:image/png;base64,${'A'.repeat(Math.ceil(((WECOM_SEND_MAX_IMAGE_BYTES + 1) * 4) / 3))}`
+
+    expect(
+      await service.sendDraft({
+        id: 'draft-1',
+        draft: 'x',
+        imageDataUrls: [pngDataUrl, pngDataUrl, pngDataUrl, pngDataUrl, pngDataUrl]
+      })
+    ).toEqual({ ok: false, code: 'invalid-input', error: '一次最多发送 4 张图片' })
+    for (const imageDataUrls of [
+      'not-a-list',
+      ['data:image/svg+xml;base64,PHN2Zz4='],
+      ['data:image/png;base64,'],
+      ['data:image/png,raw'],
+      [123]
+    ]) {
+      expect(await service.sendDraft({ id: 'draft-1', draft: 'x', imageDataUrls })).toEqual({
+        ok: false,
+        code: 'invalid-input',
+        error: '图片内容不合法（仅支持 PNG/JPEG/GIF/WebP）'
+      })
+    }
+    expect(
+      await service.sendDraft({ id: 'draft-1', draft: 'x', imageDataUrls: [oversized] })
+    ).toEqual({
+      ok: false,
+      code: 'invalid-input',
+      error: '单张图片不能超过 8MB'
+    })
+    expect(await service.sendDraft({ id: 'draft-1', draft: '  ' })).toEqual({
+      ok: false,
+      code: 'invalid-input',
+      error: '草稿内容为空，请先填写回复或添加图片'
+    })
+    expect(receivedRequests).toEqual([])
+
+    cannedResponse = { status: 200, body: '{}' }
+    expect(
+      await service.sendDraft({ id: 'draft-1', draft: '文字', imageDataUrls: [pngDataUrl] })
+    ).toEqual({ ok: true, data: null })
+    expect(
+      await service.sendDraft({ id: 'draft-1', draft: '', imageDataUrls: [pngDataUrl, pngDataUrl] })
+    ).toEqual({ ok: true, data: null })
+    expect(receivedRequests).toEqual([
+      {
+        method: 'POST',
+        url: '/api/drafts/draft-1/send',
+        token: PANEL_TOKEN,
+        body: JSON.stringify({ draft: '文字', imageDataUrls: [pngDataUrl] })
+      },
+      {
+        method: 'POST',
+        url: '/api/drafts/draft-1/send',
+        token: PANEL_TOKEN,
+        body: JSON.stringify({ draft: '', imageDataUrls: [pngDataUrl, pngDataUrl] })
+      }
+    ])
   })
 
   it('tells a timeout, a stopped service and a missing token apart', async () => {

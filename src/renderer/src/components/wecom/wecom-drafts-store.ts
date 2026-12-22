@@ -1,19 +1,22 @@
 // The WeCom tab's state: the listener's pending drafts, plus the owner's unsaved edits kept apart
 // from them so a poll never overwrites what is being typed.
-import { useEffect } from 'react'
 import { create } from 'zustand'
-import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type {
   WecomDraft,
+  WecomDraftAiCatalog,
   WecomDraftList,
   WecomDraftsFailureCode,
-  WecomDraftsResult,
   WecomSentReply
 } from '../../../../shared/wecom/wecom-drafts-contract'
-import { countWecomPendingMessages } from './wecom-conversations'
+import {
+  loadSelectedWecomModel,
+  loadSelectedWecomPresetId,
+  loadWecomReplyPresets,
+  type WecomAiModelRef,
+  type WecomReplyPreset
+} from './wecom-ai-settings'
+import { callWecomBridge, withoutKey } from './wecom-drafts-bridge-client'
 import { WECOM_COPY } from './wecom-copy'
-
-const REFRESH_INTERVAL_MS = 3000
 
 /** `baseText` is the listener's draft when editing began; only a text that differs is saved. */
 export type WecomDraftEdit = { text: string; baseText: string }
@@ -32,21 +35,41 @@ type WecomDraftsState = {
   editByDraftId: Record<string, WecomDraftEdit>
   noteByDraftId: Record<string, WecomDraftNote>
   sendingDraftIds: Record<string, true>
+  suggestingDraftIds: Record<string, true>
+  /** Outbound images waiting on the send button, as data URLs, at most `WECOM_SEND_MAX_IMAGES`. */
+  draftImagesByDraftId: Record<string, string[]>
+  aiCatalog: WecomDraftAiCatalog | null
+  aiCatalogError: string | null
+  isLoadingAiCatalog: boolean
+  replyPresets: WecomReplyPreset[]
+  selectedPresetId: string
+  selectedAiModel: WecomAiModelRef | null
 }
 
-export const useWecomDraftsStore = create<WecomDraftsState>(() => ({
-  drafts: [],
-  sentReplies: [],
-  isSendToWecomEnabled: false,
-  hasLoaded: false,
-  loadError: null,
-  loadErrorCode: null,
-  isRefreshing: false,
-  selectedConversationKey: null,
-  editByDraftId: {},
-  noteByDraftId: {},
-  sendingDraftIds: {}
-}))
+export const useWecomDraftsStore = create<WecomDraftsState>(() => {
+  const replyPresets = loadWecomReplyPresets()
+  return {
+    drafts: [],
+    sentReplies: [],
+    isSendToWecomEnabled: false,
+    hasLoaded: false,
+    loadError: null,
+    loadErrorCode: null,
+    isRefreshing: false,
+    selectedConversationKey: null,
+    editByDraftId: {},
+    noteByDraftId: {},
+    sendingDraftIds: {},
+    suggestingDraftIds: {},
+    draftImagesByDraftId: {},
+    aiCatalog: null,
+    aiCatalogError: null,
+    isLoadingAiCatalog: false,
+    replyPresets,
+    selectedPresetId: loadSelectedWecomPresetId(replyPresets),
+    selectedAiModel: loadSelectedWecomModel()
+  }
+})
 
 const { getState, setState } = useWecomDraftsStore
 
@@ -54,27 +77,8 @@ const { getState, setState } = useWecomDraftsStore
 let localChangeEpoch = 0
 let isRefreshInFlight = false
 
-function isWecomDraftsResult<T>(value: unknown): value is WecomDraftsResult<T> {
-  return typeof value === 'object' && value !== null && 'ok' in value
-}
-
-async function callWecomBridge<T>(
-  request: () => Promise<WecomDraftsResult<T>>
-): Promise<WecomDraftsResult<T>> {
-  try {
-    const result: unknown = await request()
-    if (isWecomDraftsResult<T>(result)) {
-      return result
-    }
-  } catch {
-    // Falls through: a rejected invoke and a client without this bridge read the same to the owner.
-  }
-  return { ok: false, code: 'unreachable', error: WECOM_COPY.bridgeUnavailable }
-}
-
-function withoutKey<V>(record: Record<string, V>, key: string): Record<string, V> {
-  const { [key]: _removed, ...rest } = record
-  return rest
+export function noteLocalChange(): void {
+  localChangeEpoch += 1
 }
 
 function keepKeys<V>(record: Record<string, V>, liveKeys: ReadonlySet<string>): Record<string, V> {
@@ -93,7 +97,9 @@ function applyDraftList(list: WecomDraftList): void {
     isRefreshing: false,
     editByDraftId: keepKeys(state.editByDraftId, liveDraftIds),
     noteByDraftId: keepKeys(state.noteByDraftId, liveDraftIds),
-    sendingDraftIds: keepKeys(state.sendingDraftIds, liveDraftIds)
+    sendingDraftIds: keepKeys(state.sendingDraftIds, liveDraftIds),
+    suggestingDraftIds: keepKeys(state.suggestingDraftIds, liveDraftIds),
+    draftImagesByDraftId: keepKeys(state.draftImagesByDraftId, liveDraftIds)
   }))
 }
 
@@ -124,17 +130,23 @@ function setDraftNote(draftId: string, note: WecomDraftNote): void {
   setState((state) => ({ noteByDraftId: { ...state.noteByDraftId, [draftId]: note } }))
 }
 
+export function noteWecomDraft(draftId: string, note: WecomDraftNote): void {
+  setDraftNote(draftId, note)
+}
+
 function removeDraftLocally(draftId: string): void {
-  localChangeEpoch += 1
+  noteLocalChange()
   setState((state) => ({
     drafts: state.drafts.filter((draft) => draft.id !== draftId),
     editByDraftId: withoutKey(state.editByDraftId, draftId),
     noteByDraftId: withoutKey(state.noteByDraftId, draftId),
-    sendingDraftIds: withoutKey(state.sendingDraftIds, draftId)
+    sendingDraftIds: withoutKey(state.sendingDraftIds, draftId),
+    suggestingDraftIds: withoutKey(state.suggestingDraftIds, draftId),
+    draftImagesByDraftId: withoutKey(state.draftImagesByDraftId, draftId)
   }))
 }
 
-function currentDraftText(draftId: string): string | null {
+export function currentDraftText(draftId: string): string | null {
   const state = getState()
   const draft = state.drafts.find((candidate) => candidate.id === draftId)
   return draft ? (state.editByDraftId[draftId]?.text ?? draft.draft) : null
@@ -183,7 +195,7 @@ export async function commitWecomDraftEdit(draftId: string): Promise<void> {
     setDraftNote(draftId, { tone: 'danger', text: WECOM_COPY.saveFailed(result.error) })
     return
   }
-  localChangeEpoch += 1
+  noteLocalChange()
   setState((state) => {
     const latestEdit = state.editByDraftId[draftId]
     return {
@@ -213,11 +225,16 @@ export async function copyWecomDraft(draftId: string): Promise<void> {
   }
 }
 
-/** Sends the text on screen to WeCom for real, with no confirmation step (the owner's choice). */
+/** Sends the draft text and any attached images to WeCom for real, with no confirmation step (the owner's choice). */
 export async function sendWecomDraft(draftId: string): Promise<void> {
   const text = currentDraftText(draftId)
   const state = getState()
   if (text === null || !state.isSendToWecomEnabled || state.sendingDraftIds[draftId]) {
+    return
+  }
+  const images = state.draftImagesByDraftId[draftId] ?? []
+  if (!text.trim() && images.length === 0) {
+    setDraftNote(draftId, { tone: 'danger', text: WECOM_COPY.draftEmpty })
     return
   }
   setState((current) => ({
@@ -228,7 +245,11 @@ export async function sendWecomDraft(draftId: string): Promise<void> {
     }
   }))
   const result = await callWecomBridge(() =>
-    window.api.wecomDrafts.send({ id: draftId, draft: text })
+    window.api.wecomDrafts.send({
+      id: draftId,
+      draft: text,
+      ...(images.length > 0 ? { imageDataUrls: images } : {})
+    })
   )
   if (result.ok) {
     removeDraftLocally(draftId)
@@ -248,37 +269,4 @@ export async function markWecomDraftDone(draftId: string): Promise<void> {
   } else {
     setDraftNote(draftId, { tone: 'danger', text: WECOM_COPY.markDoneFailed(result.error) })
   }
-}
-
-let activePollerCount = 0
-let stopPolling: (() => void) | null = null
-
-/** Refreshes every 3 seconds while any caller is active; one shared timer that pauses while hidden. */
-export function useWecomDraftsPolling(isActive: boolean): void {
-  useEffect(() => {
-    if (!isActive) {
-      return
-    }
-    activePollerCount += 1
-    if (activePollerCount === 1) {
-      stopPolling = installWindowVisibilityInterval({
-        run: () => void refreshWecomDrafts(),
-        intervalMs: REFRESH_INTERVAL_MS,
-        slowWhileUnfocused: true
-      })
-    }
-    return () => {
-      activePollerCount -= 1
-      if (activePollerCount === 0 && stopPolling) {
-        stopPolling()
-        stopPolling = null
-      }
-    }
-  }, [isActive])
-}
-
-/** The tab's badge: polls while the bot page's sidebar shows, whichever tab is open. */
-export function useWecomPendingMessageCount(isActive: boolean): number {
-  useWecomDraftsPolling(isActive)
-  return useWecomDraftsStore((state) => (isActive ? countWecomPendingMessages(state.drafts) : 0))
 }
