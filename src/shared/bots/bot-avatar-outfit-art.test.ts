@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BOT_MASCOT_IDS } from '../bot-avatar'
+import { OUTFIT_BOT_MASCOT_IDS } from '../bot-avatar'
 import { BOT_AVATAR_OUTFITS } from './bot-avatar-outfit'
 
 const OUTFITS = join(__dirname, '../bot-mascots/outfits')
@@ -42,7 +42,7 @@ describe('outfit art', () => {
       if (large.sheet?.length !== 2 || !existsSync(join(OUTFITS, `large/${outfit}.webp`))) {
         missing.push(`${outfit} large sheet`)
       }
-      for (const id of BOT_MASCOT_IDS) {
+      for (const id of OUTFIT_BOT_MASCOT_IDS) {
         if (small.layers?.[id]?.rect?.length !== 4 || small.layers?.[id]?.at?.length !== 4) {
           missing.push(`${outfit}/${id} small`)
         }

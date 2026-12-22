@@ -1,5 +1,6 @@
-// The mascot pictures, layered SVG (bg, body, face), bundled with the app; mobile uses the transparent WebP renders
-// beside them, on a tile of the bot's color.
+// The mascot pictures, layered SVG (bg, body, face) for the original mascots, bundled with the app;
+// mobile uses the transparent WebP renders beside them, on a tile of the bot's color. The portrait
+// presets are full-bleed WebP illustrations with their own backgrounds.
 import type { BotMascotId } from '../../../../shared/bot-avatar'
 import A1 from '../../../../shared/bot-mascots/A1.svg?url'
 import B1 from '../../../../shared/bot-mascots/B1.svg?url'
@@ -21,6 +22,18 @@ import Q1 from '../../../../shared/bot-mascots/Q1.svg?url'
 import R3 from '../../../../shared/bot-mascots/R3.svg?url'
 import S2 from '../../../../shared/bot-mascots/S2.svg?url'
 import T1 from '../../../../shared/bot-mascots/T1.svg?url'
+import U1 from '../../../../shared/bot-mascots/U1.webp?url'
+import U2 from '../../../../shared/bot-mascots/U2.webp?url'
+import U3 from '../../../../shared/bot-mascots/U3.webp?url'
+import U4 from '../../../../shared/bot-mascots/U4.webp?url'
+import U5 from '../../../../shared/bot-mascots/U5.webp?url'
+import U6 from '../../../../shared/bot-mascots/U6.webp?url'
+import U7 from '../../../../shared/bot-mascots/U7.webp?url'
+import U8 from '../../../../shared/bot-mascots/U8.webp?url'
+import U9 from '../../../../shared/bot-mascots/U9.webp?url'
+import U10 from '../../../../shared/bot-mascots/U10.webp?url'
+import U11 from '../../../../shared/bot-mascots/U11.webp?url'
+import U12 from '../../../../shared/bot-mascots/U12.webp?url'
 
 export const BOT_MASCOT_URLS: Record<BotMascotId, string> = {
   A1,
@@ -42,5 +55,17 @@ export const BOT_MASCOT_URLS: Record<BotMascotId, string> = {
   Q1,
   R3,
   S2,
-  T1
+  T1,
+  U1,
+  U2,
+  U3,
+  U4,
+  U5,
+  U6,
+  U7,
+  U8,
+  U9,
+  U10,
+  U11,
+  U12
 }

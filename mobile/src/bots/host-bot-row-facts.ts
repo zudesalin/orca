@@ -1,4 +1,4 @@
-import { parseBotAvatar, type BotMascotId } from '../../../src/shared/bot-avatar'
+import { mascotTakesLook, parseBotAvatar, type BotMascotId } from '../../../src/shared/bot-avatar'
 import type { Bot } from '../../../src/shared/bot-types'
 import { wornBotOutfit, type BotAvatarOutfit } from '../../../src/shared/bots/bot-avatar-outfit'
 import { botFallback } from '../../../src/shared/bots/bot-avatar-fallback'
@@ -106,12 +106,13 @@ export function mobileBotAvatarSource(
   hostKey?: string
 ): MobileBotAvatarSource {
   const parsed = parseBotAvatar(bot.avatar)
-  const outfit = wornBotOutfit(bot.avatarOutfit)
   if (parsed?.kind === 'mascot') {
+    const takesLook = mascotTakesLook(parsed.id)
+    const outfit = takesLook ? wornBotOutfit(bot.avatarOutfit) : null
     return {
       kind: 'mascot',
       id: parsed.id,
-      ...(bot.avatarColor ? { color: bot.avatarColor } : {}),
+      ...(takesLook && bot.avatarColor ? { color: bot.avatarColor } : {}),
       ...(outfit ? { outfit } : {})
     }
   }

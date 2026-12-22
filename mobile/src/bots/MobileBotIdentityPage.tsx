@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native'
 import { ImageUp } from 'lucide-react-native'
 import {
   mascotAvatar,
+  mascotTakesLook,
   parseBotAvatar,
   PICKABLE_BOT_MASCOT_IDS,
   type BotMascotId
@@ -95,12 +96,15 @@ export function MobileBotIdentityPage(props: {
     id: BotMascotId,
     worn: BotAvatarOutfit | null,
     tint: string | null = color
-  ): MobileBotAvatarSource => ({
-    kind: 'mascot',
-    id,
-    ...(tint ? { color: tint } : {}),
-    ...(worn ? { outfit: worn } : {})
-  })
+  ): MobileBotAvatarSource => {
+    const takesLook = mascotTakesLook(id)
+    return {
+      kind: 'mascot',
+      id,
+      ...(takesLook && tint ? { color: tint } : {}),
+      ...(takesLook && worn ? { outfit: worn } : {})
+    }
+  }
   const preview: MobileBotAvatarSource = mascot
     ? look(mascot, outfit)
     : photo
@@ -112,11 +116,12 @@ export function MobileBotIdentityPage(props: {
     if (locked || trimmed === '') {
       return
     }
+    const takesLook = mascot !== null && mascotTakesLook(mascot)
     const updates: IdentityUpdates = {
       ...(trimmed !== opened.name ? { name: trimmed } : {}),
       ...(mascot && mascot !== opened.mascot ? { avatar: mascotAvatar(mascot) } : {}),
-      ...(mascot && props.takesColor && color !== opened.color ? { avatarColor: color } : {}),
-      ...(mascot && props.takesOutfit && picked !== undefined && picked !== opened.outfit
+      ...(takesLook && props.takesColor && color !== opened.color ? { avatarColor: color } : {}),
+      ...(takesLook && props.takesOutfit && picked !== undefined && picked !== opened.outfit
         ? { avatarOutfit: picked }
         : {})
     }
@@ -190,19 +195,34 @@ export function MobileBotIdentityPage(props: {
     party: t('bots.picture.outfitParty', 'Party'),
     security: t('bots.picture.outfitSecurity', 'Security')
   }
-  // Color and Outfit dress the picked mascot, so a photo shows the mascots alone.
-  const tabs: MobileSegment<'mascot' | 'color' | 'outfit'>[] = mascot
-    ? [
-        { value: 'mascot', label: t('bots.picture.mascot', 'Mascot') },
-        ...(props.takesColor
-          ? [{ value: 'color' as const, label: t('bots.picture.color', 'Color') }]
-          : []),
-        ...(props.takesOutfit
-          ? [{ value: 'outfit' as const, label: t('bots.picture.outfit', 'Outfit') }]
-          : [])
-      ]
-    : []
+  // Color and Outfit dress the original mascots; a portrait preset or a photo shows the pictures alone.
+  const tabs: MobileSegment<'mascot' | 'color' | 'outfit'>[] =
+    mascot && mascotTakesLook(mascot)
+      ? [
+          { value: 'mascot', label: t('bots.picture.mascot', 'Mascot') },
+          ...(props.takesColor
+            ? [{ value: 'color' as const, label: t('bots.picture.color', 'Color') }]
+            : []),
+          ...(props.takesOutfit
+            ? [{ value: 'outfit' as const, label: t('bots.picture.outfit', 'Outfit') }]
+            : [])
+        ]
+      : []
   const shown = tabs.some((entry) => entry.value === tab) ? tab : 'mascot'
+  const presetLabels: Partial<Record<BotMascotId, string>> = {
+    U1: t('bots.new.mascotScholar', 'Scholar'),
+    U2: t('bots.new.mascotDesigner', 'Designer'),
+    U3: t('bots.new.mascotEngineer', 'Engineer'),
+    U4: t('bots.new.mascotArtist', 'Artist'),
+    U5: t('bots.new.mascotDetective', 'Detective'),
+    U6: t('bots.new.mascotChef', 'Chef'),
+    U7: t('bots.new.mascotExplorer', 'Explorer'),
+    U8: t('bots.new.mascotMusician', 'Musician'),
+    U9: t('bots.new.mascotDoctor', 'Doctor'),
+    U10: t('bots.new.mascotAthlete', 'Athlete'),
+    U11: t('bots.new.mascotLead', 'Studio lead'),
+    U12: t('bots.new.mascotNaturalist', 'Naturalist')
+  }
   return (
     <>
       <MobileBotFormHeader
@@ -283,10 +303,13 @@ export function MobileBotIdentityPage(props: {
               : PICKABLE_BOT_MASCOT_IDS.map((id, index) => (
                   <Tile
                     key={id}
-                    label={t('bots.picture.mascotN', 'Mascot {{n}} of {{total}}', {
-                      n: index + 1,
-                      total: PICKABLE_BOT_MASCOT_IDS.length
-                    })}
+                    label={
+                      presetLabels[id] ??
+                      t('bots.picture.mascotN', 'Mascot {{n}} of {{total}}', {
+                        n: index + 1,
+                        total: PICKABLE_BOT_MASCOT_IDS.length
+                      })
+                    }
                     checked={id === mascot}
                     disabled={locked}
                     onPress={() => setMascot(id)}

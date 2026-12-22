@@ -8,7 +8,7 @@ export const BOT_TEMPLATES_OPS: readonly BotTemplate[] = [
     line: 'Keeps a timeline in an incident channel and drafts the write-up.',
     firstChat:
       'Follows the incident channel you pick and its threads, keeps a timestamped timeline, and drafts a blameless write-up when it’s over.',
-    mascot: 'H2',
+    mascot: 'U9',
     watches: 'The incident channel you pick, and its threads',
     does: 'Keeps a timestamped timeline, then drafts a blameless write-up.',
     reports: 'Here, during and after an incident',
@@ -37,7 +37,7 @@ export const BOT_TEMPLATES_OPS: readonly BotTemplate[] = [
     line: 'A weekly summary of alerts, incidents and open follow-ups.',
     firstChat:
       'Reads your alert channel and incident issues from the past week and writes the handoff.',
-    mascot: 'B1',
+    mascot: 'U10',
     watches: 'Your alert channel and incident issues',
     does: 'Summarizes the week’s alerts and incidents, and lists open follow-ups.',
     reports: 'Here, Fridays at 4 PM',
@@ -70,7 +70,7 @@ export const BOT_TEMPLATES_PERSONAL: readonly BotTemplate[] = [
     line: 'Reminds you of replies you still owe.',
     firstChat:
       'Finds questions to you with no reply, and things you said you’d do, in Slack threads and issue comments.',
-    mascot: 'E1',
+    mascot: 'U9',
     watches: 'Slack threads and Linear comments',
     does: 'Finds questions to you with no reply, and things you said you’d do.',
     reports: 'Here, daily at 4 PM',
@@ -99,7 +99,7 @@ export const BOT_TEMPLATES_PERSONAL: readonly BotTemplate[] = [
     line: 'What you and your agents did yesterday, and what’s next.',
     firstChat:
       'Writes yesterday’s notes from your workspaces, merged pull requests and moved issues. You copy them where your team reads them.',
-    mascot: 'O1',
+    mascot: 'U6',
     watches: 'Your workspaces, pull requests and issues',
     does: 'Writes yesterday’s notes and today’s plan.',
     reports: 'Here, weekdays at 9 AM',
@@ -128,7 +128,7 @@ export const BOT_TEMPLATES_PERSONAL: readonly BotTemplate[] = [
     line: 'Twice a day, the emails that need a reply from you.',
     firstChat:
       'Reads today’s inbox and lists emails that need your reply, newest first. It never sends email.',
-    mascot: 'I1',
+    mascot: 'U8',
     watches: 'Your inbox',
     does: 'Lists emails that need a reply from you, newest first. Never sends email.',
     reports: 'Here, weekdays at 9 AM and 2 PM',
@@ -164,7 +164,7 @@ export const BOT_TEMPLATES_PERSONAL: readonly BotTemplate[] = [
     name: 'Meeting prep',
     line: 'Before each meeting, the issues, pull requests and docs it’s about.',
     firstChat: 'Looks at today’s calendar and writes a short prep note for each meeting.',
-    mascot: 'S2',
+    mascot: 'U11',
     watches: 'Your calendar',
     does: 'Before each meeting, lists the issues, pull requests and docs it is about.',
     reports: 'Here, before each meeting',

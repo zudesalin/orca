@@ -67,7 +67,7 @@ export const BotsTipGroupVisual = memo(function BotsTipGroupVisual({
   const group = t('featureTips.botsTeammate.groupName', 'Launch crew')
   const release = t('featureTips.botsTeammate.releaseBot', 'Release bot')
   const review = t('featureTips.botsTeammate.reviewBot', 'Review bot')
-  const faces = [BOT_MASCOT_URLS.A1, BOT_MASCOT_URLS.E1, BOT_MASCOT_URLS.B1]
+  const faces = [BOT_MASCOT_URLS.U11, BOT_MASCOT_URLS.U5, BOT_MASCOT_URLS.U1]
   return (
     <div className="bt-stage">
       <div className="bt-cam" data-state="group">
@@ -93,7 +93,7 @@ export const BotsTipGroupVisual = memo(function BotsTipGroupVisual({
                 </div>
                 <Turn
                   shown={cueOn(time, p.releaseStarts)}
-                  avatar={BOT_MASCOT_URLS.A1}
+                  avatar={BOT_MASCOT_URLS.U11}
                   name={release}
                 >
                   {t('featureTips.botsTeammate.groupBuilding', 'Building it.')}
@@ -111,7 +111,7 @@ export const BotsTipGroupVisual = memo(function BotsTipGroupVisual({
                     <BotGroupPeerRequestLine message={handOff(release, review)} />
                   </div>
                 </div>
-                <Turn shown={cueOn(time, p.review)} avatar={BOT_MASCOT_URLS.E1} name={review}>
+                <Turn shown={cueOn(time, p.review)} avatar={BOT_MASCOT_URLS.U5} name={review}>
                   {t(
                     'featureTips.botsTeammate.groupReview',
                     'The save button overlaps the footer on small screens.'
@@ -119,12 +119,12 @@ export const BotsTipGroupVisual = memo(function BotsTipGroupVisual({
                 </Turn>
                 <Turn
                   shown={cueOn(time, p.docs)}
-                  avatar={BOT_MASCOT_URLS.B1}
+                  avatar={BOT_MASCOT_URLS.U1}
                   name={t('featureTips.botsTeammate.docsBot', 'Docs bot')}
                 >
                   {t('featureTips.botsTeammate.groupDocs', 'Updated the settings docs.')}
                 </Turn>
-                <Turn shown={cueOn(time, p.answer)} avatar={BOT_MASCOT_URLS.A1} name={release}>
+                <Turn shown={cueOn(time, p.answer)} avatar={BOT_MASCOT_URLS.U11} name={release}>
                   {t('featureTips.botsTeammate.groupAnswer', 'Fixed the overlap. Ready for you:')}
                   <span className="bt-pr-link">
                     <GitPullRequest className="size-3" />

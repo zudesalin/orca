@@ -2,7 +2,11 @@
 // its outfit. Mascot SVGs are fetched on demand from their asset URLs only when recoloring or redrawing a face,
 // keeping the ~250 KB raw SVG set out of the initial renderer boot bundle.
 import { useSyncExternalStore } from 'react'
-import { BOT_MASCOT_IDS, type BotMascotId } from '../../../../shared/bot-avatar'
+import {
+  mascotTakesLook,
+  OUTFIT_BOT_MASCOT_IDS,
+  type BotMascotId
+} from '../../../../shared/bot-avatar'
 import {
   DEFAULT_BOT_AVATAR_COLOR,
   isDarkBotAvatarColor
@@ -55,6 +59,9 @@ function mascotSvgEntry(id: BotMascotId): MascotSvgEntry {
 }
 
 function loadRawMascotSvg(id: BotMascotId): Promise<string | null> {
+  if (!mascotTakesLook(id)) {
+    return Promise.resolve(null)
+  }
   const entry = mascotSvgEntry(id)
   if (entry.value !== undefined) {
     return Promise.resolve(entry.value)
@@ -128,6 +135,9 @@ export async function readBotMascotSvg(
   color: string | null,
   outfit?: BotOutfitLayer
 ): Promise<string | null> {
+  if (!mascotTakesLook(id)) {
+    return null
+  }
   const svg = await loadRawMascotSvg(id)
   if (!svg) {
     return null
@@ -161,7 +171,7 @@ export type BotMascotTileLook = {
 // Bounded, since dragging the custom color makes a new one per step; an evicted entry is rebuilt on its next read.
 const MAX_CACHED = 64
 // One per mascot, outfit and size: an outfit's art is never built twice.
-const MAX_OUTFIT_ART = BOT_MASCOT_IDS.length * BOT_AVATAR_OUTFITS.length * 2
+const MAX_OUTFIT_ART = OUTFIT_BOT_MASCOT_IDS.length * BOT_AVATAR_OUTFITS.length * 2
 
 function cached<T>(cache: Map<string, T>, key: string, build: () => T, max = MAX_CACHED): T {
   const hit = cache.get(key)
@@ -230,6 +240,9 @@ function tileLook(
   largeArt: BotOutfitLargeArt | null | undefined,
   size: BotPictureSize
 ): BotMascotTileLook {
+  if (!mascotTakesLook(id)) {
+    return NO_TILE_LOOK
+  }
   const layer = wornLayer(id, outfit, layers, largeArt, size)
   const sheet = outfit ? getBotOutfitSheetUrl(outfit, size) : undefined
   if (!layer || !layers || !sheet) {
@@ -302,14 +315,18 @@ export function useBotMascotLayers(
   outfit: BotAvatarOutfit | null | undefined = null,
   size: BotPictureSize = 'small'
 ): BotMascotLook | null {
-  const worn = id ? (outfit ?? null) : null
+  const portrait = id !== null && !mascotTakesLook(id)
+  const worn = id && !portrait ? (outfit ?? null) : null
   const layers = useBotOutfitLayers(worn)
   const largeArt = useBotOutfitLargeArt(worn, size === 'large')
   const tile = tileColor(color)
-  const layer = id ? wornLayer(id, worn, layers, largeArt, size) : undefined
-  const rawSvg = useRawMascotSvg(id, Boolean(tile || layer?.face))
+  const layer = id && !portrait ? wornLayer(id, worn, layers, largeArt, size) : undefined
+  const rawSvg = useRawMascotSvg(id, !portrait && Boolean(tile || layer?.face))
   if (!id) {
     return null
+  }
+  if (portrait) {
+    return { src: BOT_MASCOT_URLS[id], outfit: null }
   }
   const src = layer?.face
     ? pictureSrc(id, rawSvg, tile, `${worn}|faced`, (svg) => faceMascotSvg(svg, layer))

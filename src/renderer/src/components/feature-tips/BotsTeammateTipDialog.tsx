@@ -159,9 +159,9 @@ export function BotsTeammateTipDialog({
         <span className="flex-1" />
         <Button ref={primaryButtonRef} onClick={onPrimaryAction}>
           <span className="bt-faces" aria-hidden>
-            <img src={BOT_MASCOT_URLS.A1} alt="" />
-            <img src={BOT_MASCOT_URLS.E1} alt="" />
-            <img src={BOT_MASCOT_URLS.B1} alt="" />
+            <img src={BOT_MASCOT_URLS.U11} alt="" />
+            <img src={BOT_MASCOT_URLS.U5} alt="" />
+            <img src={BOT_MASCOT_URLS.U1} alt="" />
           </span>
           {getLocalizedFeatureTipCopy(tip).ctaLabel}
         </Button>

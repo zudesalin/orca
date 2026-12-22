@@ -8,7 +8,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'Reviews pull requests you’re asked to review and lists risky changes.',
     firstChat:
       'Asks which repos to cover, then reviews the open pull requests waiting on your review and posts its findings here, with file and line. It doesn’t comment on GitHub until you say it can.',
-    mascot: 'B1',
+    mascot: 'U3',
     watches: 'Pull requests waiting on your review, in the repos you pick',
     does: 'Reviews each one and lists risky changes and missing tests, with file and line.',
     reports: 'Here, when a review is requested',
@@ -37,7 +37,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'Reproduces a reported bug and finds where it starts.',
     firstChat:
       'Give it a bug report or an issue link. It starts an agent in a new workspace that writes down how to reproduce it, then reports the cause. It writes a fix only after you agree.',
-    mascot: 'H1',
+    mascot: 'U5',
     watches: 'Bug reports you hand it, and Linear issues assigned to you',
     does: 'Reproduces the bug in a new workspace, finds where it starts, and proposes a fix.',
     reports: 'Here, when it has a repro and a cause',
@@ -66,7 +66,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'Checks for outdated and vulnerable packages and proposes upgrades.',
     firstChat:
       'Lists outdated and vulnerable packages in a repo you pick, most urgent first. After you agree, an agent opens one pull request per group.',
-    mascot: 'M1',
+    mascot: 'U2',
     watches: 'Packages in the repos you pick',
     does: 'Lists advisories and outdated packages, most urgent first; upgrades one group per pull request once agreed.',
     reports: 'Here, Mondays at 9 AM',
@@ -95,7 +95,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'A daily list of finished agent work nobody has looked at yet.',
     firstChat:
       'Lists workspaces whose agent finished with changes you haven’t reviewed or turned into a pull request. Orca already tells you when an agent is waiting on you; this covers what’s done.',
-    mascot: 'K2',
+    mascot: 'U8',
     watches: 'Your Orca workspaces',
     does: 'Lists workspaces whose agent finished with changes nobody reviewed or opened a pull request for.',
     reports: 'Here, weekdays at 9 AM',
@@ -124,7 +124,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'Finds finished or abandoned workspaces and offers to remove them.',
     firstChat:
       'Lists workspaces whose pull request merged or that haven’t changed in two weeks, with any uncommitted changes. It removes only the ones you pick.',
-    mascot: 'J1',
+    mascot: 'U10',
     watches: 'Your Orca workspaces and their pull requests',
     does: 'Lists workspaces that are done or abandoned, with uncommitted changes; removes only the ones you pick.',
     reports: 'Here, Fridays at 4 PM',
@@ -153,7 +153,7 @@ export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
     line: 'Looks at merged changes for leaked secrets and risky code.',
     firstChat:
       'Reviews last week’s merged pull requests in a repo you pick and lists anything that needs a second look, with file and line.',
-    mascot: 'N1',
+    mascot: 'U7',
     watches: 'Merged pull requests in the repos you pick',
     does: 'Checks them for leaked secrets, injection, missing auth and unsafe defaults.',
     reports: 'Here, Mondays at 9 AM and when a pull request merges',

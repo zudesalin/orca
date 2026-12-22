@@ -12,7 +12,7 @@ import { appStoreActions } from '@/store/actions'
 import { useSidebarBotsCardPitch } from './sidebar-bots-card-pitch'
 
 // Three faces hint at a team of bots, the intro's fleet story in miniature.
-const FACES = [BOT_MASCOT_URLS.A1, BOT_MASCOT_URLS.E1, BOT_MASCOT_URLS.M1]
+const FACES = [BOT_MASCOT_URLS.U11, BOT_MASCOT_URLS.U5, BOT_MASCOT_URLS.U1]
 
 /**
  * The Bots section before the first bot: a raised card to make one, or a quiet New bot row before then. Skip (or right-click › Hide) turns
