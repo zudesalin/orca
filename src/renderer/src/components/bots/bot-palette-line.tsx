@@ -20,6 +20,8 @@ import type { MatchRange } from '../../../../shared/palette-match/normalized-tex
 import { botPurposeSnippet } from '../../../../shared/bots/bot-sidebar-search'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from './BotAvatar'
+import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
+import { useBotNow } from './use-bot-now'
 import { BotGroupTabIcon } from './BotGroupTabIcon'
 import { selectBotGroupRowLine } from './bot-row-activity-line'
 import { BotRowLineText, useBotRowLine } from './BotRowActivityLine'
@@ -85,29 +87,57 @@ export function BotPaletteLine({
 /** The sidebar's picture with its status on the corner; idle shows no mark. */
 export function BotPaletteAvatar({
   bot,
-  home
+  home,
+  skipHostReads = false
 }: {
   bot: Bot
   home: FolderWorkspace
+  /** Set for another window's marker row, which starts no host reads. */
+  skipHostReads?: boolean
 }): React.JSX.Element {
+  const down = useBotHostDown(bot.hostId)
   const status = foldBotStatus(
     useBotWorkspaceActivityStatus(folderWorkspaceKey(home.id)),
     bot.paused
   )
-  return (
-    <AvatarWithStatus status={status === 'working' || status === 'permission' ? status : null}>
+  const activeStatus = status === 'working' || status === 'permission' ? status : null
+  return activeStatus === 'working' && down === null && !skipHostReads ? (
+    <BotPaletteWorkingAvatar bot={bot}>
       <BotAvatar bot={bot} className="size-4 rounded text-[9px]" />
+    </BotPaletteWorkingAvatar>
+  ) : (
+    <AvatarWithStatus status={activeStatus} unread={down === null && home.isUnread}>
+      <BotAvatar bot={bot} className="size-4 rounded text-[9px]" />
+    </AvatarWithStatus>
+  )
+}
+
+// Mounted only for a running bot, so quiet palette rows start no host reads.
+function BotPaletteWorkingAvatar({
+  bot,
+  children
+}: {
+  bot: Bot
+  children: React.ReactNode
+}): React.JSX.Element {
+  const working = Math.max(1, useBotNow(bot).working)
+  return (
+    <AvatarWithStatus status="working" unread={false} working={working}>
+      {children}
     </AvatarWithStatus>
   )
 }
 
 export function BotGroupPaletteAvatar({
   group,
+  home,
   members
 }: {
   group: BotGroup
+  home: FolderWorkspace
   members: readonly Bot[]
 }): React.JSX.Element {
+  const down = useBotHostDown(group.hostId)
   const status = useAppStoreFields(['agentStatusByPaneKey', 'agentStatusEpoch'], (state) =>
     botGroupStatus(
       group,
@@ -116,7 +146,10 @@ export function BotGroupPaletteAvatar({
     )
   )
   return (
-    <AvatarWithStatus status={status === 'working' || status === 'permission' ? status : null}>
+    <AvatarWithStatus
+      status={status === 'working' || status === 'permission' ? status : null}
+      unread={down === null && home.isUnread}
+    >
       <BotGroupTabIcon members={members} />
     </AvatarWithStatus>
   )
@@ -124,17 +157,37 @@ export function BotGroupPaletteAvatar({
 
 function AvatarWithStatus({
   status,
+  unread = false,
+  working = 0,
   children
 }: {
   status: 'working' | 'permission' | null
+  unread?: boolean
+  /** Works in progress; the working corner shows this count instead of a bare spinner. */
+  working?: number
   children: React.ReactNode
 }): React.JSX.Element {
+  const t = useTranslate()
+  const countShown = status === 'working' && working > 0
   return (
     <span className="relative flex">
       {children}
       {status ? (
         <span className="absolute -right-1 -bottom-1 flex rounded-full bg-popover p-px">
-          <StatusIndicator status={status} showTooltip={false} />
+          {countShown ? (
+            <BotWorkingCountMark count={working} />
+          ) : (
+            <StatusIndicator status={status} showTooltip={false} />
+          )}
+        </span>
+      ) : unread ? (
+        <span className="absolute -right-1 -bottom-1 flex rounded-full bg-popover p-px">
+          <BotCompletionMark className="size-2" />
+        </span>
+      ) : null}
+      {countShown ? (
+        <span className="sr-only">
+          {t('bots.panel.working', '{{count}} working', { count: working })}
         </span>
       ) : null}
     </span>

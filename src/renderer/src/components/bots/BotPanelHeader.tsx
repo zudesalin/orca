@@ -37,6 +37,7 @@ import { formatWaitTime } from './bot-wait-copy'
 import { useBotStatusWorkerWorkspaces } from './use-bot-worker-statuses'
 import { useBotUsageLimitStops } from './use-bot-usage-limit-stops'
 import { UsageLimitStopMark } from './BotUsageLimitMark'
+import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { appStoreActions } from '@/store/actions'
 
@@ -135,8 +136,9 @@ function BotNowLine({
 const NOTHING_RUNS: BotQuietFacts = { running: null, next: null }
 
 /** The picture's corner while nothing waits or runs: the stopped mark when a chat, worker or run is
- *  held at its usage limit, else Idle, so a stopped bot never reads as fine. */
+ *  held at its usage limit, else the unread completion dot, else Idle. */
 function QuietMark({ bot, home }: { bot: Bot; home: FolderWorkspace }): React.JSX.Element {
+  const t = useTranslate()
   const statusWorkers = useBotStatusWorkerWorkspaces(bot, home)
   const workspaces = useMemo(
     () => [folderWorkspaceKey(home.id), ...statusWorkers.map((worktree) => worktree.id)],
@@ -145,6 +147,11 @@ function QuietMark({ bot, home }: { bot: Bot; home: FolderWorkspace }): React.JS
   const [stop] = useBotUsageLimitStops(bot, workspaces)
   return stop ? (
     <UsageLimitStopMark stop={stop} className="size-2.5" />
+  ) : home.isUnread ? (
+    <span className="flex items-center justify-center">
+      <BotCompletionMark className="size-2" />
+      <span className="sr-only">{t('bots.chats.unread', 'Unread')}</span>
+    </span>
   ) : (
     <AgentStateDot state="idle" title={null} />
   )
@@ -183,8 +190,8 @@ export function BotPanelHeader({
     setBotSettingsPlace('panel', { botId: bot.id, page: null })
     setRightSidebarTab('bot-activity')
   }
-  // Running work is already said on the line under the name, so the picture's corner stays empty.
-  const working = now.needsYou === 0 && (now.working > 0 || quiet.running !== null)
+  // A running automation is at least one work in progress when no session count reaches here.
+  const runningCount = now.working > 0 ? now.working : quiet.running !== null ? 1 : 0
   return (
     <div className="flex items-center gap-2.5 px-2 pb-1 pt-1 @max-[284px]:gap-1.5">
       <fieldset disabled={offline || readOnly} className="contents">
@@ -195,10 +202,17 @@ export function BotPanelHeader({
           className="rounded-[9px]"
         >
           {/* A down server's bot shows no live state, as its sidebar row doesn't. */}
-          {bot.paused || offline || working ? null : (
-            <span className="absolute -bottom-1 -right-1 flex size-3.5 items-center justify-center rounded-full bg-sidebar">
+          {bot.paused || offline ? null : (
+            <span className="absolute -bottom-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sidebar">
               {now.needsYou > 0 || !home ? (
                 <AgentStateDot state={now.needsYou > 0 ? 'waiting' : 'idle'} title={null} />
+              ) : runningCount > 0 ? (
+                <>
+                  <BotWorkingCountMark count={runningCount} />
+                  <span className="sr-only">
+                    {t('bots.panel.working', '{{count}} working', { count: runningCount })}
+                  </span>
+                </>
               ) : (
                 <QuietMark bot={bot} home={home} />
               )}

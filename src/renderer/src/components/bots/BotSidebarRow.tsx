@@ -12,6 +12,7 @@ import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectDrawsWorktreeCardV2 } from '@/store/appearance/worktree-card-style'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
 import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
+import { useTranslate } from '@/i18n/use-translate'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   BotAvatarStatusBadge,
@@ -42,6 +43,8 @@ export type BotSidebarRowProps = {
   hostId: ExecutionHostId
   /** The avatar shows exceptions and the row's end shows working; healthy states stay unmarked. */
   status: WorktreeStatus | null
+  /** How many of this bot's own works are still in progress; shown beside its working mark. */
+  working?: number
   /** Its chat, worker or run stopped on a usage limit while the row is quiet: the corner's tooltip. */
   stopTip?: UsageLimitStopBadgeTip | null
   isUnread: boolean
@@ -119,6 +122,7 @@ export function BotSidebarRow({
   workspaceId,
   hostId,
   status,
+  working = 0,
   stopTip = null,
   isUnread,
   isActive,
@@ -157,6 +161,8 @@ export function BotSidebarRow({
   const badge = {
     status: badgeStatus,
     sleeping: useBotAvatarBadgeSleeping(workspaceId, badgeStatus, hostId, windowMarkerKey),
+    // Working and attention already mark the picture; unread shows only when they do not.
+    unread: !isWindowMarker && isUnread && status !== 'working' && working === 0,
     stopTip
   }
   return (
@@ -288,7 +294,9 @@ export function BotSidebarRow({
                 {renaming
                   ? null
                   : (trailing ??
-                    (!isWindowMarker && status === 'working' ? <BotRowWorkingMark /> : null))}
+                    (!isWindowMarker && status === 'working' ? (
+                      <BotRowWorkingMark working={working} />
+                    ) : null))}
               </div>
             }
           >
@@ -328,8 +336,12 @@ export function BotSidebarRow({
   )
 }
 
-function BotRowWorkingMark(): React.JSX.Element {
-  const label = getWorktreeStatusLabel('working')
+function BotRowWorkingMark({ working }: { working: number }): React.JSX.Element {
+  const t = useTranslate()
+  const label =
+    working > 0
+      ? t('bots.panel.working', '{{count}} working', { count: working })
+      : getWorktreeStatusLabel('working')
   return (
     // A chevron-wide slot follows it, so it lines up with the marks on fold rows' strips; a narrow
     // row's slimmer strip ends 2px nearer the edge, so the mark does too.
@@ -339,6 +351,11 @@ function BotRowWorkingMark(): React.JSX.Element {
       className="flex shrink-0 items-center gap-0.5 can-hover:pointer-fine:@max-[15rem]/bot-row:-mr-0.5"
     >
       <StatusIndicator status="working" showTooltip={false} aria-hidden />
+      {working > 0 ? (
+        <span aria-hidden className="text-2xs leading-none text-muted-foreground tabular-nums">
+          {working > 99 ? '99+' : working}
+        </span>
+      ) : null}
       <span className="size-4" />
     </span>
   )

@@ -16,9 +16,11 @@ import {
   useWindowOwnershipIndex
 } from '@/lib/workspace/ownership/window-ownership-index'
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
+import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
 import { foldBotStatus } from '../../../../shared/bots/bot-row-status'
 import { botGroupMemberBots } from '../../../../shared/bots/bot-group-roster'
 import {
@@ -32,8 +34,10 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import {
   BotAvatarStatusBadge,
   botAvatarBadgeCutout,
-  useBotAvatarBadgeSleeping
+  useBotAvatarBadgeSleeping,
+  type BotAvatarBadgeState
 } from './bot-avatar-status-badge'
+import { useBotNow } from './use-bot-now'
 import { BotAvatar } from './BotAvatar'
 import { BotGroupFaces } from './BotGroupFaces'
 import { BotGroupContextMenuBody, BotRowContextMenuBody } from './BotRowContextMenu'
@@ -188,13 +192,7 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
           windowMarker={Boolean(markerWindowKey)}
         />
       ) : (
-        <span className="mr-2 shrink-0">
-          <BotGroupFaces
-            faces={botGroupFaces(botGroupMemberBots(entry.group, bots), botRefKey)}
-            className="size-8"
-            slot={32}
-          />
-        </span>
+        <BotGroupResultPicture group={entry.group} home={entry.home} bots={bots} />
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         {/* Paused reads in words and a muted color, not opacity, so its marks keep full contrast. */}
@@ -279,10 +277,12 @@ function BotResultPicture({
     useBotWorkspaceActivityStatus(folderWorkspaceKey(home.id)),
     bot.paused
   )
-  const badge = {
+  const badge: BotAvatarBadgeState = {
     status: offline || status === 'inactive' ? null : status,
-    sleeping: useBotAvatarBadgeSleeping(folderWorkspaceKey(home.id), status, bot.hostId)
+    sleeping: useBotAvatarBadgeSleeping(folderWorkspaceKey(home.id), status, bot.hostId),
+    unread: !windowMarker && !offline && home.isUnread
   }
+  const running = !windowMarker && !offline && status === 'working'
   return (
     <span
       data-window-marker-avatar={windowMarker ? '' : undefined}
@@ -291,11 +291,71 @@ function BotResultPicture({
         !windowMarker && (bot.paused || offline) && 'opacity-60'
       )}
     >
+      {running ? (
+        <BotResultWorkingFace bot={bot} badge={badge} />
+      ) : (
+        <>
+          <BotAvatar
+            bot={bot}
+            className="size-8 rounded-md text-sm"
+            style={botAvatarBadgeCutout(badge)}
+          />
+          <BotAvatarStatusBadge {...badge} />
+        </>
+      )}
+    </span>
+  )
+}
+
+// Mounted only for a running bot: markers and quiet results start no host reads.
+function BotResultWorkingFace({
+  bot,
+  badge
+}: {
+  bot: Bot
+  badge: BotAvatarBadgeState
+}): React.JSX.Element {
+  const working = Math.max(1, useBotNow(bot).working)
+  const state = { ...badge, working }
+  return (
+    <>
       <BotAvatar
         bot={bot}
         className="size-8 rounded-md text-sm"
-        style={botAvatarBadgeCutout(badge)}
+        style={botAvatarBadgeCutout(state)}
       />
+      <BotAvatarStatusBadge {...state} />
+    </>
+  )
+}
+
+function BotGroupResultPicture({
+  group,
+  home,
+  bots
+}: {
+  group: BotGroup
+  home: FolderWorkspace
+  bots: readonly Bot[]
+}): React.JSX.Element {
+  const offline = useBotHostOffline(group.hostId)
+  const status = useAppStore((state) =>
+    botGroupStatus(group, state.agentStatusByPaneKey, Date.now())
+  )
+  const badge = {
+    status: offline ? null : status,
+    sleeping: false,
+    unread: !offline && home.isUnread
+  }
+  return (
+    <span className="relative mr-2 shrink-0">
+      <span className="flex" style={botAvatarBadgeCutout(badge)}>
+        <BotGroupFaces
+          faces={botGroupFaces(botGroupMemberBots(group, bots), botRefKey)}
+          className="size-8"
+          slot={32}
+        />
+      </span>
       <BotAvatarStatusBadge {...badge} />
     </span>
   )

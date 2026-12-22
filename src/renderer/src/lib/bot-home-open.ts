@@ -17,6 +17,7 @@ import {
   activateStructuredAgentSessionTabOnOwner
 } from './agent-session/structured-agent-session-tab-activation'
 import { readHostBots } from './bot-catalog-snapshot'
+import { markBotHomeRead } from './bot-read-marks'
 import { refreshBotHost } from './bot-host-refresh'
 import { botHostTarget, callBotRpc, type BotRef } from './bot-hosts'
 import {
@@ -50,15 +51,21 @@ export async function openBotChat(bot: BotRef, rpc?: BotHomeOpenOptions['rpc']):
 }
 
 /** False when the home is not in the catalog (or not reachable) yet. */
-export const openBotHome = (bot: Bot): boolean =>
-  activateAndRevealFolderWorkspace(bot.folderWorkspaceId, {
-    executionHostId: bot.hostId,
-    // Bots are not rows of the workspace list, so there is nothing there to reveal.
-    revealInSidebar: false,
-    // Its surface is this account's Home chat, which BotHomeChat opens on the page: never a seeded terminal.
-    providesInitialSurface: true,
-    ...(isFromOwnerRouting() ? { fromOwnerRouting: true } : {})
-  }) !== false
+export const openBotHome = (bot: Bot): boolean => {
+  const opened =
+    activateAndRevealFolderWorkspace(bot.folderWorkspaceId, {
+      executionHostId: bot.hostId,
+      // Bots are not rows of the workspace list, so there is nothing there to reveal.
+      revealInSidebar: false,
+      // Its surface is this account's Home chat, which BotHomeChat opens on the page: never a seeded terminal.
+      providesInitialSurface: true,
+      ...(isFromOwnerRouting() ? { fromOwnerRouting: true } : {})
+    }) !== false
+  if (opened) {
+    markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
+  }
+  return opened
+}
 
 function selectLocalActiveTabForWorktree(
   state: ReturnType<typeof useAppStore.getState>,

@@ -60,6 +60,8 @@ export function useBotRowLine(
   now: number
   needsYou: boolean
   status: BotRowStatus
+  /** Its own works still in progress: working chats/threads, workers, and the Home replying. */
+  working: number
 } {
   const skipHostReads = options?.skipHostReads === true
   const t = useTranslate()
@@ -192,10 +194,21 @@ export function useBotRowLine(
     t
   )
   const limit = botRowLimit(stop, line, busy, bot.chatSessionId, t)
+  const working = useMemo(() => {
+    if (bot.paused) {
+      return 0
+    }
+    const rowsWorking = rows.filter(
+      (row) => row.rowSource !== 'subagent' && row.state === 'working'
+    ).length
+    // The title heuristic can say working while no agent row does; count the Home once.
+    const homeWorking = homeStatus === 'working' || homeStatus === 'monitoring'
+    return rowsWorking + workers.working + (homeWorking && rowsWorking === 0 ? 1 : 0)
+  }, [bot.paused, rows, workers.working, homeStatus])
   // A paired server's prompt waits in its Home chat: the row's dot says it needs the owner.
   const status =
     pairedServerAsk && !bot.paused ? 'permission' : foldBotStatus(homeStatus, bot.paused)
-  return { line, limit, now, needsYou: hasNeedsYou, status }
+  return { line, limit, now, needsYou: hasNeedsYou, status, working }
 }
 
 /** How long ago the line's activity was, shown on the row's first line. */
