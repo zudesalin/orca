@@ -39,6 +39,7 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
     backgroundMountTabIdsByWorktreeRef,
     probeHoldsByWorktreeRef,
     effectiveParkedTerminalWorktreeIds,
+    embeddedWorktreeIds,
     evictionExemptTerminalTabIds,
     getEffectiveLayoutForWorktree,
     groupsByWorktree,
@@ -71,6 +72,7 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
       anyMountedWorktreeHasLayout,
       backgroundMountRevision,
       effectiveParkedTerminalWorktreeIds,
+      embeddedWorktreeIds,
       evictionExemptTerminalTabIds,
       renderedActiveWorktreeId,
       startupTerminalTabHold,
@@ -134,6 +136,11 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
           if (!previous.effectiveParkedTerminalWorktreeIds.has(id)) {
             dirty.add(id)
           }
+        }
+      }
+      if (previous.embeddedWorktreeIds !== embeddedWorktreeIds) {
+        for (const id of [...previous.embeddedWorktreeIds, ...embeddedWorktreeIds]) {
+          dirty.add(id)
         }
       }
       if (previous.evictionExemptTerminalTabIds !== evictionExemptTerminalTabIds) {
@@ -262,6 +269,7 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
     getEffectiveLayoutForWorktree,
     groupsByWorktree,
     effectiveParkedTerminalWorktreeIds,
+    embeddedWorktreeIds,
     measurableBackgroundWorktreeIdsRef,
     mountedWorktreeIdsRef,
     mountedWorktreeMembershipRevision,

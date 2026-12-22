@@ -38,6 +38,15 @@ import type {
   TabTitle
 } from '../../../../../shared/workspace-layout/workspace-layout-command-types'
 
+type DrawnContentFields = {
+  tabId: string
+  groupId: string
+  afterTabId?: string
+  index?: number
+  createdAt?: number
+  split?: NewGroupSplit
+}
+
 /** What a window sends `layout.apply`; main mints any new id but one the window already drew. */
 export type WindowLayoutCommand =
   | {
@@ -122,38 +131,12 @@ export type WindowLayoutCommand =
       createdAt?: number
       split?: NewGroupSplit
     }
-  | {
-      type: 'openAgentSessionTab'
-      tabId: string
-      sessionId: string
-      agent: string
-      groupId: string
-      afterTabId?: string
-      index?: number
-      createdAt?: number
-      split?: NewGroupSplit
-    }
+  | (DrawnContentFields & { type: 'openAgentSessionTab'; sessionId: string; agent: string })
   | { type: 'promotePreviewTab'; tabId: string }
   | { type: 'clearEditorFileUntitled'; fileId: string }
-  | {
-      type: 'openRoomTab'
-      tabId: string
-      botGroupId: string
-      groupId: string
-      afterTabId?: string
-      index?: number
-      createdAt?: number
-      split?: NewGroupSplit
-    }
-  | {
-      type: 'openSimulatorTab'
-      tabId: string
-      groupId: string
-      afterTabId?: string
-      index?: number
-      createdAt?: number
-      split?: NewGroupSplit
-    }
+  | (DrawnContentFields & { type: 'openRoomTab'; botGroupId: string })
+  | (DrawnContentFields & { type: 'openWorktreeTab'; targetWorkspaceId: string })
+  | (DrawnContentFields & { type: 'openSimulatorTab' })
   | {
       type: 'moveTabToWorkspace'
       toWorkspace: string

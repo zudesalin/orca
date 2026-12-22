@@ -91,6 +91,7 @@ export function createTerminalTabAppearanceActions(
         )
         if (
           item.contentType !== 'room' &&
+          item.contentType !== 'worktree' &&
           owningWorktreeId &&
           resolveTerminalWorktreeRoute(state, owningWorktreeId)?.runtimeEnvironmentId
         ) {

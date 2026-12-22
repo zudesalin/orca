@@ -20,6 +20,7 @@ import {
   openBrowserTab,
   openEditorTab
 } from './commands/workspace-layout-content-commands'
+import { openWorktreeTab } from './commands/workspace-layout-worktree-tab'
 import {
   moveTab,
   moveTabs,
@@ -63,7 +64,8 @@ const CREATES_WORKSPACE = new Set<LayoutCommand['type']>([
   'openBrowserTab',
   'openAgentSessionTab',
   'openSimulatorTab',
-  'openRoomTab'
+  'openRoomTab',
+  'openWorktreeTab'
 ])
 
 export function renameTabCommandsOf(command: RenameTabsCommand): CommandOf<'renameTab'>[] {
@@ -187,6 +189,8 @@ function applyCommand(
       return openInNewGroup(model, command, (next) => openAgentSessionTab(next, command, context))
     case 'openRoomTab':
       return openInNewGroup(model, command, (next) => openRoomTab(next, command, context))
+    case 'openWorktreeTab':
+      return openInNewGroup(model, command, (next) => openWorktreeTab(next, command, context))
     case 'startPane':
       return startPane(model, command, context)
     case 'restartPane':

@@ -95,7 +95,7 @@ export function renderTabBarItems({
     if (item.type === 'simulator') {
       return activeTabType === 'simulator' && item.id === activeSimulatorTabId
     }
-    if (item.type === 'agent-session' || item.type === 'room') {
+    if (item.type === 'agent-session' || item.type === 'room' || item.type === 'worktree') {
       return activeTabType === 'agent-session' && item.id === activeTabId
     }
     return (activeTabType === 'editor' || activeTabType === 'simulator') && activeFileId === item.id

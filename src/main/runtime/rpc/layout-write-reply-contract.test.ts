@@ -182,6 +182,12 @@ const COMMANDS: { [T in CommandType]?: { type: T } & Record<string, unknown> } =
   },
   openSimulatorTab: { type: 'openSimulatorTab', workspace: WS, tabId: 'tab-simulator' },
   openRoomTab: { type: 'openRoomTab', workspace: WS, tabId: 'tab-room', botGroupId: 'room-1' },
+  openWorktreeTab: {
+    type: 'openWorktreeTab',
+    workspace: WS,
+    tabId: 'tab-worktree',
+    targetWorkspaceId: 'worker-1'
+  },
   moveTabToWorkspace: {
     type: 'moveTabToWorkspace',
     workspace: WS,

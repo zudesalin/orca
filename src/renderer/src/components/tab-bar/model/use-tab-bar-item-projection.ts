@@ -97,6 +97,13 @@ export function useTabBarItemProjection({
         .map((tab) => tab.id),
     [unifiedTabs, resolvedGroupId]
   )
+  const worktreeTabIds = useMemo(
+    () =>
+      unifiedTabs
+        .filter((tab) => tab.groupId === resolvedGroupId && tab.contentType === 'worktree')
+        .map((tab) => tab.id),
+    [unifiedTabs, resolvedGroupId]
+  )
   const agentSessionTabIds = useMemo(
     () => agentSessionTabs?.map((tab) => tab.id) ?? [],
     [agentSessionTabs]
@@ -110,6 +117,7 @@ export function useTabBarItemProjection({
         browserTabIds,
         simulatorTabIds,
         roomTabIds,
+        worktreeTabIds,
         agentSessionTabIds,
         terminalMap,
         editorMap,
@@ -124,6 +132,7 @@ export function useTabBarItemProjection({
       browserTabIds,
       simulatorTabIds,
       roomTabIds,
+      worktreeTabIds,
       agentSessionTabIds,
       terminalMap,
       editorMap,

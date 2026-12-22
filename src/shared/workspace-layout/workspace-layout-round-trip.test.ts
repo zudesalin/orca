@@ -127,6 +127,7 @@ describe('workspace layout Loader and Serializer', () => {
       ['editor:src/app.ts', 'editor'],
       ['browser-1', 'browser'],
       ['agent-session-1', 'agent-session'],
+      ['worktree-1', 'worktree'],
       ['tab-unbound', 'terminal']
     ])
     // tab-agent's terminal id is term-agent: its pane's data is keyed by leaf alone, and the
@@ -138,7 +139,7 @@ describe('workspace layout Loader and Serializer', () => {
     })
     expect(workspace.groups.map((group) => group.tabOrder)).toEqual([
       ['tab-shell', 'tab-agent', 'editor:src/app.ts'],
-      ['browser-1', 'agent-session-1', 'tab-unbound']
+      ['browser-1', 'agent-session-1', 'worktree-1', 'tab-unbound']
     ])
     expect(loaded.desktopView.groups['repo-1::/Users/dev/orca']!['group-a']).toEqual({
       activeTabId: 'tab-agent',

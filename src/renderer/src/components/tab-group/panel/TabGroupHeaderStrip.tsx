@@ -131,7 +131,8 @@ export function TabGroupHeaderStrip({
                 if (
                   item?.contentType === 'terminal' ||
                   item?.contentType === 'agent-session' ||
-                  item?.contentType === 'room'
+                  item?.contentType === 'room' ||
+                  item?.contentType === 'worktree'
                 ) {
                   commands.closeItem(item.id)
                   return

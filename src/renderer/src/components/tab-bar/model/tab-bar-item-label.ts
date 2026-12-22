@@ -48,6 +48,9 @@ export function tabItemLabel(
           : ''))
     )
   }
+  if (item.type === 'worktree') {
+    return item.data.customLabel ?? savedName ?? item.data.label
+  }
   if (item.type === 'simulator') {
     return formatSimulatorTabLabel(item.data.label, t)
   }

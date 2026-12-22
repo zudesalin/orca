@@ -24,6 +24,7 @@ export function useTerminalWorkspaceProjection(controller: TerminalWorkspaceStor
     activeWorktreeBrowserTabs,
     activeWorktreeId,
     activityTerminalPortals,
+    embeddedActiveTerminalTabIds,
     ensureWorktreeRootGroup,
     groupsByWorktree,
     hydrationSucceeded,
@@ -41,8 +42,17 @@ export function useTerminalWorkspaceProjection(controller: TerminalWorkspaceStor
     for (const portal of activityTerminalPortals) {
       ids.add(portal.tabId)
     }
+    for (const tabId of embeddedActiveTerminalTabIds) {
+      ids.add(tabId)
+    }
     return Array.from(ids)
-  }, [activeTabId, activeTabType, activeView, activityTerminalPortals])
+  }, [
+    activeTabId,
+    activeTabType,
+    activeView,
+    activityTerminalPortals,
+    embeddedActiveTerminalTabIds
+  ])
 
   useEffect(() => {
     setForegroundTerminalTabIds(foregroundTerminalTabIds)

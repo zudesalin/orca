@@ -93,6 +93,7 @@ export function applyTerminalColdActivation(controller: TerminalParkingFoundatio
     activeWorktreeDeferralHostId,
     activityTerminalPortals,
     backgroundMountTabIdsByWorktreeRef,
+    embeddedWorktreeIds,
     groupsByWorktree,
     hydrationSucceeded,
     lastActivationWorktreeIdRef,
@@ -240,6 +241,16 @@ export function applyTerminalColdActivation(controller: TerminalParkingFoundatio
     }
     mountedWorktreeIdsRef.current.add(renderedActiveWorktreeId)
     touchMountedWorktreeRecency(mountedWorktreeIdsRef.current, renderedActiveWorktreeId)
+    // Embedded worktrees are visible beside the active workspace, so they mount without cold deferral limits.
+    for (const embeddedId of embeddedWorktreeIds) {
+      if (embeddedId === renderedActiveWorktreeId || !workspaceSurfaceIdSet.has(embeddedId)) {
+        continue
+      }
+      backgroundMountTabIdsByWorktreeRef.current.delete(embeddedId)
+      activationDeferredMountTabIdsByWorktreeRef.current.delete(embeddedId)
+      mountedWorktreeIdsRef.current.add(embeddedId)
+      touchMountedWorktreeRecency(mountedWorktreeIdsRef.current, embeddedId)
+    }
   } else {
     lastActivationWorktreeIdRef.current = null
   }

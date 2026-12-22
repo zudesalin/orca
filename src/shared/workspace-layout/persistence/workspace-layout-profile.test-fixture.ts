@@ -105,6 +105,12 @@ export function localDesktopSession(): WorkspaceSessionState {
           entry: { label: 'Codex', agentSessionAgent: 'codex' }
         },
         {
+          id: 'worktree-1',
+          entityId: 'worker-1',
+          kind: 'worktree',
+          entry: { label: 'Worker 1' }
+        },
+        {
           id: 'tab-unbound',
           leaves: [[leaf(4)]],
           row: { startupCwd: '/Users/dev/orca/src', shellOverride: 'zsh' }

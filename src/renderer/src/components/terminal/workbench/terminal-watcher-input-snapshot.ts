@@ -8,6 +8,7 @@ export type TerminalWatcherInputSnapshot = Pick<
   | 'anyMountedWorktreeHasLayout'
   | 'backgroundMountRevision'
   | 'effectiveParkedTerminalWorktreeIds'
+  | 'embeddedWorktreeIds'
   | 'evictionExemptTerminalTabIds'
   | 'renderedActiveWorktreeId'
   | 'startupTerminalTabHold'

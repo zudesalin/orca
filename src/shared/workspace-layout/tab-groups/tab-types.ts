@@ -28,6 +28,8 @@ export type TabContentType =
   | 'simulator'
   /** A bot group's room; its entity is the group id. */
   | 'room'
+  /** An embedded worker workspace; its entity is the target workspace key. */
+  | 'worktree'
 
 export type WorkspaceVisibleTabType =
   | 'terminal'
@@ -58,7 +60,9 @@ export const TAB_CONTENT_TRAITS: Record<
   browser: { renderableWithoutRecord: false, visibleType: 'browser' },
   simulator: { renderableWithoutRecord: true, visibleType: 'simulator' },
   // A room is a chat surface, shown where an agent chat is.
-  room: { renderableWithoutRecord: true, visibleType: 'agent-session' }
+  room: { renderableWithoutRecord: true, visibleType: 'agent-session' },
+  // An embedded worktree renders its own full workspace surface.
+  worktree: { renderableWithoutRecord: true, visibleType: 'agent-session' }
 }
 
 export function toVisibleTabType(contentType: TabContentType): WorkspaceVisibleTabType {

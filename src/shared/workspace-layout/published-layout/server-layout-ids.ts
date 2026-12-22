@@ -33,7 +33,8 @@ const TAB_ID_RULES: Record<TabContentType, 'terminal' | 'kept'> = {
   'agent-session': 'kept',
   browser: 'kept',
   simulator: 'kept',
-  room: 'kept'
+  room: 'kept',
+  worktree: 'kept'
 }
 
 function isKnownServerTabKind(kind: string): kind is TabContentType {
