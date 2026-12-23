@@ -1,4 +1,5 @@
 import type { Store } from '../../persistence/loading-store/store'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generation/execution/commit-message-agent-environment'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { WECOM_DRAFTS_IPC_CHANNELS } from '../../../shared/wecom/wecom-drafts-contract'
@@ -40,13 +41,15 @@ export const LINK_PREVIEW_IPC_CHANNELS = ['linkPreview:get'] as const
 
 export function registerLazyRareIpcHandlers(
   store: Store,
-  commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers
+  commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers,
+  runtime?: Pick<OrcaRuntimeService, 'structuredAgentModelCatalog'>
 ): void {
   registerLazyIpcHandleGroup(WECOM_DRAFTS_IPC_CHANNELS, async (ipc) => {
     const { registerWecomDraftsHandlers } = await import('../../wecom/wecom-drafts-ipc')
     registerWecomDraftsHandlers(ipc, {
       getSettings: () => store.getSettings(),
-      commitMessageAgentEnv
+      commitMessageAgentEnv,
+      runtime
     })
   })
   registerLazyIpcHandleGroup(ORCA_UNINSTALL_IPC_CHANNELS, async (ipc) => {

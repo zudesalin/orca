@@ -1,16 +1,42 @@
 import { homedir } from 'node:os'
 import { describe, expect, it, vi } from 'vitest'
 import { listCommitMessageAgentCapabilities } from '../../shared/source-control/ai/generation/commit-message-agent-spec'
+import { getDefaultSourceControlAiSettings } from '../../shared/source-control/ai/settings/source-control-ai-settings'
 import { buildWecomDraftSuggestionPrompt, sanitizeWecomSuggestion } from './wecom-drafts-ai-prompt'
 import {
   buildWecomDraftAiCatalog,
   createWecomDraftsAiService,
-  type WecomDraftsAiServiceDeps
+  type WecomDraftsAiServiceDeps,
+  type WecomMainChatModelCatalogs
 } from './wecom-drafts-ai-service'
+
+const EMPTY_MODELS_ERROR = 'Orca 当前没有可用的模型，请检查 Agent 是否已安装、登录并启用'
+
+const MAIN_CHAT_CATALOGS: WecomMainChatModelCatalogs = {
+  claude: {
+    models: [
+      { id: 'haiku', label: 'Haiku' },
+      { id: 'sonnet', label: 'Sonnet' },
+      { id: 'opus', label: 'Opus' }
+    ],
+    defaultModelId: 'sonnet'
+  }
+}
+
+function withResolvedAgent(agentId: 'claude' | 'codex' | 'grok', model: string | undefined) {
+  return {
+    sourceControlAi: {
+      ...getDefaultSourceControlAiSettings(),
+      agentId,
+      selectedModelByAgent: model ? { [agentId]: model } : {}
+    }
+  }
+}
 
 function createService(overrides: Partial<Parameters<typeof createWecomDraftsAiService>[0]> = {}) {
   return createWecomDraftsAiService({
     getSettings: () => ({}),
+    getMainChatModelCatalogs: async () => MAIN_CHAT_CATALOGS,
     prepareEnv: async () => ({ ok: true, env: { PATH: 'C:\\bin' } }),
     runGeneration: async () => ({ success: true, rawOutput: '好的，马上处理。' }),
     ...overrides
@@ -28,33 +54,19 @@ const VALID_ARGS = {
 }
 
 describe('buildWecomDraftAiCatalog', () => {
-  it('lists commit-message agents with their models and drops disabled agents', () => {
-    const catalog = buildWecomDraftAiCatalog({})
-    const claude = catalog.agents.find((agent) => agent.id === 'claude')
-    expect(claude?.models.map((model) => model.id)).toEqual(['haiku', 'sonnet', 'opus'])
-    expect(claude?.defaultModelId).toBe('sonnet')
-    expect(catalog.agents.some((agent) => agent.id === 'codex')).toBe(true)
-    expect(
-      catalog.agents
-        .find((agent) => agent.id === catalog.defaultAgentId)
-        ?.models.map((model) => model.id)
-    ).toContain(catalog.defaultModelId)
-
-    const filtered = buildWecomDraftAiCatalog({ disabledTuiAgents: ['claude'] })
-    expect(filtered.agents.some((agent) => agent.id === 'claude')).toBe(false)
-    expect(filtered.defaultAgentId).not.toBe('claude')
-  })
-
-  it('uses the main chat model catalogs verbatim and drops models a static agent cannot run', () => {
+  it('shows only agents and models the main chat can read, dropping non-chat rows and unsupported statics', () => {
     const catalog = buildWecomDraftAiCatalog(
       {},
       {
         codex: {
           models: [
             { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
-            { id: 'qwen4-local/qwen4-uncensored', label: 'qwen4-uncensored · Qwen4 local' }
+            { id: 'newapi/deepseek-search', label: 'deepseek-search · newapi' },
+            { id: 'newapi/web-search', label: 'web-search · newapi' },
+            { id: 'newapi/wan3.0-video', label: 'wan3.0-video · newapi' },
+            { id: 'newapi/Indus_G6.3-astra', label: 'Indus_G6.3-astra · newapi' }
           ],
-          defaultModelId: 'newapi/deepseek-v4.1-flash'
+          defaultModelId: 'newapi/Indus_G6.3-astra'
         },
         claude: {
           models: [{ id: 'claw', label: 'Claw', description: 'via magpie' }],
@@ -73,21 +85,93 @@ describe('buildWecomDraftAiCatalog', () => {
         }
       }
     )
+    expect(catalog.agents.map((agent) => agent.id)).toEqual(['claude', 'codex', 'grok'])
     expect(catalog.agents.find((agent) => agent.id === 'codex')).toMatchObject({
-      defaultModelId: 'newapi/deepseek-v4.1-flash',
+      defaultModelId: 'newapi/Indus_G6.3-astra',
       models: [
         { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
-        { id: 'qwen4-local/qwen4-uncensored', label: 'qwen4-uncensored · Qwen4 local' }
+        { id: 'newapi/Indus_G6.3-astra', label: 'Indus_G6.3-astra · newapi' }
       ]
     })
     expect(catalog.agents.find((agent) => agent.id === 'claude')).toMatchObject({
       defaultModelId: 'claw',
       models: [{ id: 'claw', label: 'Claw', description: 'via magpie' }]
     })
-    expect(
-      catalog.agents.find((agent) => agent.id === 'grok')?.models.map((model) => model.id)
-    ).toEqual(['grok-4.6', 'magpie/newapi/deepseek-v4.1-flash'])
+    expect(catalog.agents.find((agent) => agent.id === 'grok')).toMatchObject({
+      defaultModelId: 'grok-4.6',
+      models: [{ id: 'grok-4.6', label: 'Grok 4.6' }]
+    })
     expect(catalog.agents.some((agent) => agent.id === 'dsh')).toBe(false)
+    expect(catalog.agents.some((agent) => agent.id === 'opencode')).toBe(false)
+    expect(catalog.defaultAgentId).toBe('claude')
+    expect(catalog.defaultModelId).toBe('claw')
+  })
+
+  it('returns an empty catalog when no main chat models are readable and omits disabled agents', () => {
+    expect(buildWecomDraftAiCatalog({})).toEqual({
+      agents: [],
+      defaultAgentId: null,
+      defaultModelId: null
+    })
+
+    const filtered = buildWecomDraftAiCatalog(
+      { disabledTuiAgents: ['claude'] },
+      {
+        claude: { models: [{ id: 'claw', label: 'Claw' }], defaultModelId: 'claw' },
+        codex: {
+          models: [{ id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }],
+          defaultModelId: 'newapi/deepseek-v4.1-flash'
+        }
+      }
+    )
+    expect(filtered.agents.map((agent) => agent.id)).toEqual(['codex'])
+    expect(filtered.defaultAgentId).toBe('codex')
+    expect(filtered.defaultModelId).toBe('newapi/deepseek-v4.1-flash')
+  })
+
+  it('keeps DeepSeek V4.1 Flash selectable and prefers the configured agent for shared models', () => {
+    const catalogs: WecomMainChatModelCatalogs = {
+      codex: {
+        models: [
+          { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+          { id: 'newapi/Indus_G6.3-astra', label: 'Indus_G6.3-astra · newapi' }
+        ],
+        defaultModelId: 'newapi/Indus_G6.3-astra'
+      },
+      grok: {
+        models: [
+          { id: 'magpie/newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+          { id: 'magpie/newapi/Indus_G6.3-astra', label: 'Indus_G6.3-astra · newapi' },
+          { id: 'grok-4.6', label: 'Grok 4.6' }
+        ],
+        defaultModelId: 'magpie/newapi/deepseek-v4.1-flash'
+      }
+    }
+
+    const codex = buildWecomDraftAiCatalog(
+      withResolvedAgent('codex', 'newapi/deepseek-v4.1-flash'),
+      catalogs
+    )
+    expect(codex.defaultAgentId).toBe('codex')
+    expect(codex.defaultModelId).toBe('newapi/deepseek-v4.1-flash')
+    expect(
+      codex.agents.find((agent) => agent.id === 'codex')?.models.map((model) => model.id)
+    ).toEqual(['newapi/deepseek-v4.1-flash', 'newapi/Indus_G6.3-astra'])
+    expect(codex.agents.find((agent) => agent.id === 'grok')?.models).toEqual([
+      { id: 'grok-4.6', label: 'Grok 4.6' }
+    ])
+
+    const grok = buildWecomDraftAiCatalog(withResolvedAgent('grok', undefined), catalogs)
+    expect(grok.defaultAgentId).toBe('grok')
+    expect(grok.defaultModelId).toBe('magpie/newapi/deepseek-v4.1-flash')
+    expect(
+      grok.agents.find((agent) => agent.id === 'grok')?.models.map((model) => model.id)
+    ).toEqual(['magpie/newapi/deepseek-v4.1-flash', 'magpie/newapi/Indus_G6.3-astra', 'grok-4.6'])
+    expect(grok.agents.some((agent) => agent.id === 'codex')).toBe(false)
+    const deepseek = grok.agents
+      .flatMap((agent) => agent.models)
+      .filter((model) => model.label === 'DeepSeek V4.1 Flash · newapi')
+    expect(deepseek).toHaveLength(1)
   })
 })
 
@@ -165,12 +249,38 @@ describe('wecom draft AI suggestion', () => {
     expect(await empty.suggest(VALID_ARGS)).toEqual({
       ok: false,
       code: 'ai-unavailable',
-      error: '没有可用的 AI Agent，请先在 Orca 设置里启用一个 Agent'
+      error: EMPTY_MODELS_ERROR
     })
     expect(await empty.listCatalog()).toEqual({
       ok: true,
       data: { agents: [], defaultAgentId: null, defaultModelId: null }
     })
+    expect(runGeneration).not.toHaveBeenCalled()
+  })
+
+  it('treats an empty or failed main chat catalog read as an empty catalog', async () => {
+    const runGeneration = vi.fn(async () => ({ success: true as const, rawOutput: 'x' }))
+    const empty = createService({
+      getMainChatModelCatalogs: async () => ({}),
+      runGeneration
+    })
+    const failing = createService({
+      getMainChatModelCatalogs: async () => {
+        throw new Error('catalog unavailable')
+      },
+      runGeneration
+    })
+    for (const service of [empty, failing]) {
+      expect(await service.listCatalog()).toEqual({
+        ok: true,
+        data: { agents: [], defaultAgentId: null, defaultModelId: null }
+      })
+      expect(await service.suggest(VALID_ARGS)).toEqual({
+        ok: false,
+        code: 'ai-unavailable',
+        error: EMPTY_MODELS_ERROR
+      })
+    }
     expect(runGeneration).not.toHaveBeenCalled()
   })
 
@@ -227,12 +337,16 @@ describe('wecom draft AI suggestion', () => {
     }))
     const getMainChatModelCatalogs = vi.fn(async () => ({
       codex: {
-        models: [{ id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }],
+        models: [
+          { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+          { id: 'newapi/deepseek-search', label: 'deepseek-search · newapi' }
+        ],
         defaultModelId: 'newapi/deepseek-v4.1-flash'
       },
       grok: {
         models: [
-          { id: 'magpie/newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }
+          { id: 'magpie/newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+          { id: 'grok-4.6', label: 'Grok 4.6' }
         ],
         defaultModelId: 'magpie/newapi/deepseek-v4.1-flash'
       }
@@ -242,12 +356,22 @@ describe('wecom draft AI suggestion', () => {
     const catalog = await service.listCatalog()
     expect(catalog.ok).toBe(true)
     if (catalog.ok) {
+      expect(catalog.data).toMatchObject({
+        defaultAgentId: 'codex',
+        defaultModelId: 'newapi/deepseek-v4.1-flash'
+      })
       expect(catalog.data.agents.find((agent) => agent.id === 'codex')?.models).toEqual([
         { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }
       ])
-      expect(catalog.data.agents.find((agent) => agent.id === 'grok')?.defaultModelId).toBe(
-        'magpie/newapi/deepseek-v4.1-flash'
-      )
+      expect(catalog.data.agents.find((agent) => agent.id === 'grok')).toEqual({
+        id: 'grok',
+        label: 'Grok',
+        defaultModelId: 'grok-4.6',
+        models: [{ id: 'grok-4.6', label: 'Grok 4.6' }]
+      })
+      expect(
+        catalog.data.agents.flatMap((agent) => agent.models).map((model) => model.label)
+      ).not.toContain('deepseek-search · newapi')
     }
     await service.listCatalog()
     expect(getMainChatModelCatalogs).toHaveBeenCalled()
@@ -269,9 +393,13 @@ describe('wecom draft AI suggestion', () => {
     const grok = await service.suggest({
       ...VALID_ARGS,
       agentId: 'grok',
-      model: 'magpie/newapi/deepseek-v4.1-flash'
+      model: 'grok-4.6'
     })
     expect(grok).toMatchObject({ ok: true, data: { agentId: 'grok', agentLabel: 'Grok' } })
+    expect(runGeneration.mock.calls[1]?.[0]?.params).toMatchObject({
+      agentId: 'grok',
+      model: 'grok-4.6'
+    })
 
     const unavailable = await service.suggest({
       ...VALID_ARGS,

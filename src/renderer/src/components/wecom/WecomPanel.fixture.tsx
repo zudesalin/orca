@@ -19,6 +19,11 @@ import { useMeasuredWidth } from '../right-sidebar/layout/right-sidebar-measured
 import { RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING } from '../right-sidebar/layout/right-sidebar-titlebar-drag-regions'
 import { getWecomActivityItem } from './wecom-activity-item'
 import { defaultWecomReplyPresets } from './wecom-ai-settings'
+import {
+  DEFAULT_MODEL_REF,
+  EMPTY_AI_CATALOG,
+  SAMPLE_AI_CATALOG
+} from './wecom-panel-fixture-catalog'
 import { useWecomDraftsStore } from './wecom-drafts-store'
 import WecomPanel from './WecomPanel'
 import { WecomSentReplyCard } from './WecomSentReplyCard'
@@ -108,42 +113,18 @@ const SAMPLE_SENT_REPLIES: WecomSentReply[] = [
   }
 ]
 
-const SAMPLE_AI_CATALOG: WecomDraftAiCatalog = {
-  agents: [
-    {
-      id: 'claude',
-      label: 'Claude',
-      defaultModelId: 'claude-sonnet-4-5',
-      models: [
-        { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', description: '快速响应' },
-        { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: '均衡' },
-        { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', description: '最强推理' }
-      ]
-    },
-    {
-      id: 'codex',
-      label: 'Codex',
-      defaultModelId: 'gpt-5.6-terra',
-      models: [
-        { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-        { id: 'gpt-5.4-mini', label: 'GPT-5.4 Mini', description: '轻量' }
-      ]
-    }
-  ],
-  defaultAgentId: 'claude',
-  defaultModelId: 'claude-sonnet-4-5'
-}
-
-const DEFAULT_MODEL_REF = { agentId: 'claude', modelId: 'claude-sonnet-4-5' }
-
 function seedWecomPanel({
   list,
   selectedConversationKey = null,
-  listResult
+  listResult,
+  aiCatalog = SAMPLE_AI_CATALOG,
+  selectedAiModel = DEFAULT_MODEL_REF
 }: {
   list: WecomDraftList
   selectedConversationKey?: string | null
   listResult?: WecomDraftsResult<WecomDraftList>
+  aiCatalog?: WecomDraftAiCatalog
+  selectedAiModel?: { agentId: string; modelId: string } | null
 }): void {
   const result = listResult ?? { ok: true, data: list }
   const succeed = async (): Promise<WecomDraftsResult<null>> => ({ ok: true, data: null })
@@ -158,7 +139,7 @@ function seedWecomPanel({
         : { ok: false, code: 'service-error', error: '取不到图片（404）' },
     aiCatalog: async (): Promise<WecomDraftsResult<WecomDraftAiCatalog>> => ({
       ok: true,
-      data: SAMPLE_AI_CATALOG
+      data: aiCatalog
     }),
     suggest: async (
       args: WecomDraftAiSuggestArgs
@@ -168,8 +149,7 @@ function seedWecomPanel({
         text: `已按「${args.presetName}」用 ${args.model} 生成：好的，我核对后回复你。`,
         agentId: args.agentId,
         agentLabel:
-          SAMPLE_AI_CATALOG.agents.find((agent) => agent.id === args.agentId)?.label ??
-          args.agentId,
+          aiCatalog.agents.find((agent) => agent.id === args.agentId)?.label ?? args.agentId,
         model: args.model,
         elapsedMs: 42
       }
@@ -192,12 +172,12 @@ function seedWecomPanel({
     sendingDraftIds: {},
     suggestingDraftIds: {},
     draftImagesByDraftId: {},
-    aiCatalog: SAMPLE_AI_CATALOG,
+    aiCatalog,
     aiCatalogError: null,
     isLoadingAiCatalog: false,
     replyPresets: defaultWecomReplyPresets(),
     selectedPresetId: 'default',
-    selectedAiModel: DEFAULT_MODEL_REF
+    selectedAiModel
   })
 }
 
@@ -290,6 +270,35 @@ export const generatedSuggestion = defineFixture({
     await wait(200)
     findButtonByText(frame, 'AI 生成回复')?.click()
     await wait(500)
+  }
+})
+
+export const modelMenu = defineFixture({
+  width: 640,
+  setup: () => seedWecomPanel({ list: PENDING, selectedConversationKey: 'conversation-zhang' }),
+  render: () => <PanelFrame width={640} />,
+  interact: async (frame) => {
+    await wait(200)
+    const trigger = frame.querySelector<HTMLButtonElement>('button[aria-label="模型"]')
+    trigger?.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+    )
+    await wait(400)
+  }
+})
+
+export const modelsUnavailable = defineFixture({
+  width: 350,
+  setup: () =>
+    seedWecomPanel({
+      list: PENDING,
+      selectedConversationKey: 'conversation-zhang',
+      aiCatalog: EMPTY_AI_CATALOG,
+      selectedAiModel: null
+    }),
+  render: () => <PanelFrame width={350} />,
+  interact: async () => {
+    await wait(200)
   }
 })
 

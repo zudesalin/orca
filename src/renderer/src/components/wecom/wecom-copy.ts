@@ -49,7 +49,8 @@ export const WECOM_COPY = {
   modelLabel: '模型',
   modelPlaceholder: '选择模型',
   modelsLoading: '正在加载模型…',
-  modelsUnavailable: 'Orca 里没有可用的 AI Agent，请先在设置里启用并配置模型',
+  modelsUnavailable: '没有可用的模型',
+  modelsUnavailableHint: 'Orca 当前没有可用的模型，请检查 Agent 是否已安装、登录并启用',
   modelsLoadFailed: (reason: string): string => `读取模型列表失败：${reason}`,
   generateNeedsModel: '请先选择用于生成回复的模型',
   suggestionReady: (agentLabel: string, modelLabel: string): string =>
