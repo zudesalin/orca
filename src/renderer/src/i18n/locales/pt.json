@@ -25518,7 +25518,12 @@
         "percentLabel": "Contexto: {{percent}}% usado",
         "title": "Contexto",
         "estimated": "Estimado a partir da última resposta.",
-        "deferredNote": "Carregado sob demanda. Não conta no total usado."
+        "deferredNote": "Carregado sob demanda. Não conta no total usado.",
+        "compact": "Compactar contexto",
+        "compactHint": "Resuma esta conversa para liberar espaço no contexto. Você também pode clicar duas vezes no anel.",
+        "noActiveSession": "Nenhuma sessão de chat ativa para compactar.",
+        "compactUnsupported": "Este agente não consegue compactar a conversa.",
+        "compactWhileSending": "Aguarde o envio da mensagem atual terminar e depois compacte."
       },
       "contextMenu": {
         "copyOrcaSessionId": "Copiar ID de sessão do Orca",

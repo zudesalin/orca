@@ -60,6 +60,8 @@ export type NativeChatStructuredComposerTransport = {
   acceptsImages?: boolean
   /** The session's context usage; null until the journal can state it. */
   contextUsage?: StructuredAgentContextUsage | null
+  /** A compaction turn or host activity is running, so a manual compact waits. */
+  contextCompacting?: boolean
   /** The agent's guess at the next prompt, absent while a queued message will be sent next. */
   promptSuggestion?: AgentSessionPromptSuggestion | null
   /** Presentation owner of a staged composer; its transport and attachments remain local. */

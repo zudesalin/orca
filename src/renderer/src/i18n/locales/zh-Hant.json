@@ -24190,7 +24190,12 @@
         "percentLabel": "已使用 {{percent}}% 的上下文",
         "title": "上下文",
         "estimated": "根據上一次回應的估算值。",
-        "deferredNote": "按需載入，不計入已用總量。"
+        "deferredNote": "按需載入，不計入已用總量。",
+        "compact": "壓縮上下文",
+        "compactHint": "總結目前對話以釋放上下文空間。也可以按兩下用量環來壓縮。",
+        "noActiveSession": "目前沒有可壓縮的作用中聊天工作階段。",
+        "compactUnsupported": "此 agent 不支援壓縮對話。",
+        "compactWhileSending": "請等待目前訊息傳送完成後再壓縮。"
       },
       "contextMenu": {
         "copyOrcaSessionId": "複製 Orca 工作階段 ID",
