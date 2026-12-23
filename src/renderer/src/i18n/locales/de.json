@@ -24200,7 +24200,12 @@
         "percentLabel": "Kontext zu {{percent}} % genutzt",
         "title": "Kontext",
         "estimated": "Anhand der letzten Antwort geschätzt.",
-        "deferredNote": "Bei Bedarf geladen. Nicht in der Nutzung enthalten."
+        "deferredNote": "Bei Bedarf geladen. Nicht in der Nutzung enthalten.",
+        "compact": "Kontext komprimieren",
+        "compactHint": "Fasst diese Unterhaltung zusammen, um Kontextplatz zu schaffen. Doppelklicke auch auf den Ring, um dies zu tun.",
+        "noActiveSession": "Keine aktive Chat-Sitzung zum Komprimieren.",
+        "compactUnsupported": "Dieser Agent kann die Unterhaltung nicht komprimieren.",
+        "compactWhileSending": "Warte, bis die aktuelle Nachricht gesendet wurde, und komprimiere dann."
       },
       "contextMenu": {
         "copyOrcaSessionId": "Orca-Sitzungs-ID kopieren",

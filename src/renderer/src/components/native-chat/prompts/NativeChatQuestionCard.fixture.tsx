@@ -34,6 +34,7 @@ function QuestionControls({
       }}
     >
       <NativeChatContextUsageRing
+        compaction={{ onCompact: () => {} }}
         usage={{
           usedTokens: 42_000,
           windowTokens: 200_000,

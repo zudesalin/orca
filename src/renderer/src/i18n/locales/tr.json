@@ -24200,7 +24200,12 @@
         "percentLabel": "Bağlamın %{{percent}} kadarı kullanıldı",
         "title": "Bağlam",
         "estimated": "Son yanıta göre tahmin edilmiştir.",
-        "deferredNote": "İhtiyaç olduğunda yüklenir. Kullanılan toplama dahil değildir."
+        "deferredNote": "İhtiyaç olduğunda yüklenir. Kullanılan toplama dahil değildir.",
+        "compact": "Bağlamı sıkıştır",
+        "compactHint": "Bağlam alanı açmak için bu konuşmayı özetler. Bunu yapmak için halkaya da çift tıklayabilirsiniz.",
+        "noActiveSession": "Sıkıştırılacak etkin bir sohbet oturumu yok.",
+        "compactUnsupported": "Bu ajan konuşmayı sıkıştıramaz.",
+        "compactWhileSending": "Önce geçerli iletinin gönderilmesini bekleyin, ardından sıkıştırın."
       },
       "contextMenu": {
         "copyOrcaSessionId": "Orca Oturum Kimliğini Kopyala",

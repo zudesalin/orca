@@ -22977,7 +22977,12 @@
         "title": "上下文",
         "estimated": "根据上一次响应的估算值",
         "deferredNote": "按需加载，不计入已用总量",
-        "percentLabel": "上下文已用 {{percent}}%"
+        "percentLabel": "上下文已用 {{percent}}%",
+        "compact": "压缩上下文",
+        "compactHint": "总结当前对话以释放上下文空间。也可以双击用量环来压缩。",
+        "noActiveSession": "当前没有可压缩的活动聊天会话。",
+        "compactUnsupported": "此 agent 不支持压缩对话。",
+        "compactWhileSending": "请等待当前消息发送完成后再压缩。"
       },
       "dismissDeliveryNotice": "关闭",
       "addSelectionToChat": "添加到聊天",

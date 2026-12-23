@@ -25,7 +25,7 @@ import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButt
 import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
-import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
+import type { NativeChatContextCardState } from '../../usage/use-native-chat-context-card'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
@@ -70,7 +70,7 @@ export type NativeChatComposerActionsProps = {
   /** Present while the composer is in goal mode; the chip calls it to leave. */
   onExitGoalMode?: () => void
   /** Absent until the session has reported or the transcript can estimate. */
-  contextUsage?: NativeChatContextUsageSummary | null
+  contextCard?: NativeChatContextCardState | null
   /** The chat's agent, whose permission modes the picker describes. */
   agent?: string
   /** A launch prompt: dictation is its only control; launching is the panel's. */
@@ -107,7 +107,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   sessionOptionsPickerRequest,
   harnessSwitch,
   onExitGoalMode,
-  contextUsage,
+  contextCard,
   focusComposer,
   agent,
   launchPrompt = false
@@ -284,12 +284,17 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
         />
       )
     },
-    ...(contextUsage
+    ...(contextCard
       ? [
           {
             id: 'context',
             priority: 0,
-            content: <NativeChatContextUsageRing usage={contextUsage} />
+            content: (
+              <NativeChatContextUsageRing
+                usage={contextCard.usage}
+                compaction={contextCard.compaction}
+              />
+            )
           }
         ]
       : []),

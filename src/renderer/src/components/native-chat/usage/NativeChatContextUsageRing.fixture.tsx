@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { summarizeContextUsage } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
 import { NativeChatContextUsageRing } from './NativeChatContextUsageRing'
@@ -19,15 +21,83 @@ const usage = summarizeContextUsage({
   ]
 })
 
+const percentOnlyUsage = summarizeContextUsage({
+  usedTokens: null,
+  windowTokens: null,
+  percentage: 37,
+  estimated: false,
+  categories: []
+})
+
+const compactedUsage = summarizeContextUsage({
+  usedTokens: 159_600,
+  windowTokens: 1_000_000,
+  percentage: 15,
+  estimated: true,
+  categories: [{ name: 'Messages', tokens: 150_000 }]
+})
+
+const noop = (): void => {}
+const readyCompaction = { onCompact: noop }
+
+const settle = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+
+function ringIn(frame: HTMLElement): HTMLButtonElement {
+  const ring = frame.querySelector<HTMLButtonElement>('button[data-native-chat-context-usage]')
+  if (!ring) {
+    throw new Error('Context usage ring is missing.')
+  }
+  return ring
+}
+
+function popoverContent(): HTMLElement {
+  const content = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
+  if (!content) {
+    throw new Error('Context usage popover did not open.')
+  }
+  return content
+}
+
+function compactProbeWith(
+  compaction: {
+    compacting?: boolean
+    unavailableReason?: string
+  },
+  onCompact?: () => void
+): React.JSX.Element {
+  function Probe(): React.JSX.Element {
+    const count = useRef(0)
+    const probe = useRef<HTMLOutputElement>(null)
+    return (
+      <>
+        <NativeChatContextUsageRing
+          usage={compactedUsage}
+          compaction={{
+            ...compaction,
+            onCompact: () => {
+              count.current += 1
+              probe.current?.setAttribute('data-compact-count', String(count.current))
+              onCompact?.()
+            }
+          }}
+        />
+        <output ref={probe} data-compact-count="0" hidden />
+      </>
+    )
+  }
+  return <Probe />
+}
+
 export const deferredTools = defineFixture({
   width: 360,
   render: () => (
     <div className="flex h-96 items-end justify-end bg-background p-4">
-      <NativeChatContextUsageRing usage={usage} />
+      <NativeChatContextUsageRing usage={usage} compaction={readyCompaction} />
     </div>
   ),
   interact: (frame) => {
-    frame.querySelector<HTMLButtonElement>('button[data-native-chat-context-usage]')?.click()
+    ringIn(frame).click()
   }
 })
 
@@ -35,18 +105,107 @@ export const percentOnly = defineFixture({
   width: 360,
   render: () => (
     <div className="flex h-40 items-end justify-end bg-background p-4">
-      <NativeChatContextUsageRing
-        usage={summarizeContextUsage({
-          usedTokens: null,
-          windowTokens: null,
-          percentage: 37,
-          estimated: false,
-          categories: []
-        })}
-      />
+      <NativeChatContextUsageRing usage={percentOnlyUsage} compaction={readyCompaction} />
     </div>
   ),
   interact: (frame) => {
-    frame.querySelector<HTMLButtonElement>('button[data-native-chat-context-usage]')?.click()
+    ringIn(frame).click()
+  }
+})
+
+export const compacting = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-72 items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing
+        usage={compactedUsage}
+        compaction={{ compacting: true, onCompact: noop }}
+      />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const button = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-compact]'
+    )
+    if (!button?.disabled || button.dataset.nativeChatContextCompact !== 'busy') {
+      throw new Error('Compacting state did not disable the compact button.')
+    }
+  }
+})
+
+function UnavailableRing(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <NativeChatContextUsageRing
+      usage={compactedUsage}
+      compaction={{
+        unavailableReason: t(
+          'components.native-chat.contextUsage.compactUnsupported',
+          "This agent can't compact the conversation."
+        ),
+        onCompact: noop
+      }}
+    />
+  )
+}
+
+export const unavailable = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-72 items-end justify-end bg-background p-4">
+      <UnavailableRing />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const button = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-compact]'
+    )
+    if (!button?.disabled || button.dataset.nativeChatContextCompact !== 'unavailable') {
+      throw new Error('Unavailable state did not disable the compact button.')
+    }
+  }
+})
+
+export const singleClickOpensOnly = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-72 items-end justify-end bg-background p-4">{compactProbeWith({})}</div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const count = frame.querySelector('[data-compact-count]')?.getAttribute('data-compact-count')
+    if (count !== '0') {
+      throw new Error(`A single click compacted ${count} times.`)
+    }
+    const button = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-compact]'
+    )
+    if (!button || button.disabled || button.dataset.nativeChatContextCompact !== 'ready') {
+      throw new Error('The ready compact button is missing or disabled.')
+    }
+  }
+})
+
+export const doubleClickCompacts = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-72 items-end justify-end bg-background p-4">{compactProbeWith({})}</div>
+  ),
+  interact: async (frame) => {
+    const ring = ringIn(frame)
+    ring.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+    ring.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }))
+    ring.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }))
+    await settle()
+    const count = frame.querySelector('[data-compact-count]')?.getAttribute('data-compact-count')
+    if (count !== '1') {
+      throw new Error(`A double-click compacted ${count} times.`)
+    }
+    popoverContent()
   }
 })

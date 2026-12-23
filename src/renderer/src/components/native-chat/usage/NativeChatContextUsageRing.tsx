@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Loader2, Minimize2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,6 +11,7 @@ import {
   keyContextUsageRows,
   type NativeChatContextUsageSummary
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
+import type { NativeChatContextCompactionControl } from './native-chat-context-compaction'
 
 const RING_SIZE = 16
 const RING_STROKE = 2
@@ -92,15 +95,32 @@ function ContextUsageRowList({
   )
 }
 
+export type NativeChatContextUsageRingProps = {
+  usage: NativeChatContextUsageSummary
+  compaction: NativeChatContextCompactionControl
+}
+
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
-  usage
-}: {
-  usage: NativeChatContextUsageSummary
-}): React.JSX.Element {
+  usage,
+  compaction
+}: NativeChatContextUsageRingProps): React.JSX.Element {
   const t = useTranslate()
+  const hintId = useId()
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
   const percent = String(Math.round(usage.percentage * 10) / 10)
+  const busy = compaction.pending === true || compaction.compacting === true
+  const blocked =
+    compaction.unavailableReason && compaction.unavailableReason.length > 0
+      ? compaction.unavailableReason
+      : null
+  const compactDisabled = busy || blocked !== null
+  const compactHint =
+    blocked ??
+    t(
+      'components.native-chat.contextUsage.compactHint',
+      'Summarize this conversation to free up context space. Double-click the ring to do this too.'
+    )
   const label = tokens
     ? t(
         'components.native-chat.contextUsage.label',
@@ -148,6 +168,14 @@ export function NativeChatContextUsageRing({
               // Open, never toggle: a hover already opened it, and a click must not close it.
               event.preventDefault()
               setOpen(true)
+            }}
+            onDoubleClick={(event) => {
+              // The two clicks before this only open the card; compact once here.
+              event.preventDefault()
+              setOpen(true)
+              if (!compactDisabled) {
+                compaction.onCompact()
+              }
             }}
           >
             <svg
@@ -220,6 +248,42 @@ export function NativeChatContextUsageRing({
                 )}
               </p>
             ) : null}
+            <div className="mt-3 border-t border-border pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                data-native-chat-context-compact={
+                  busy ? 'busy' : blocked !== null ? 'unavailable' : 'ready'
+                }
+                aria-describedby={busy ? undefined : hintId}
+                aria-busy={busy || undefined}
+                disabled={compactDisabled}
+                // Keep the composer's caret in place, as the ring does when it opens the card.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  event.preventDefault()
+                  compaction.onCompact()
+                }}
+              >
+                {busy ? (
+                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                ) : (
+                  <Minimize2 aria-hidden="true" className="size-3.5" />
+                )}
+                <span>
+                  {busy
+                    ? t('components.native-chat.status.compacting', 'Compacting context…')
+                    : t('components.native-chat.contextUsage.compact', 'Compact context')}
+                </span>
+              </Button>
+              {busy ? null : (
+                <p id={hintId} className="mt-1.5 text-2xs text-muted-foreground">
+                  {compactHint}
+                </p>
+              )}
+            </div>
           </div>
         </PopoverContent>
       </Popover>

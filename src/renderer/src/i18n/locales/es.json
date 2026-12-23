@@ -23030,7 +23030,12 @@
         "percentLabel": "Contexto utilizado: {{percent}} %",
         "title": "Contexto",
         "estimated": "Estimado a partir de la última respuesta.",
-        "deferredNote": "Se cargan cuando se necesitan. No cuentan en el total usado."
+        "deferredNote": "Se cargan cuando se necesitan. No cuentan en el total usado.",
+        "compact": "Compactar contexto",
+        "compactHint": "Resume esta conversación para liberar espacio de contexto. También puedes hacer doble clic en el anillo.",
+        "noActiveSession": "No hay ninguna sesión de chat activa para compactar.",
+        "compactUnsupported": "Este agente no puede compactar la conversación.",
+        "compactWhileSending": "Espera a que termine de enviarse el mensaje actual y luego compacta."
       },
       "dismissDeliveryNotice": "Descartar",
       "editDeliveryNotice": "Editar",

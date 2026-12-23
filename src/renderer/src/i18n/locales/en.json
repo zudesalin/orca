@@ -24230,7 +24230,12 @@
         "percentLabel": "Context {{percent}}% used",
         "title": "Context",
         "estimated": "Estimated from the last response.",
-        "deferredNote": "Loaded on demand. Not counted in the used total."
+        "deferredNote": "Loaded on demand. Not counted in the used total.",
+        "compact": "Compact context",
+        "compactHint": "Summarize this conversation to free up context space. Double-click the ring to do this too.",
+        "noActiveSession": "No active chat session to compact.",
+        "compactUnsupported": "This agent can't compact the conversation.",
+        "compactWhileSending": "Wait for the current message to finish sending, then compact."
       },
       "contextMenu": {
         "copyOrcaSessionId": "Copy Orca Session ID",

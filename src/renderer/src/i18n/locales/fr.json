@@ -24038,7 +24038,12 @@
         "percentLabel": "Contexte utilisé à {{percent}} %",
         "title": "Contexte",
         "estimated": "Estimation basée sur la dernière réponse.",
-        "deferredNote": "Chargé à la demande. Non compté dans le total utilisé."
+        "deferredNote": "Chargé à la demande. Non compté dans le total utilisé.",
+        "compact": "Compacter le contexte",
+        "compactHint": "Résume cette conversation pour libérer de l’espace de contexte. Double-cliquez aussi sur l’anneau pour le faire.",
+        "noActiveSession": "Aucune session de chat active à compacter.",
+        "compactUnsupported": "Cet agent ne peut pas compacter la conversation.",
+        "compactWhileSending": "Attendez la fin de l’envoi du message actuel, puis compactez."
       },
       "dismissDeliveryNotice": "Ignorer",
       "editDeliveryNotice": "Modifier",

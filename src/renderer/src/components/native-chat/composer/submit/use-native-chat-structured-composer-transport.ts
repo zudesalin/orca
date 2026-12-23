@@ -4,6 +4,8 @@ import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-c
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { dispatchStructuredAgentSessionComposerCommand } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
+import { isStructuredAgentSessionCommandTurnId } from '../../../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
+import { NATIVE_CHAT_COMPACTING_ACTIVITY } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import { localizeStructuredComposerOutcome } from '@/components/native-chat/composer/submit/structured-composer-command-error-text'
 import {
   structuredAgentAcceptsImages,
@@ -143,6 +145,9 @@ export function useNativeChatStructuredComposerTransport(args: {
   )
   return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
+    const contextCompacting =
+      (controller.turnId != null && isStructuredAgentSessionCommandTurnId(controller.turnId)) ||
+      controller.turnActivity?.text === NATIVE_CHAT_COMPACTING_ACTIVITY
     const mcpPanel = managesMcp
       ? { ...mcpTray, agent: props.agent, agentLabel: structuredAgentLabel(props.agent) }
       : undefined
@@ -248,6 +253,7 @@ export function useNativeChatStructuredComposerTransport(args: {
       commandsChecking: controller.commandsChecking,
       acceptsImages,
       contextUsage: controller.contextUsage,
+      contextCompacting,
       promptSuggestion: showsPromptSuggestions ? controller.promptSuggestion : null,
       worktreeId,
       onError,
