@@ -1190,6 +1190,7 @@
     "orchestration.workerShow",
     "orchestration.workerStop",
     "orchestration.workerTranscript",
+    "orchestration.workerWorkspaceActivity",
     "pairedServerAsks.decide",
     "pairedServerAsks.list",
     "pairedServerAsks.servers",

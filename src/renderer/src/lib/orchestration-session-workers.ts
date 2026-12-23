@@ -10,6 +10,7 @@ import {
   type OrchestrationSessionWorker,
   type OrchestrationSessionWorkersResult
 } from '../../../shared/orchestration-session-workers'
+import { scheduleBotWorkerTabReconcile } from './workspace/activation/bot-worker-tab-reconcile'
 
 const POLL_MS = 3_000
 const NO_WORKERS: readonly OrchestrationSessionWorker[] = []
@@ -209,6 +210,7 @@ export function noteOrchestrationSessionWorkersChanged(
   environmentId: string | null,
   sessionId: string
 ): void {
+  scheduleBotWorkerTabReconcile()
   const feed = feeds.get(`${environmentId ?? 'local'}:${sessionId}`)
   if (feed && feed.listeners.size > 0) {
     void readFeed(feed)

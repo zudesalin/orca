@@ -5,6 +5,17 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import { getWorktreeHostIdentity } from '../../../../../shared/worktree/host-qualified-identity'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './folder-workspace-activation'
 import { openBotWorkerInHomeTab } from './bot-worker-home-tab'
+import {
+  installBotWorkerTabReconcile,
+  scheduleBotWorkerTabReconcile
+} from './bot-worker-tab-reconcile'
+
+export function installBotWorkerTabLifecycle(
+  unsubs: (() => void)[],
+  disposeQueue: () => void
+): void {
+  unsubs.push(installBotWorkerTabReconcile(), disposeQueue)
+}
 
 /** Host-qualified identities visible before a refresh; null until the repo has loaded once. */
 export type BotWorkerTabBaseline = { repoId: string; before: ReadonlySet<string> } | null
@@ -27,16 +38,16 @@ export function openBotWorkerTabsAfterRefresh(
   renamed?: { oldWorktreeId: string; newWorktreeId: string },
   executionHostId?: ExecutionHostId
 ): void {
-  if (!baseline) {
-    return
+  if (baseline) {
+    openCreatedBotWorkerTabs({
+      state: useAppStore.getState(),
+      repoId: baseline.repoId,
+      before: baseline.before,
+      ...(renamed ? { renamed } : {}),
+      ...(executionHostId ? { executionHostId } : {})
+    })
   }
-  openCreatedBotWorkerTabs({
-    state: useAppStore.getState(),
-    repoId: baseline.repoId,
-    before: baseline.before,
-    ...(renamed ? { renamed } : {}),
-    ...(executionHostId ? { executionHostId } : {})
-  })
+  scheduleBotWorkerTabReconcile()
 }
 
 export type OpenCreatedBotWorkerTabsArgs = {
@@ -72,7 +83,8 @@ export function openCreatedBotWorkerTabs({
         ...(executionHostId ? { executionHostId } : {}),
         providesInitialSurface: true,
         fromOwnerRouting: true,
-        notifyHostRuntime: false
+        notifyHostRuntime: false,
+        autoOpened: true
       },
       activateAndRevealFolderWorkspaceWithOutcome
     )

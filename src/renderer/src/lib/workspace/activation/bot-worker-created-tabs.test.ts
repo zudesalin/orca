@@ -30,7 +30,10 @@ const mocks = vi.hoisted(() => ({
   openThroughOwner: vi.fn()
 }))
 
-vi.mock('@/lib/bot-catalog-snapshot', () => ({ readBots: () => catalog.bots }))
+vi.mock('@/lib/bot-catalog-snapshot', () => ({
+  readBots: () => catalog.bots,
+  subscribeToBotChanges: () => () => {}
+}))
 vi.mock('@/lib/bot-group-catalog-snapshot', () => ({ readBotGroups: () => catalog.groups }))
 vi.mock('@/runtime/workspace-layout/intents/layout-owner-content-tab-open', () => ({
   openContentTabThroughLayoutOwner: mocks.openThroughOwner
