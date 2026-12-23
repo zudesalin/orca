@@ -2,6 +2,7 @@ import { loadOrchestrationDbClass } from '../db/orchestration-db-class'
 import type { OrchestrationEnvironmentTransport } from './environment-transport'
 import type { FederationRuntime } from './federation-runtime'
 import type { RuntimeOrchestrationFederation } from './runtime-orchestration-federation'
+import { attachRuntimeComputerSync } from '../../computer-sync/runtime-computer-sync'
 
 export class LazyRuntimeOrchestrationFederation {
   private instance: RuntimeOrchestrationFederation | null = null
@@ -11,7 +12,9 @@ export class LazyRuntimeOrchestrationFederation {
   constructor(
     private readonly runtime: FederationRuntime,
     private readonly transport: OrchestrationEnvironmentTransport | null
-  ) {}
+  ) {
+    attachRuntimeComputerSync(this.runtime, this.transport)
+  }
 
   private load(): Promise<RuntimeOrchestrationFederation> {
     if (this.instance) {
