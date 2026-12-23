@@ -271,5 +271,9 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   group(
     ['ui.', 'settings.'],
     async () => (await import('./client-state/client-ui')).CLIENT_UI_METHODS
+  ),
+  group(
+    ['computerSync.'],
+    async () => (await import('./client-state/computer-sync-ui-methods')).COMPUTER_SYNC_UI_METHODS
   )
 ]

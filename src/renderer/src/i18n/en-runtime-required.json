@@ -3687,7 +3687,7 @@
       "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
     },
     "bots": {
-      "agentModelDescription": "Applies to bot chats and automations. Existing main update on the next message.",
+      "agentModelDescription": "Applies to bot chats and automations. Existing main chats update on the next message.",
       "connectorRequests": "{{count}} requests",
       "connectorRequests_one": "{{count}} request",
       "connectorRequests_other": "{{count}} requests",
@@ -3716,7 +3716,7 @@
         "tidyUp": "Tidy-up · Undo puts back all of its MEMORY.md changes",
         "undo": "Undo"
       },
-      "permissionsDescription": "Applies to new chats and existing main.",
+      "permissionsDescription": "Applies to new chats and existing main chats.",
       "skills": {
         "count_one": "{{count}} skill",
         "count_other": "{{count}} skills"
