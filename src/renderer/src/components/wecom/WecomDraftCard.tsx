@@ -1,6 +1,6 @@
 // The unanswered messages from one person with their AI-drafted reply: editable, then sent to WeChat.
 import { useRef, useState } from 'react'
-import { ImagePlus, Loader2, Settings2, Sparkles, X } from 'lucide-react'
+import { Check, Copy, ImagePlus, Loader2, Settings2, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -93,10 +93,10 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
     <section className="mb-4 flex flex-col gap-2" data-wecom-draft={draft.id}>
       <WecomReceivedMessages messages={draft.messages} />
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5">
-        <div className="text-2xs text-muted-foreground">{WECOM_COPY.replyHeading}</div>
         <Textarea
           aria-label={WECOM_COPY.replyField}
-          className="min-h-24 resize-y"
+          placeholder={WECOM_COPY.replyPlaceholder}
+          className="min-h-20 resize-y"
           value={editedText ?? draft.draft}
           onFocus={() => beginWecomDraftEdit(draft.id)}
           onChange={(event) => changeWecomDraftText(draft.id, event.target.value)}
@@ -126,11 +126,11 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
             ))}
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Select value={selectedPreset?.id} onValueChange={selectWecomReplyPreset}>
             <SelectTrigger
               size="xs"
-              className="min-w-0 flex-1"
+              className="min-w-0 flex-1 basis-28"
               aria-label={WECOM_COPY.aiPresetLabel}
             >
               <SelectValue placeholder={WECOM_COPY.presetPlaceholder} />
@@ -145,16 +145,14 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
           </Select>
           <Button
             type="button"
-            size="xs"
-            variant="outline"
+            size="icon-xs"
+            variant="ghost-muted"
+            aria-label={WECOM_COPY.managePresets}
+            title={WECOM_COPY.managePresets}
             onClick={() => setIsPresetManagerOpen(true)}
           >
             <Settings2 />
-            {WECOM_COPY.managePresets}
           </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-          <span className="shrink-0 text-2xs text-muted-foreground">{WECOM_COPY.modelLabel}</span>
           <Select
             value={modelValue || undefined}
             onValueChange={selectWecomAiModel}
@@ -166,13 +164,20 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
           >
             <SelectTrigger
               size="xs"
-              className="min-w-0 flex-1"
+              className="min-w-0 flex-1 basis-36"
               aria-label={WECOM_COPY.modelLabel}
-              disabled={isLoadingAiCatalog && aiCatalog === null}
+              disabled={
+                (isLoadingAiCatalog && aiCatalog === null) ||
+                (aiCatalog !== null && aiCatalog.agents.length === 0)
+              }
             >
               <SelectValue
                 placeholder={
-                  aiCatalog === null ? WECOM_COPY.modelsLoading : WECOM_COPY.modelPlaceholder
+                  aiCatalog === null
+                    ? WECOM_COPY.modelsLoading
+                    : aiCatalog.agents.length === 0
+                      ? WECOM_COPY.modelsUnavailable
+                      : WECOM_COPY.modelPlaceholder
                 }
               />
             </SelectTrigger>
@@ -196,6 +201,7 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
           <Button
             type="button"
             size="xs"
+            variant="outline"
             disabled={isSuggesting || generateDisabledReason !== undefined}
             title={generateDisabledReason}
             onClick={() => void suggestWecomDraft(draft.id)}
@@ -208,33 +214,51 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
           <div className="text-2xs text-destructive" role="alert">
             {WECOM_COPY.modelsLoadFailed(aiCatalogError)}
           </div>
-        ) : aiCatalog !== null && aiCatalog.agents.length === 0 ? (
-          <div className="text-2xs text-muted-foreground">{WECOM_COPY.modelsUnavailable}</div>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="xs" onClick={() => void copyWecomDraft(draft.id)}>
-            {WECOM_COPY.copy}
-          </Button>
+        <div className="flex items-center gap-1.5">
           <Button
             type="button"
-            size="xs"
-            variant="outline"
+            size="sm"
+            className="min-w-0 flex-1"
             disabled={!isSendToWecomEnabled || isSending || isSuggesting}
             title={
               isSendToWecomEnabled ? WECOM_COPY.sendTo(senderName) : WECOM_COPY.sendUnavailable
             }
             onClick={() => void sendWecomDraft(draft.id)}
           >
-            {WECOM_COPY.send}
+            {isSending ? WECOM_COPY.sending : WECOM_COPY.send}
           </Button>
           <Button
             type="button"
-            size="xs"
+            size="icon-sm"
             variant="outline"
+            aria-label={WECOM_COPY.imageAttach}
+            title={WECOM_COPY.imageAttach}
+            disabled={isSending || isSuggesting}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <ImagePlus />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            aria-label={WECOM_COPY.copy}
+            title={WECOM_COPY.copy}
+            onClick={() => void copyWecomDraft(draft.id)}
+          >
+            <Copy />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            aria-label={WECOM_COPY.markDone}
+            title={WECOM_COPY.markDone}
             disabled={isSending || isSuggesting}
             onClick={() => void markWecomDraftDone(draft.id)}
           >
-            {WECOM_COPY.markDone}
+            <Check />
           </Button>
           <input
             ref={fileInputRef}
@@ -249,22 +273,15 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
               })
             }}
           />
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
+        </div>
+        {note?.text ? (
+          <div
+            className={cn('text-2xs', NOTE_TONE_CLASS[note.tone])}
+            role={note.tone === 'danger' ? 'alert' : 'status'}
           >
-            <ImagePlus />
-            {WECOM_COPY.imageAttach}
-          </Button>
-        </div>
-        <div
-          className={cn('min-h-4 text-2xs', NOTE_TONE_CLASS[note?.tone ?? 'neutral'])}
-          role="status"
-        >
-          {note?.text}
-        </div>
+            {note.text}
+          </div>
+        ) : null}
       </div>
       <WecomPresetManagerDialog open={isPresetManagerOpen} onOpenChange={setIsPresetManagerOpen} />
     </section>

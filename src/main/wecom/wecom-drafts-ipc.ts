@@ -5,6 +5,7 @@ import type { SourceControlAiSettingsInput } from '../../shared/source-control/a
 import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/execution/commit-message-agent-environment'
 import { createWecomDraftsAiService, type WecomDraftsAiService } from './wecom-drafts-ai-service'
 import { createWecomDraftsService, type WecomDraftsService } from './wecom-drafts-service'
+import { readWecomMainChatModelCatalogs } from './wecom-main-chat-models'
 
 export type WecomDraftsHandlerOptions = {
   getSettings?: () => SourceControlAiSettingsInput
@@ -22,7 +23,8 @@ export function registerWecomDraftsHandlers(
     options.aiService ??
     createWecomDraftsAiService({
       getSettings: options.getSettings ?? (() => ({})),
-      getAgentEnvResolvers: () => options.commitMessageAgentEnv
+      getAgentEnvResolvers: () => options.commitMessageAgentEnv,
+      getMainChatModelCatalogs: readWecomMainChatModelCatalogs
     })
   ipc.handle('wecomDrafts:list', () => service.listDrafts())
   ipc.handle('wecomDrafts:save', (_event, args: unknown) => service.saveDraft(args))

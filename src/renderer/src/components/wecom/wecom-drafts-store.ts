@@ -31,6 +31,11 @@ type WecomDraftsState = {
   /** Why the listener cannot be read: a missing token or unreachable port means "not connected". */
   loadErrorCode: WecomDraftsFailureCode | null
   isRefreshing: boolean
+  /** When the listener last answered successfully; survives a later disconnect. */
+  lastConnectedAt: number | null
+  isReconnecting: boolean
+  /** Set only when the owner's manual reconnect attempt failed; cleared by any success. */
+  reconnectFailed: boolean
   selectedConversationKey: string | null
   editByDraftId: Record<string, WecomDraftEdit>
   noteByDraftId: Record<string, WecomDraftNote>
@@ -56,6 +61,9 @@ export const useWecomDraftsStore = create<WecomDraftsState>(() => {
     loadError: null,
     loadErrorCode: null,
     isRefreshing: false,
+    lastConnectedAt: null,
+    isReconnecting: false,
+    reconnectFailed: false,
     selectedConversationKey: null,
     editByDraftId: {},
     noteByDraftId: {},
@@ -75,7 +83,10 @@ const { getState, setState } = useWecomDraftsStore
 
 // Bumped by every local change to the list, so a poll that began before it is dropped as stale.
 let localChangeEpoch = 0
-let isRefreshInFlight = false
+type ActiveListRequest = { id: number; isManual: boolean }
+let nextRequestId = 0
+let latestRequestId = 0
+let activeRequest: ActiveListRequest | null = null
 
 export function noteLocalChange(): void {
   localChangeEpoch += 1
@@ -95,6 +106,9 @@ function applyDraftList(list: WecomDraftList): void {
     loadError: null,
     loadErrorCode: null,
     isRefreshing: false,
+    lastConnectedAt: Date.now(),
+    isReconnecting: false,
+    reconnectFailed: false,
     editByDraftId: keepKeys(state.editByDraftId, liveDraftIds),
     noteByDraftId: keepKeys(state.noteByDraftId, liveDraftIds),
     sendingDraftIds: keepKeys(state.sendingDraftIds, liveDraftIds),
@@ -103,27 +117,76 @@ function applyDraftList(list: WecomDraftList): void {
   }))
 }
 
-export async function refreshWecomDrafts(): Promise<void> {
-  if (isRefreshInFlight) {
-    return
-  }
-  isRefreshInFlight = true
-  setState({ isRefreshing: true })
+async function requestDraftList(isManual: boolean): Promise<void> {
+  nextRequestId += 1
+  const requestId = nextRequestId
+  latestRequestId = requestId
+  activeRequest = { id: requestId, isManual }
+  setState(
+    isManual
+      ? { isRefreshing: true, isReconnecting: true, reconnectFailed: false }
+      : { isRefreshing: true }
+  )
   const epochAtStart = localChangeEpoch
   try {
     const result = await callWecomBridge(() => window.api.wecomDrafts.list())
-    if (epochAtStart !== localChangeEpoch) {
+    if (requestId !== latestRequestId) {
       return
     }
     if (result.ok) {
-      applyDraftList(result.data)
-    } else {
-      setState({ loadError: result.error, loadErrorCode: result.code, isRefreshing: false })
+      if (epochAtStart === localChangeEpoch) {
+        applyDraftList(result.data)
+      } else {
+        // A local edit happened meanwhile: keep the edited drafts, only record that the listener answered.
+        setState({
+          hasLoaded: true,
+          loadError: null,
+          loadErrorCode: null,
+          lastConnectedAt: Date.now(),
+          isRefreshing: false,
+          isReconnecting: false,
+          reconnectFailed: false
+        })
+      }
+      return
     }
+    setState(
+      isManual
+        ? {
+            loadError: result.error,
+            loadErrorCode: result.code,
+            isRefreshing: false,
+            isReconnecting: false,
+            reconnectFailed: true
+          }
+        : {
+            loadError: result.error,
+            loadErrorCode: result.code,
+            isRefreshing: false,
+            isReconnecting: false
+          }
+    )
   } finally {
-    isRefreshInFlight = false
-    setState({ isRefreshing: false })
+    if (requestId === latestRequestId) {
+      activeRequest = null
+      setState({ isRefreshing: false, isReconnecting: false })
+    }
   }
+}
+
+export async function refreshWecomDrafts(): Promise<void> {
+  if (activeRequest !== null) {
+    return
+  }
+  await requestDraftList(false)
+}
+
+/** Manual reconnect: probes the listener now, even when the 3s poll already has a request in flight. */
+export async function reconnectWecomDrafts(): Promise<void> {
+  if (activeRequest?.isManual) {
+    return
+  }
+  await requestDraftList(true)
 }
 
 function setDraftNote(draftId: string, note: WecomDraftNote): void {

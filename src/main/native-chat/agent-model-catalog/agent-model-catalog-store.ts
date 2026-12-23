@@ -140,9 +140,9 @@ export class AgentModelCatalogStore {
     return this.retiredObservations.has(fingerprint) ? null : this.get(fingerprint)
   }
 
-  /** Whether any account's catalog of `agent` is saved here. */
-  hasEntryForAgent(agent: string): boolean {
-    return [...this.entries.values()].some((entry) => entry.agent === agent)
+  /** Any saved catalog of `agent`, for readers that need the freshest model list. */
+  entriesForAgent(agent: string): AgentModelCatalogEntry[] {
+    return [...this.entries.values()].filter((entry) => entry.agent === agent)
   }
 
   /** Live saves must not delay account-level discovery. */

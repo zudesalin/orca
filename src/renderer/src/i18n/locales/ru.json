@@ -37400,5 +37400,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "Дистрибутив WSL «{{distro}}» не запущен.",
     "startAndRetry": "Запустить и повторить"
+  },
+  "wecom": {
+    "reconnect": "Переподключить",
+    "reconnecting": "Переподключение…",
+    "reconnectFailed": "Локальный слушатель WeChat не обнаружен. Проверьте, что скрипт слушателя запущен, а WeChat авторизован.",
+    "lastConnected": "Последнее подключение: {{time}}"
   }
 }

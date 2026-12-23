@@ -36060,5 +36060,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL 發行版「{{distro}}」未在執行。",
     "startAndRetry": "啟動並重試"
+  },
+  "wecom": {
+    "reconnect": "重新連線",
+    "reconnecting": "正在重新連線…",
+    "reconnectFailed": "未偵測到本機微信監聽，請確認監聽指令碼/微信已登入",
+    "lastConnected": "上次連線：{{time}}"
   }
 }

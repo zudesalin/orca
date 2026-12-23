@@ -36737,5 +36737,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "La distribución de WSL '{{distro}}' no se está ejecutando.",
     "startAndRetry": "Iniciar y reintentar"
+  },
+  "wecom": {
+    "reconnect": "Reconectar",
+    "reconnecting": "Reconectando…",
+    "reconnectFailed": "No se detectó el servicio local de WeChat. Comprueba que el script del servicio esté en ejecución y que WeChat haya iniciado sesión.",
+    "lastConnected": "Última conexión: {{time}}"
   }
 }
