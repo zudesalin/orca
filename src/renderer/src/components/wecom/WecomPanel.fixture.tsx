@@ -183,6 +183,9 @@ function seedWecomPanel({
     loadError: result.ok ? null : result.error,
     loadErrorCode: result.ok ? null : result.code,
     isRefreshing: false,
+    lastConnectedAt: result.ok ? Date.now() : null,
+    isReconnecting: false,
+    reconnectFailed: false,
     selectedConversationKey,
     editByDraftId: {},
     noteByDraftId: {},
@@ -260,8 +263,11 @@ function wait(ms: number): Promise<void> {
 }
 
 function findButtonByText(frame: ParentNode, text: string): HTMLButtonElement | undefined {
-  return Array.from(frame.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
-    button.textContent?.includes(text)
+  return Array.from(frame.querySelectorAll<HTMLButtonElement>('button')).find(
+    (button) =>
+      button.textContent?.includes(text) ||
+      button.getAttribute('aria-label')?.includes(text) ||
+      button.getAttribute('title')?.includes(text)
   )
 }
 
@@ -308,7 +314,6 @@ export const sentReply = defineFixture({
     </div>
   )
 })
-
 export const sendNotEnabled = defineFixture({
   width: 640,
   setup: () =>
@@ -318,14 +323,12 @@ export const sendNotEnabled = defineFixture({
     }),
   render: () => <PanelFrame width={640} />
 })
-
 export const noPendingDrafts = defineFixture({
   width: 350,
   setup: () =>
     seedWecomPanel({ list: { drafts: [], sentReplies: [], isSendToWecomEnabled: true } }),
   render: () => <PanelFrame width={350} />
 })
-
 export const serviceUnreachable = defineFixture({
   width: 350,
   setup: () =>
@@ -339,7 +342,6 @@ export const serviceUnreachable = defineFixture({
     }),
   render: () => <PanelFrame width={350} />
 })
-
 export const serviceUnreachableWide = defineFixture({
   width: 640,
   setup: () =>
@@ -353,7 +355,6 @@ export const serviceUnreachableWide = defineFixture({
     }),
   render: () => <PanelFrame width={640} />
 })
-
 function BotPageTabs({ pendingMessageCount }: { pendingMessageCount: number }): React.JSX.Element {
   const items: ActivityBarItem[] = [
     { id: 'bot-activity', icon: House, title: 'Home', shortcut: '', labeledTab: true },
@@ -392,7 +393,6 @@ function BotPageTabs({ pendingMessageCount }: { pendingMessageCount: number }): 
     </div>
   )
 }
-
 export const tabBadge = defineFixture({
   width: 600,
   render: () => <BotPageTabs pendingMessageCount={4} />

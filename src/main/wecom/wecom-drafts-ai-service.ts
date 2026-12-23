@@ -30,15 +30,27 @@ export type WecomDraftsAiService = {
   suggest: (args: unknown) => Promise<WecomDraftsResult<WecomDraftAiSuggestion>>
 }
 
+/** One agent's model list as the main chat picker shows it. */
+export type WecomMainChatModelCatalog = {
+  models: readonly { id: string; label: string; description?: string }[]
+  defaultModelId: string | null
+}
+export type WecomMainChatModelCatalogs = Readonly<Record<string, WecomMainChatModelCatalog>>
+
 export type WecomDraftsAiServiceDeps = {
   getSettings: () => SourceControlAiSettingsInput
   getAgentEnvResolvers?: () => CommitMessageAgentEnvironmentResolvers | undefined
+  /** Models from the same catalog the main chat model dropdown reads (see agent-model-catalog-store). */
+  getMainChatModelCatalogs?: (
+    agentIds: readonly string[]
+  ) => Promise<WecomMainChatModelCatalogs> | WecomMainChatModelCatalogs
   runGeneration?: typeof runGenerationRequest
   prepareEnv?: typeof prepareLocalCommitMessageAgentEnv
 }
 
 export function buildWecomDraftAiCatalog(
-  settings: SourceControlAiSettingsInput
+  settings: SourceControlAiSettingsInput,
+  mainChatCatalogs: WecomMainChatModelCatalogs = {}
 ): WecomDraftAiCatalog {
   const source = settings.sourceControlAi ?? getDefaultSourceControlAiSettings()
   const legacy = settings.commitMessageAi
@@ -47,28 +59,60 @@ export function buildWecomDraftAiCatalog(
     if (!isTuiAgentEnabled(capability.id, settings.disabledTuiAgents)) {
       continue
     }
-    const models = getTextGenerationModels(
-      capability.models,
-      source,
-      legacy,
-      LOCAL_COMMIT_MESSAGE_HOST_KEY,
-      capability.id
-    )
+    const mainCatalog = mainChatCatalogs[capability.id]
+    const rawModels =
+      mainCatalog !== undefined
+        ? mainCatalog.models.map((model) => ({
+            id: model.id,
+            label: model.label,
+            ...(model.description ? { description: model.description } : {})
+          }))
+        : getTextGenerationModels(
+            capability.models,
+            source,
+            legacy,
+            LOCAL_COMMIT_MESSAGE_HOST_KEY,
+            capability.id
+          ).map((model) => {
+            const description =
+              'description' in model && typeof model.description === 'string'
+                ? model.description
+                : undefined
+            return {
+              id: model.id,
+              label: model.label,
+              ...(description ? { description } : {})
+            }
+          })
+    const seenIds = new Set<string>()
+    const models = rawModels.filter((model) => {
+      if (!model.id || seenIds.has(model.id)) {
+        return false
+      }
+      // Static agents (e.g. DSH) can only run models their CLI spec accepts.
+      if (
+        capability.modelSource === 'static' &&
+        !capability.models.some((candidate) => candidate.id === model.id)
+      ) {
+        return false
+      }
+      seenIds.add(model.id)
+      return true
+    })
+    if (models.length === 0) {
+      continue
+    }
+    const configuredDefault = mainCatalog?.defaultModelId ?? capability.defaultModelId
+    const defaultModelId = models.some((model) => model.id === configuredDefault)
+      ? configuredDefault
+      : capability.defaultModelId && models.some((model) => model.id === capability.defaultModelId)
+        ? capability.defaultModelId
+        : models[0].id
     agents.push({
       id: capability.id,
       label: capability.label,
-      defaultModelId: capability.defaultModelId,
-      models: models.map((model) => {
-        const description =
-          'description' in model && typeof model.description === 'string'
-            ? model.description
-            : undefined
-        return {
-          id: model.id,
-          label: model.label,
-          ...(description ? { description } : {})
-        }
-      })
+      defaultModelId,
+      models
     })
   }
 
@@ -79,7 +123,7 @@ export function buildWecomDraftAiCatalog(
     if (agent && agent.models.some((candidate) => candidate.id === model)) {
       return { agents, defaultAgentId: agent.id, defaultModelId: model }
     }
-    if (agent && model) {
+    if (agent) {
       return { agents, defaultAgentId: agent.id, defaultModelId: agent.defaultModelId }
     }
   }
@@ -95,10 +139,27 @@ export function createWecomDraftsAiService(deps: WecomDraftsAiServiceDeps): Weco
   const runGeneration = deps.runGeneration ?? runGenerationRequest
   const prepareEnv = deps.prepareEnv ?? prepareLocalCommitMessageAgentEnv
 
+  const readCatalog = async (): Promise<WecomDraftAiCatalog> => {
+    const settings = deps.getSettings()
+    const agentIds = listCommitMessageAgentCapabilities('commitMessage').map(
+      (capability) => capability.id
+    )
+    let mainChatCatalogs: WecomMainChatModelCatalogs = {}
+    if (deps.getMainChatModelCatalogs) {
+      try {
+        mainChatCatalogs = await deps.getMainChatModelCatalogs(agentIds)
+      } catch {
+        // Fall back to saved source-control catalogs if the main chat catalog cannot be read.
+        mainChatCatalogs = {}
+      }
+    }
+    return buildWecomDraftAiCatalog(settings, mainChatCatalogs)
+  }
+
   return {
     listCatalog: async () => {
       try {
-        return { ok: true, data: buildWecomDraftAiCatalog(deps.getSettings()) }
+        return { ok: true, data: await readCatalog() }
       } catch (error) {
         return {
           ok: false,
@@ -115,7 +176,7 @@ export function createWecomDraftsAiService(deps: WecomDraftsAiServiceDeps): Weco
       const input = parsed.value
       let catalog: WecomDraftAiCatalog
       try {
-        catalog = buildWecomDraftAiCatalog(deps.getSettings())
+        catalog = await readCatalog()
       } catch (error) {
         return {
           ok: false,

@@ -1,4 +1,5 @@
-// The WeCom tab is a local, Chinese-only addition: its copy lives here, outside the upstream catalogs.
+// The WeCom tab is a local addition: its copy lives here, outside the upstream catalogs.
+// Reconnect controls use the wecom.* keys in the shared locale catalogs so they follow the UI language.
 export const WECOM_COPY = {
   tabName: '微信',
   unknownSender: '未知发送人',
@@ -7,11 +8,10 @@ export const WECOM_COPY = {
   notConnectedStatus: '未接入',
   notConnectedHeading: '未接入微信',
   notConnectedBody: '本机没有在运行的微信监听服务。启动监听后，这里会自动出现待回复的会话。',
-  retryConnection: '重新检测',
   pickContact: '选择左侧联系人查看消息',
   backToContacts: '返回',
-  replyHeading: 'AI 起草的回复（可修改）',
   replyField: '回复草稿',
+  replyPlaceholder: '输入回复…',
   sentReplyLabel: '我的回复',
   image: '图片',
   viewFullImage: '查看大图',

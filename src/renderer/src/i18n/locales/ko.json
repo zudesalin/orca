@@ -36049,5 +36049,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL 배포판 '{{distro}}'이(가) 실행 중이 아닙니다.",
     "startAndRetry": "시작 후 다시 시도"
+  },
+  "wecom": {
+    "reconnect": "다시 연결",
+    "reconnecting": "다시 연결 중…",
+    "reconnectFailed": "로컬 WeChat 리스너가 감지되지 않았습니다. 리스너 스크립트가 실행 중이고 WeChat에 로그인되어 있는지 확인하세요.",
+    "lastConnected": "마지막 연결: {{time}}"
   }
 }

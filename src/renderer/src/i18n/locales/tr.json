@@ -36074,5 +36074,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL dağıtımı '{{distro}}' çalışmıyor.",
     "startAndRetry": "Başlat ve yeniden dene"
+  },
+  "wecom": {
+    "reconnect": "Yeniden bağlan",
+    "reconnecting": "Yeniden bağlanıyor…",
+    "reconnectFailed": "Yerel WeChat dinleyicisi bulunamadı. Dinleyici betiğinin çalıştığını ve WeChat oturumunun açık olduğunu doğrulayın.",
+    "lastConnected": "Son bağlantı: {{time}}"
   }
 }

@@ -44,6 +44,51 @@ describe('buildWecomDraftAiCatalog', () => {
     expect(filtered.agents.some((agent) => agent.id === 'claude')).toBe(false)
     expect(filtered.defaultAgentId).not.toBe('claude')
   })
+
+  it('uses the main chat model catalogs verbatim and drops models a static agent cannot run', () => {
+    const catalog = buildWecomDraftAiCatalog(
+      {},
+      {
+        codex: {
+          models: [
+            { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+            { id: 'qwen4-local/qwen4-uncensored', label: 'qwen4-uncensored · Qwen4 local' }
+          ],
+          defaultModelId: 'newapi/deepseek-v4.1-flash'
+        },
+        claude: {
+          models: [{ id: 'claw', label: 'Claw', description: 'via magpie' }],
+          defaultModelId: 'claw'
+        },
+        grok: {
+          models: [
+            { id: 'grok-4.6', label: 'Grok 4.6' },
+            { id: 'magpie/newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }
+          ],
+          defaultModelId: 'magpie/newapi/deepseek-v4.1-flash'
+        },
+        dsh: {
+          models: [{ id: '["deepseek-official","deepseek-v4-flash"]', label: 'deepseek-v4-flash' }],
+          defaultModelId: '["deepseek-official","deepseek-v4-flash"]'
+        }
+      }
+    )
+    expect(catalog.agents.find((agent) => agent.id === 'codex')).toMatchObject({
+      defaultModelId: 'newapi/deepseek-v4.1-flash',
+      models: [
+        { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' },
+        { id: 'qwen4-local/qwen4-uncensored', label: 'qwen4-uncensored · Qwen4 local' }
+      ]
+    })
+    expect(catalog.agents.find((agent) => agent.id === 'claude')).toMatchObject({
+      defaultModelId: 'claw',
+      models: [{ id: 'claw', label: 'Claw', description: 'via magpie' }]
+    })
+    expect(
+      catalog.agents.find((agent) => agent.id === 'grok')?.models.map((model) => model.id)
+    ).toEqual(['grok-4.6', 'magpie/newapi/deepseek-v4.1-flash'])
+    expect(catalog.agents.some((agent) => agent.id === 'dsh')).toBe(false)
+  })
 })
 
 describe('buildWecomDraftSuggestionPrompt', () => {
@@ -172,6 +217,72 @@ describe('wecom draft AI suggestion', () => {
     expect(request?.prompt).toContain('【回复风格】简短口语\n一两句话，口语化')
     expect(request?.prompt).toContain('<messages>\n周报呢\n</messages>')
     expect(request?.prompt).toContain('<current_draft>\n马上发你\n</current_draft>')
+  })
+
+  it('lists and runs models from the main chat catalog, forwarding the selected model', async () => {
+    type RunGeneration = NonNullable<WecomDraftsAiServiceDeps['runGeneration']>
+    const runGeneration = vi.fn(async (_input: Parameters<RunGeneration>[0]) => ({
+      success: true as const,
+      rawOutput: '收到'
+    }))
+    const getMainChatModelCatalogs = vi.fn(async () => ({
+      codex: {
+        models: [{ id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }],
+        defaultModelId: 'newapi/deepseek-v4.1-flash'
+      },
+      grok: {
+        models: [
+          { id: 'magpie/newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }
+        ],
+        defaultModelId: 'magpie/newapi/deepseek-v4.1-flash'
+      }
+    }))
+    const service = createService({ getMainChatModelCatalogs, runGeneration })
+
+    const catalog = await service.listCatalog()
+    expect(catalog.ok).toBe(true)
+    if (catalog.ok) {
+      expect(catalog.data.agents.find((agent) => agent.id === 'codex')?.models).toEqual([
+        { id: 'newapi/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash · newapi' }
+      ])
+      expect(catalog.data.agents.find((agent) => agent.id === 'grok')?.defaultModelId).toBe(
+        'magpie/newapi/deepseek-v4.1-flash'
+      )
+    }
+    await service.listCatalog()
+    expect(getMainChatModelCatalogs).toHaveBeenCalled()
+
+    const codex = await service.suggest({
+      ...VALID_ARGS,
+      agentId: 'codex',
+      model: 'newapi/deepseek-v4.1-flash'
+    })
+    expect(codex).toMatchObject({
+      ok: true,
+      data: { agentId: 'codex', agentLabel: 'Codex', model: 'newapi/deepseek-v4.1-flash' }
+    })
+    expect(runGeneration.mock.calls[0]?.[0]?.params).toMatchObject({
+      agentId: 'codex',
+      model: 'newapi/deepseek-v4.1-flash'
+    })
+
+    const grok = await service.suggest({
+      ...VALID_ARGS,
+      agentId: 'grok',
+      model: 'magpie/newapi/deepseek-v4.1-flash'
+    })
+    expect(grok).toMatchObject({ ok: true, data: { agentId: 'grok', agentLabel: 'Grok' } })
+
+    const unavailable = await service.suggest({
+      ...VALID_ARGS,
+      agentId: 'codex',
+      model: 'gpt-5.6-terra'
+    })
+    expect(unavailable).toEqual({
+      ok: false,
+      code: 'invalid-input',
+      error: '所选模型不可用，请重新选择模型'
+    })
   })
 
   it('reports environment, agent and empty-answer failures instead of returning an empty reply', async () => {

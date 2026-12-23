@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ChevronLeft, RefreshCw, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
   countWecomPendingMessages,
   formatWecomContactTime,
+  formatWecomMessageTime,
   groupWecomConversations,
   type WecomConversation
 } from './wecom-conversations'
@@ -16,7 +18,7 @@ import { WecomSentReplyCard } from './WecomSentReplyCard'
 import { loadWecomAiCatalog } from './wecom-draft-ai-actions'
 import { useWecomDraftsPolling } from './wecom-drafts-polling'
 import {
-  refreshWecomDrafts,
+  reconnectWecomDrafts,
   selectWecomConversation,
   useWecomDraftsStore
 } from './wecom-drafts-store'
@@ -68,19 +70,57 @@ function WecomContactRow({
   )
 }
 
+function isConnectionFailureCode(code: string | null): boolean {
+  return code === 'token-unavailable' || code === 'unreachable' || code === 'timeout'
+}
+
+function ReconnectButton({
+  t,
+  isReconnecting,
+  variant = 'outline',
+  size = 'xs',
+  className
+}: {
+  t: Translate
+  isReconnecting: boolean
+  variant?: 'default' | 'outline'
+  size?: 'xs' | 'sm'
+  className?: string
+}): React.JSX.Element {
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size={size}
+      className={className}
+      disabled={isReconnecting}
+      aria-busy={isReconnecting}
+      onClick={() => void reconnectWecomDrafts()}
+    >
+      <RefreshCw className={isReconnecting ? 'animate-spin' : undefined} />
+      {isReconnecting
+        ? t('wecom.reconnecting', 'Reconnecting…')
+        : t('wecom.reconnect', 'Reconnect')}
+    </Button>
+  )
+}
+
 function WecomPanelStatus({
   heading,
   body,
   reason,
-  isRetrying,
-  onRetry
+  isReconnecting,
+  reconnectHint,
+  lastConnectedLabel
 }: {
   heading: string
   body: string
   reason: string | null
-  isRetrying: boolean
-  onRetry: () => void
+  isReconnecting: boolean
+  reconnectHint: string | null
+  lastConnectedLabel: string | null
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-5 py-8 text-center">
       <Unplug className="size-8 text-muted-foreground" aria-hidden />
@@ -90,17 +130,29 @@ function WecomPanelStatus({
         {reason === null ? null : (
           <p className="max-w-xs text-2xs leading-4 text-muted-foreground">{reason}</p>
         )}
+        {reconnectHint === null ? null : (
+          <p className="max-w-xs text-xs leading-5 text-destructive" role="status">
+            {reconnectHint}
+          </p>
+        )}
+        {lastConnectedLabel === null ? null : (
+          <p className="text-2xs leading-4 text-muted-foreground">{lastConnectedLabel}</p>
+        )}
       </div>
-      <Button type="button" variant="outline" size="sm" className="mt-1" onClick={onRetry}>
-        <RefreshCw className={isRetrying ? 'animate-spin' : undefined} />
-        {WECOM_COPY.retryConnection}
-      </Button>
+      <ReconnectButton
+        t={t}
+        isReconnecting={isReconnecting}
+        variant="default"
+        size="sm"
+        className="mt-1"
+      />
     </div>
   )
 }
 
 export default function WecomPanel(): React.JSX.Element {
   useWecomDraftsPolling(true)
+  const t = useTranslate()
   useEffect(() => {
     void loadWecomAiCatalog()
   }, [])
@@ -108,9 +160,24 @@ export default function WecomPanel(): React.JSX.Element {
   const hasLoaded = useWecomDraftsStore((state) => state.hasLoaded)
   const loadError = useWecomDraftsStore((state) => state.loadError)
   const loadErrorCode = useWecomDraftsStore((state) => state.loadErrorCode)
-  const isRefreshing = useWecomDraftsStore((state) => state.isRefreshing)
+  const lastConnectedAt = useWecomDraftsStore((state) => state.lastConnectedAt)
+  const isReconnecting = useWecomDraftsStore((state) => state.isReconnecting)
+  const reconnectFailed = useWecomDraftsStore((state) => state.reconnectFailed)
   const selectedConversationKey = useWecomDraftsStore((state) => state.selectedConversationKey)
   const sentReplies = useWecomDraftsStore((state) => state.sentReplies)
+  const reconnectHint =
+    reconnectFailed && isConnectionFailureCode(loadErrorCode)
+      ? t(
+          'wecom.reconnectFailed',
+          'No local WeChat listener detected. Check that the listener script is running and WeChat is signed in.'
+        )
+      : null
+  const lastConnectedLabel =
+    lastConnectedAt === null
+      ? null
+      : t('wecom.lastConnected', 'Last connected: {{time}}', {
+          time: formatWecomMessageTime(new Date(lastConnectedAt).toISOString())
+        })
   const conversations = useMemo(
     () => groupWecomConversations(drafts, sentReplies),
     [drafts, sentReplies]
@@ -155,8 +222,9 @@ export default function WecomPanel(): React.JSX.Element {
           heading={WECOM_COPY.notConnectedHeading}
           body={WECOM_COPY.notConnectedBody}
           reason={loadError}
-          isRetrying={isRefreshing}
-          onRetry={() => void refreshWecomDrafts()}
+          isReconnecting={isReconnecting}
+          reconnectHint={reconnectHint}
+          lastConnectedLabel={lastConnectedLabel}
         />
       </div>
     )
@@ -167,9 +235,18 @@ export default function WecomPanel(): React.JSX.Element {
       {loadError ? (
         <div
           role="alert"
-          className="shrink-0 border-b border-border px-3 py-1.5 text-2xs text-destructive"
+          className="shrink-0 space-y-1 border-b border-border px-3 py-1.5 text-2xs"
         >
-          {WECOM_COPY.loadFailed(loadError)}
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 text-destructive">
+              {WECOM_COPY.loadFailed(loadError)}
+            </span>
+            <ReconnectButton t={t} isReconnecting={isReconnecting} variant="outline" size="xs" />
+          </div>
+          {reconnectHint === null ? null : <p className="text-destructive">{reconnectHint}</p>}
+          {lastConnectedLabel === null ? null : (
+            <p className="text-muted-foreground">{lastConnectedLabel}</p>
+          )}
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1">
@@ -187,6 +264,13 @@ export default function WecomPanel(): React.JSX.Element {
                 {WECOM_COPY.pendingCount(pendingMessageCount)}
               </span>
             ) : null}
+            <ReconnectButton
+              t={t}
+              isReconnecting={isReconnecting}
+              variant="outline"
+              size="xs"
+              className={pendingMessageCount > 0 ? undefined : 'ml-auto'}
+            />
           </div>
           {conversations.length > 0 ? (
             <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">

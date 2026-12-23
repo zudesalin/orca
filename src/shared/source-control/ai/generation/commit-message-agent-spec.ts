@@ -8,6 +8,7 @@ import { isTuiAgentEnabled } from '../../../agent-launch/catalog/tui-agent-selec
 import { labelFromModelId } from '../../../agent-session/options/model-catalog/model-id-label'
 import { buildPrimaryCommitMessageAgentSpecs } from './commit-message-agent-specs-primary'
 import { buildSecondaryCommitMessageAgentSpecs } from './commit-message-agent-specs-secondary'
+import { GROK_COMMIT_MESSAGE_AGENT_SPEC } from './commit-message-agent-spec-grok'
 import type { AiTextActionId } from '../recipes/source-control-ai-actions'
 import {
   BASIC_THINKING_LEVELS,
@@ -162,7 +163,8 @@ export const COMMIT_MESSAGE_AGENT_SPECS: Partial<Record<TuiAgent, CommitMessageA
     parseCursorModels,
     parseAntigravityModels,
     parseLineModels
-  })
+  }),
+  grok: GROK_COMMIT_MESSAGE_AGENT_SPEC
 }
 
 export const DEFAULT_COMMIT_MESSAGE_AGENT_ID: TuiAgent = 'claude'

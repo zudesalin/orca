@@ -40,6 +40,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import sqlite3
 import struct
 import subprocess
@@ -47,6 +48,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.parse
 import zlib
 from datetime import datetime, timezone
@@ -73,6 +75,13 @@ STATE_FILE_NAME = "local-weixin-state.json"
 TOKEN_FILE_NAME = "panel-token.txt"
 DEFAULT_POLL_MS = 1500
 DEFAULT_BACKFILL_HOURS = 24.0
+FILE_TRANSFER_HELPER_USERNAME = "filehelper"
+FILE_TRANSFER_HELPER_DISPLAY_NAME = "文件传输助手"
+# Search results float in their own top-level window; suggestion rows start near x=38,
+# while a real contact/chat/function row starts after its avatar (x~80).
+SEARCH_POPUP_CLASS_RE = re.compile(r"^Qt\d+QWindowToolSaveBits$")
+SEARCH_POPUP_RESULT_MIN_X = 70
+SEARCH_POPUP_SCAN_RATIO = 0.35
 MAX_MESSAGES_PER_DRAFT = 20
 MAX_TAIL_ROWS = 200
 MAX_BODY_BYTES = 1024 * 1024
@@ -124,6 +133,33 @@ APPMSG_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.S)
 def log(message: str) -> None:
     stamp = time.strftime("%H:%M:%S")
     print(f"[{stamp}] {message}", file=sys.stderr, flush=True)
+
+
+def log_debug(message: str) -> None:
+    if os.environ.get("ORCA_WECHAT_LISTENER_DEBUG"):
+        log(f"[debug] {message}")
+
+
+_CLIENT_DISCONNECT_WINERRORS = {10053, 10054, 10058, 10060}
+
+
+def _is_client_disconnect(exc: BaseException) -> bool:
+    if isinstance(exc, (ConnectionError, TimeoutError, socket.timeout)):
+        return True
+    return isinstance(exc, OSError) and getattr(exc, "winerror", None) in _CLIENT_DISCONNECT_WINERRORS
+
+
+def _install_thread_excepthook() -> None:
+    def hook(args: threading.ExceptHookArgs) -> None:
+        exc_type = args.exc_type or Exception
+        if issubclass(exc_type, (ConnectionError, TimeoutError, OSError)) and args.exc_value is not None and _is_client_disconnect(args.exc_value):
+            log_debug(f"后台线程客户端断开：{exc_type.__name__}: {args.exc_value}")
+            return
+        log(f"后台线程未捕获异常（服务继续）：{exc_type.__name__}: {args.exc_value}")
+        if args.exc_traceback is not None:
+            log("".join(traceback.format_exception(exc_type, args.exc_value, args.exc_traceback)).rstrip())
+
+    threading.excepthook = hook
 
 
 class ListenerError(RuntimeError):
@@ -1264,6 +1300,7 @@ class MessagePool:
 VK_BACK = 0x08
 VK_RETURN = 0x0D
 VK_CONTROL = 0x11
+VK_MENU = 0x12
 VK_A = 0x41
 VK_V = 0x56
 KEYEVENTF_KEYUP = 0x0002
@@ -1404,6 +1441,10 @@ if os.name == "nt":
         _user32.GetForegroundWindow.restype = wt.HWND
         _user32.SetForegroundWindow.argtypes = [wt.HWND]
         _user32.SetForegroundWindow.restype = wt.BOOL
+        switch_to = getattr(_user32, "SwitchToThisWindow", None)
+        if switch_to is not None:
+            switch_to.argtypes = [wt.HWND, wt.BOOL]
+            switch_to.restype = None
         _user32.BringWindowToTop.argtypes = [wt.HWND]
         _user32.BringWindowToTop.restype = wt.BOOL
         _user32.SetActiveWindow.argtypes = [wt.HWND]
@@ -1430,8 +1471,12 @@ if os.name == "nt":
         _user32.GetWindowTextW.restype = ctypes.c_int
         _user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
         _user32.SetCursorPos.restype = wt.BOOL
+        _user32.GetCursorPos.argtypes = [ctypes.POINTER(wt.POINT)]
+        _user32.GetCursorPos.restype = wt.BOOL
         _user32.GetWindowDC.argtypes = [wt.HWND]
         _user32.GetWindowDC.restype = ctypes.c_void_p
+        _user32.GetDC.argtypes = [wt.HWND]
+        _user32.GetDC.restype = ctypes.c_void_p
         _user32.ReleaseDC.argtypes = [wt.HWND, ctypes.c_void_p]
         _user32.ReleaseDC.restype = ctypes.c_int
         _user32.PrintWindow.argtypes = [wt.HWND, ctypes.c_void_p, wt.UINT]
@@ -1475,6 +1520,18 @@ if os.name == "nt":
             wt.UINT,
         ]
         _gdi32.GetDIBits.restype = ctypes.c_int
+        _gdi32.BitBlt.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            wt.DWORD,
+        ]
+        _gdi32.BitBlt.restype = wt.BOOL
         _kernel32.GlobalAlloc.argtypes = [wt.UINT, ctypes.c_size_t]
         _kernel32.GlobalAlloc.restype = ctypes.c_void_p
         _kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
@@ -1594,19 +1651,10 @@ def _foreground_is(hwnd: int) -> bool:
     return bool(root) and int(root) == int(hwnd)
 
 
-def activate_weixin_window(hwnd: int) -> bool:
-    if _user32.IsIconic(hwnd):
-        _user32.ShowWindow(hwnd, SW_RESTORE)
-    else:
-        _user32.ShowWindow(hwnd, SW_SHOW)
-    time.sleep(0.08)
-    if _foreground_is(hwnd):
-        return True
+def _force_foreground(hwnd: int) -> None:
     foreground = _user32.GetForegroundWindow()
     current_tid = int(_kernel32.GetCurrentThreadId())
-    foreground_tid = 0
-    if foreground:
-        foreground_tid = int(_user32.GetWindowThreadProcessId(foreground, None))
+    foreground_tid = int(_user32.GetWindowThreadProcessId(foreground, None)) if foreground else 0
     target_tid = int(_user32.GetWindowThreadProcessId(hwnd, None))
     attached: list[int] = []
     try:
@@ -1625,6 +1673,36 @@ def activate_weixin_window(hwnd: int) -> bool:
     finally:
         for tid in attached:
             _user32.AttachThreadInput(current_tid, tid, False)
+
+
+def activate_weixin_window(hwnd: int) -> bool:
+    if _user32.IsIconic(hwnd):
+        _user32.ShowWindow(hwnd, SW_RESTORE)
+    else:
+        _user32.ShowWindow(hwnd, SW_SHOW)
+    time.sleep(0.08)
+    if _foreground_is(hwnd):
+        return True
+    _force_foreground(hwnd)
+    if _foreground_is(hwnd):
+        return True
+    # Windows foreground lock can refuse SetForegroundWindow from a background listener.
+    # A minimize/restore cycle and a synthetic Alt tap are the standard foreground-lock bypasses.
+    try:
+        _user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+        time.sleep(0.1)
+        _user32.ShowWindow(hwnd, SW_RESTORE)
+        time.sleep(0.15)
+    except Exception:
+        pass
+    if _foreground_is(hwnd):
+        return True
+    try:
+        _send_inputs([_key_event(VK_MENU, 0), _key_event(VK_MENU, KEYEVENTF_KEYUP)])
+        time.sleep(0.05)
+    except Exception:
+        pass
+    _force_foreground(hwnd)
     deadline = time.time() + 2.5
     while time.time() < deadline:
         if _foreground_is(hwnd):
@@ -1651,6 +1729,27 @@ def _is_blank_capture(buf: bytes, width: int, height: int) -> bool:
     return max(lows) < 24 or (max(lows) - min(lows)) < 8
 
 
+def _read_bitmap_bgra(memory_dc: int, bitmap: int, width: int, height: int) -> bytes | None:
+    header = _BITMAPINFOHEADER()
+    header.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+    header.biWidth = width
+    header.biHeight = -height
+    header.biPlanes = 1
+    header.biBitCount = 32
+    header.biCompression = 0
+    buffer = ctypes.create_string_buffer(width * height * 4)
+    rows = _gdi32.GetDIBits(
+        memory_dc,
+        bitmap,
+        0,
+        height,
+        ctypes.cast(buffer, ctypes.c_void_p),
+        ctypes.cast(ctypes.byref(header), ctypes.c_void_p),
+        0,
+    )
+    return buffer.raw if rows == height else None
+
+
 def capture_window(info: dict) -> tuple[bytes, int, int] | None:
     """PrintWindow of the visible Weixin window as top-down BGRA bytes."""
     if os.name != "nt":
@@ -1671,31 +1770,33 @@ def capture_window(info: dict) -> tuple[bytes, int, int] | None:
         if not memory_dc or not bitmap:
             return None
         _gdi32.SelectObject(memory_dc, bitmap)
-        if not _user32.PrintWindow(hwnd, memory_dc, PW_RENDERFULLCONTENT):
-            return None
-        header = _BITMAPINFOHEADER()
-        header.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
-        header.biWidth = width
-        header.biHeight = -height
-        header.biPlanes = 1
-        header.biBitCount = 32
-        header.biCompression = 0
-        buffer = ctypes.create_string_buffer(width * height * 4)
-        rows = _gdi32.GetDIBits(
-            memory_dc,
-            bitmap,
-            0,
-            height,
-            ctypes.cast(buffer, ctypes.c_void_p),
-            ctypes.cast(ctypes.byref(header), ctypes.c_void_p),
-            0,
-        )
-        if rows != height:
-            return None
-        data = buffer.raw
-        if _is_blank_capture(data, width, height):
-            return None
-        return data, width, height
+        if _user32.PrintWindow(hwnd, memory_dc, PW_RENDERFULLCONTENT):
+            data = _read_bitmap_bgra(memory_dc, bitmap, width, height)
+            if data is not None and not _is_blank_capture(data, width, height):
+                return data, width, height
+        # Layered popups (WeChat's search result window) can print blank; the foreground
+        # screen pixels beneath the window rect are the real visible content then.
+        rect = wt.RECT()
+        screen_dc = _user32.GetDC(None)
+        if screen_dc and _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            try:
+                if _gdi32.BitBlt(
+                    memory_dc,
+                    0,
+                    0,
+                    width,
+                    height,
+                    screen_dc,
+                    int(rect.left),
+                    int(rect.top),
+                    0x00CC0020 | 0x40000000,
+                ):
+                    data = _read_bitmap_bgra(memory_dc, bitmap, width, height)
+                    if data is not None and not _is_blank_capture(data, width, height):
+                        return data, width, height
+            finally:
+                _user32.ReleaseDC(None, screen_dc)
+        return None
     finally:
         if bitmap:
             _gdi32.DeleteObject(bitmap)
@@ -1890,7 +1991,9 @@ def choose_search_result(boxes: list[dict], target: str) -> dict | None:
         if len(text_norm) < 2:
             continue
         ratio = difflib.SequenceMatcher(None, text_norm, target_norm).ratio()
-        if target_norm in text_norm:
+        if text_norm == target_norm:
+            ratio = 1.0
+        elif target_norm in text_norm:
             ratio = max(ratio, 0.92)
         elif text_norm in target_norm and len(text_norm) / max(1, len(target_norm)) >= 0.6:
             ratio = max(ratio, 0.7)
@@ -1900,11 +2003,85 @@ def choose_search_result(boxes: list[dict], target: str) -> dict | None:
         if bucket in seen_y:
             continue
         seen_y.add(bucket)
-        candidates.append((box["y"], -ratio, box))
+        candidates.append((ratio, box["y"], box))
     if not candidates:
         return None
-    candidates.sort(key=lambda item: (item[0], item[1]))
+    # Prefer an exact name over a suggestion that merely contains it.
+    candidates.sort(key=lambda item: (-item[0], item[1]))
     return candidates[0][2]
+
+
+def find_weixin_search_popup(main_info: dict) -> dict | None:
+    """Finds the separate search-results popup shown under WeChat's search box."""
+    if os.name != "nt":
+        return None
+    candidates: list[dict] = []
+
+    def callback(hwnd, _lparam):
+        try:
+            if int(hwnd or 0) == int(main_info["hwnd"]):
+                return True
+            if not _user32.IsWindowVisible(hwnd):
+                return True
+            class_name = ctypes.create_unicode_buffer(256)
+            _user32.GetClassNameW(hwnd, class_name, 256)
+            if not SEARCH_POPUP_CLASS_RE.match(class_name.value):
+                return True
+            pid = wt.DWORD(0)
+            _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if _process_exe_name(pid.value) != "weixin.exe":
+                return True
+            rect = wt.RECT()
+            if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                return True
+            width = int(rect.right - rect.left)
+            height = int(rect.bottom - rect.top)
+            if width < 200 or width > 600 or height < 60 or height > 720:
+                return True
+            if not (main_info["left"] - 40 <= rect.left <= main_info["left"] + 420):
+                return True
+            if not (main_info["top"] - 40 <= rect.top <= main_info["top"] + 240):
+                return True
+            candidates.append(
+                {
+                    "hwnd": int(hwnd or 0),
+                    "left": int(rect.left),
+                    "top": int(rect.top),
+                    "width": width,
+                    "height": height,
+                }
+            )
+        except Exception:
+            pass
+        return True
+
+    callback_ref = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(callback)
+    try:
+        _user32.EnumWindows(callback_ref, 0)
+    except Exception:
+        return None
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item["height"], reverse=True)
+    return candidates[0]
+
+
+def search_popup_contact_boxes(
+    boxes: list[dict], offset_x: int, offset_y: int
+) -> list[dict]:
+    """Keeps real contact/chat/function rows in main-window coordinates, dropping suggestions."""
+    result: list[dict] = []
+    for box in boxes:
+        if float(box.get("x", 0)) < SEARCH_POPUP_RESULT_MIN_X:
+            continue
+        result.append(
+            {
+                **box,
+                "x": float(box["x"]) + offset_x,
+                "y": float(box["y"]) + offset_y,
+            }
+        )
+    return result
 
 
 def region_luminance_stats(
@@ -1914,7 +2091,7 @@ def region_luminance_stats(
     x0, y0, x1, y1 = _clamp_crop(crop, width, height)
     lums: list[int] = []
     for y in range(y0, y1, 2):
-        base = (y * width + x0) * 4
+        base = y * width * 4
         for x in range(x0, x1, 2):
             position = base + x * 4
             blue = buf[position]
@@ -1943,7 +2120,7 @@ def region_changed_pixels(
     x0, y0, x1, y1 = _clamp_crop(crop, width, height)
     changed = 0
     for y in range(y0, y1, 2):
-        base = (y * width + x0) * 4
+        base = y * width * 4
         for x in range(x0, x1, 2):
             position = base + x * 4
             if (
@@ -2147,6 +2324,17 @@ class WeixinUiSender:
 
     def _verified_target_name(self, username: str, stored_name: str) -> str:
         self.reader.refresh_contacts(force=True)
+        if username == FILE_TRANSFER_HELPER_USERNAME:
+            if any(
+                normalize_ocr_text(str(contact.get("display", "")))
+                == normalize_ocr_text(FILE_TRANSFER_HELPER_DISPLAY_NAME)
+                for contact in self.reader.contacts.values()
+            ):
+                raise SendError("存在与文件传输助手同名的联系人，无法唯一定位目标会话，已取消发送", 409)
+            stored = stored_name.strip()
+            if stored and stored != FILE_TRANSFER_HELPER_DISPLAY_NAME:
+                raise SendError("联系人的备注/昵称已变化，无法确认目标会话，已取消发送", 409)
+            return FILE_TRANSFER_HELPER_DISPLAY_NAME
         if not _is_private_username(username):
             raise SendError("目标会话不是私聊好友，无法发送", 409)
         if self.reader.contacts_loaded and not self.reader.is_private_friend(username):
@@ -2178,10 +2366,30 @@ class WeixinUiSender:
         self._require_foreground(hwnd)
         screen_x = int(info["left"] + window_x)
         screen_y = int(info["top"] + window_y)
-        if not _user32.SetCursorPos(screen_x, screen_y):
+        moved = False
+        for _attempt in range(5):
+            if _user32.SetCursorPos(screen_x, screen_y):
+                point = wt.POINT()
+                if (
+                    _user32.GetCursorPos(ctypes.byref(point))
+                    and int(point.x) == screen_x
+                    and int(point.y) == screen_y
+                ):
+                    moved = True
+                    break
+            time.sleep(0.04)
+        if not moved:
             raise SendError("无法移动鼠标到微信窗口（窗口可能不在可见屏幕内）", 409)
-        time.sleep(0.05)
+        time.sleep(0.06)
         self._require_foreground(hwnd)
+        # A competing pointer move must not send the click to a different control.
+        point = wt.POINT()
+        if not (
+            _user32.GetCursorPos(ctypes.byref(point))
+            and int(point.x) == screen_x
+            and int(point.y) == screen_y
+        ):
+            raise SendError("鼠标指针没有停在微信目标控件上，已取消发送", 409)
         _send_inputs([_mouse_event(MOUSEEVENTF_LEFTDOWN)])
         time.sleep(0.04)
         _send_inputs([_mouse_event(MOUSEEVENTF_LEFTUP)])
@@ -2230,18 +2438,34 @@ class WeixinUiSender:
 
     def _find_search_result(self, info: dict, target_name: str) -> dict | None:
         for _attempt in range(4):
-            capture = self._capture(info)
-            buf, width, height = capture
-            crop = (
-                SEARCH_RESULTS_CROP[0],
-                SEARCH_RESULTS_CROP[1],
-                min(SEARCH_RESULTS_CROP[2], width - 8),
-                min(SEARCH_RESULTS_CROP[3], height - 8),
-            )
-            boxes = ocr_boxes(buf, width, height, crop, scale=2)
-            candidate = choose_search_result(boxes, target_name)
-            if candidate is not None:
-                return candidate
+            popup = find_weixin_search_popup(info)
+            if popup is not None:
+                capture = capture_window(popup)
+                if capture is not None:
+                    buf, width, height = capture
+                    boxes = ocr_boxes(buf, width, height, (0, 0, width, height), scale=2)
+                    candidate_boxes = search_popup_contact_boxes(
+                        boxes,
+                        popup["left"] - info["left"],
+                        popup["top"] - info["top"],
+                    )
+                    candidate = choose_search_result(candidate_boxes, target_name)
+                    if candidate is not None:
+                        return candidate
+            else:
+                # Older WeChat builds render search matches in the main window's left list.
+                capture = self._capture(info)
+                buf, width, height = capture
+                crop = (
+                    SEARCH_RESULTS_CROP[0],
+                    SEARCH_RESULTS_CROP[1],
+                    min(SEARCH_RESULTS_CROP[2], width - 8),
+                    min(SEARCH_RESULTS_CROP[3], height - 8),
+                )
+                boxes = ocr_boxes(buf, width, height, crop, scale=2)
+                candidate = choose_search_result(boxes, target_name)
+                if candidate is not None:
+                    return candidate
             time.sleep(0.45)
         return None
 
@@ -2264,7 +2488,7 @@ class WeixinUiSender:
         if (
             search_text
             and target_norm not in search_text
-            and name_similarity(search_text, target_name) < 0.55
+            and name_similarity(search_text, target_name) < SEARCH_POPUP_SCAN_RATIO
         ):
             raise SendError("未能确认微信搜索框里输入了联系人名称，已取消发送", 409)
         candidate = self._find_search_result(info, target_name)
@@ -2404,8 +2628,14 @@ class WeixinUiSender:
         cleared_baseline = self._prepare_input(info, target_name)
         set_clipboard_text(text)
         self._chord(info, (VK_CONTROL,), VK_V)
-        time.sleep(min(1.2, 0.35 + len(text) * 0.002))
-        verified, observed = self._verify_input_text(info, text, cleared_baseline)
+        verified = False
+        observed = ""
+        deadline = time.time() + 2.5
+        while True:
+            time.sleep(0.18 if not verified else 0.0)
+            verified, observed = self._verify_input_text(info, text, cleared_baseline)
+            if verified or time.time() >= deadline:
+                break
         if not verified:
             self._clear_input_best_effort(info, target_name)
             detail = f"（识别到：{observed[:40]}）" if observed else ""
@@ -2439,13 +2669,20 @@ class WeixinUiSender:
         self._require_foreground(info["hwnd"])
         set_clipboard_files([str(image_path)])
         self._chord(info, (VK_CONTROL,), VK_V)
-        time.sleep(1.1)
-        after = self._capture(info)
-        width = after[1]
-        height = after[2]
-        changed = region_changed_pixels(
-            cleared_baseline[0], after[0], width, height, self._input_crop(width, height)
-        )
+        changed = 0
+        deadline = time.time() + 3.5
+        while True:
+            time.sleep(0.25)
+            after = self._capture(info)
+            width = after[1]
+            height = after[2]
+            if (width, height) != (cleared_baseline[1], cleared_baseline[2]):
+                break
+            changed = region_changed_pixels(
+                cleared_baseline[0], after[0], width, height, self._input_crop(width, height)
+            )
+            if changed >= IMAGE_PASTE_MIN_CHANGED or time.time() >= deadline:
+                break
         if changed < IMAGE_PASTE_MIN_CHANGED:
             self._clear_input_best_effort(info, target_name)
             raise SendError("图片没有进入微信输入框（剪贴板或粘贴被拒绝），已取消发送", 409)
@@ -3041,6 +3278,7 @@ class PanelHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows SO_REUSEADDR lets a second process bind the same port and overwrite the panel token.
     allow_reuse_address = os.name != "nt"
+    request_queue_size = 64
 
     def __init__(
         self,
@@ -3058,24 +3296,56 @@ class PanelHTTPServer(ThreadingHTTPServer):
         self.sender = sender
         self.send_lock = threading.Lock()
 
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if exc is None:
+            return
+        if _is_client_disconnect(exc):
+            log_debug(f"客户端断开（{client_address}）：{type(exc).__name__}: {exc}")
+            return
+        exc_type = type(exc).__name__
+        log(f"处理面板请求出错（{client_address}）：{exc_type}: {exc}")
+        traceback.print_exc()
+
 
 class PanelHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "OrcaWechatLocal/1.0"
+    timeout = 60
 
     def log_message(self, format_string, *args):  # noqa: A002 - quiet polling access logs
         return
 
+    def handle_one_request(self) -> None:
+        try:
+            super().handle_one_request()
+        except Exception as exc:
+            if not _is_client_disconnect(exc):
+                raise
+            self.close_connection = True
+            log_debug(f"请求处理时客户端断开：{type(exc).__name__}: {exc}")
+
+    def finish(self) -> None:
+        try:
+            super().finish()
+        except Exception as exc:
+            if not _is_client_disconnect(exc):
+                raise
+            log_debug(f"关闭连接时客户端已断开：{type(exc).__name__}: {exc}")
+
     def _send_json(self, status: int, body: dict) -> None:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
         try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
             self.wfile.write(payload)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        except Exception as exc:
+            if not _is_client_disconnect(exc):
+                raise
+            self.close_connection = True
+            log_debug(f"返回响应时客户端已断开：{type(exc).__name__}: {exc}")
 
     def _read_json_body(self, limit: int = MAX_BODY_BYTES) -> dict | str | None:
         raw_length = self.headers.get("Content-Length")
@@ -3098,15 +3368,18 @@ class PanelHandler(BaseHTTPRequestHandler):
         return parsed if isinstance(parsed, dict) else None
 
     def _send_bytes(self, status: int, payload: bytes, content_type: str) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
         try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
             self.wfile.write(payload)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        except Exception as exc:
+            if not _is_client_disconnect(exc):
+                raise
+            self.close_connection = True
+            log_debug(f"返回图片时客户端已断开：{type(exc).__name__}: {exc}")
 
     def _token_ok(self) -> bool:
         provided = self.headers.get("X-Panel-Token")
@@ -3126,6 +3399,19 @@ class PanelHandler(BaseHTTPRequestHandler):
         self._dispatch("POST")
 
     def _dispatch(self, method: str) -> None:
+        try:
+            self._dispatch_request(method)
+        except Exception as exc:
+            if _is_client_disconnect(exc):
+                raise
+            log(f"处理面板请求异常：{type(exc).__name__}: {exc}")
+            traceback.print_exc()
+            try:
+                self._send_json(500, {"error": "内部错误，请查看监听日志"})
+            except Exception:
+                pass
+
+    def _dispatch_request(self, method: str) -> None:
         path = urllib.parse.urlsplit(self.path).path
         if not path.startswith("/api/"):
             self._send_json(404, {"error": "not found"})
@@ -3339,6 +3625,7 @@ def run_poll_loop(
 
 
 def main(argv: list[str] | None = None) -> int:
+    _install_thread_excepthook()
     args = parse_args(argv if argv is not None else sys.argv[1:])
     if os.name != "nt":
         log("本地微信监听只支持 Windows")
@@ -3415,21 +3702,51 @@ def main(argv: list[str] | None = None) -> int:
         except (AttributeError, ValueError, OSError):
             pass
 
-    server_thread = threading.Thread(
-        target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True
-    )
+    def serve_http():
+        try:
+            server.serve_forever(poll_interval=0.2)
+        except Exception as exc:
+            log(f"HTTP 服务异常退出：{type(exc).__name__}: {exc}")
+            traceback.print_exc()
+            stop.set()
+
+    server_thread = threading.Thread(target=serve_http, name="wechat-panel-http", daemon=True)
     server_thread.start()
+    return_code = 0
     try:
         run_poll_loop(monitor, store, stop, max(0.5, args.poll_ms / 1000.0))
     except KeyboardInterrupt:
         stop.set()
+    except BaseException as exc:
+        log(f"轮询主循环异常退出：{type(exc).__name__}: {exc}")
+        traceback.print_exc()
+        return_code = 1
+        # Keep serving the last known drafts until an explicit stop or a fatal HTTP failure.
+        while not stop.is_set() and server_thread.is_alive():
+            stop.wait(1.0)
     finally:
-        server.shutdown()
+        try:
+            server.shutdown()
+        except Exception:
+            pass
         server.server_close()
-        with store.lock:
-            store.persist_locked()
-    return 0
+        try:
+            with store.lock:
+                store.persist_locked()
+        except Exception as exc:
+            log(f"退出前保存状态失败：{exc}")
+    if not server_thread.is_alive():
+        log("HTTP 服务已停止，监听进程退出")
+        return_code = 1
+    return return_code
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except BaseException as exc:
+        log(f"监听进程异常退出：{type(exc).__name__}: {exc}")
+        traceback.print_exc()
+        raise SystemExit(1)

@@ -51,7 +51,7 @@ export async function prewarmAgentModelCatalog(
     (agent) =>
       !deps.listsInChatFolder?.has(agent) &&
       !deps.listsOnDemand?.has(agent) &&
-      (deps.store.hasEntryForAgent(agent) || deps.hasChatRecords?.(agent) === true)
+      (deps.store.entriesForAgent(agent).length > 0 || deps.hasChatRecords?.(agent) === true)
   )
   await runBounded(used, 2, signal, async (agent) => {
     await read({ agent, waitForListing: true })
