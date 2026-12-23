@@ -20,7 +20,7 @@ export function useConfirmBotAgentSwitch(): (
         }),
         description: translate(
           'bots.agentSwitch.description',
-          "{{name}}'s Home Chat starts fresh on {{agent}}. The current conversation stays in history.",
+          "{{name}}'s main starts fresh on {{agent}}. The current conversation stays in history.",
           { name: bot.name, agent }
         ),
         details: (

@@ -467,7 +467,7 @@
     "hostStatus": {
       "continuedOutside": "Außerhalb dieses Chats fortgesetzt.",
       "continuedOutsideRewound": "Außerhalb dieses Chats fortgesetzt. Die obigen früheren Antworten sind nicht mehr im Verlauf dieser Unterhaltung enthalten.",
-      "continuedInNewHome": "In einem neuen Home-Chat fortgesetzt.",
+      "continuedInNewHome": "In einem neuen main fortgesetzt.",
       "antigravityOutdated": "Deine Antigravity CLI ist älter als 1.5.15. Ein Hintergrund-Subagent kann beendet werden, wenn dieser Chat inaktiv wird, und ein beendeter Hintergrundbefehl wird möglicherweise erst nach deiner nächsten Nachricht angezeigt. Führe \"agy update\" aus und starte dann einen neuen Chat.",
       "antigravityUpdated": "Antigravity CLI wurde aktualisiert. Starte einen neuen Chat, um die neue Version zu verwenden.",
       "historyItemTooLarge": "Dieser Teil des Chats war zu groß für die Anzeige.",
@@ -7443,11 +7443,11 @@
       "tidyEveryWeekLine": "Alle 7 Tage nach {{time}}"
     },
     "newHomeChat": {
-      "action": "Neuer Home-Chat",
+      "action": "Neuer main",
       "hint": "beginnt neu",
-      "title": "Neuen Home-Chat starten?",
+      "title": "Neuen main starten?",
       "description": "{{name}} behält Seele und Gedächtnis, aber nicht diese Unterhaltung.",
-      "sheetLabel": "Home-Chat"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "Neben-Chats mit {{name}}",
     "newAgentChat": "Neuer {{agent}}-Chat",
@@ -8114,7 +8114,7 @@
       },
       "needYouCount_one": "{{count}} Eintrag braucht dich",
       "needYouCount_other": "{{count}} Einträge brauchen dich",
-      "homeChat": "Home-Chat",
+      "homeChat": "main",
       "chatFallback": "Chat",
       "filter": {
         "needsYou": "Nur „Braucht dich“",
@@ -8305,7 +8305,7 @@
         "allClear": "Nichts braucht dich",
         "filtered": "Keine passenden Einträge.",
         "work": "Hier erscheinen die Aufgaben und Fragen von {{bot}}.",
-        "openHome": "Home-Chat öffnen"
+        "openHome": "main öffnen"
       },
       "toast": {
         "markedDone": "{{title}} als erledigt markiert",
@@ -8674,10 +8674,10 @@
       "title": "{{name}} zu {{agent}} wechseln?",
       "action": "Zu {{agent}} wechseln",
       "changesHeading": "Änderungen",
-      "homeChatContinuesOn": "Home-Chat läuft mit {{agent}} weiter",
+      "homeChatContinuesOn": "main läuft mit {{agent}} weiter",
       "newChatsUse": "Neue Chats und Automatisierungen nutzen {{agent}}",
       "staysSameHeading": "Bleibt gleich",
-      "keptItems": "Home-Chat-Verlauf, Gedächtnis, Skills und Tools",
+      "keptItems": "main-Verlauf, Gedächtnis, Skills und Tools",
       "otherChatsKeep": "Andere Chats behalten ihren Agenten"
     },
     "tools": {
@@ -8908,7 +8908,7 @@
       "fromClosedChat": "Aus geschlossenem Chat",
       "automationTerminal": "Automatisierungslauf · Terminal",
       "untitledWorker": "Worker",
-      "home": "Home-Chat",
+      "home": "main",
       "untitled": "Neuer Chat",
       "fold": "{{name}} einklappen",
       "unfold": "{{name}} ausklappen",
@@ -9423,7 +9423,7 @@
       "mentionChatsLoadFailed": "Chats konnten nicht geladen werden"
     },
     "tabs": {
-      "homeTitle": "Home"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "Alle 4 Stunden, 8 bis 20 Uhr",
@@ -9973,7 +9973,7 @@
       "action": "Löschen",
       "failed": "Der Chat konnte nicht gelöscht werden",
       "groupRoom": "Der Chat eines Gruppenraums kann nicht gelöscht werden",
-      "home": "Der Home-Chat eines verwalteten Agenten kann nicht gelöscht werden",
+      "home": "Der main eines verwalteten Agenten kann nicht gelöscht werden",
       "workerOwed": "Eine Orchestrierung wartet noch auf diesen Chat"
     }
   },

@@ -65,7 +65,7 @@ export function BotsSettingsPane({
             label={t('settings.bots.askAgentSwitch', 'Ask before switching a bot’s agent')}
             description={t(
               'settings.bots.askAgentSwitchDescription',
-              'Switching agents in Home Chat also changes the bot’s default agent.'
+              'Switching agents in main also changes the bot’s default agent.'
             )}
             checked={!settings.skipBotAgentSwitchConfirm}
             onChange={() =>

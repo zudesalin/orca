@@ -1998,9 +1998,9 @@
       "fileChangedOnDisk": "{{file}} 已在磁碟上變更。",
       "pictureCurrent": "目前的圖片",
       "agent": "代理程式",
-      "agentModelDescription": "適用於機器人聊天與自動化。現有 Home Chat 會在下一則訊息時更新。",
+      "agentModelDescription": "適用於機器人聊天與自動化。現有 main 會在下一則訊息時更新。",
       "permissions": "權限",
-      "permissionsDescription": "適用於新聊天與現有的 Home Chat。",
+      "permissionsDescription": "適用於新聊天與現有的 main。",
       "active": "使用中",
       "memoryFact": "記憶",
       "cancel": "取消",
@@ -2332,7 +2332,7 @@
       "queueFollowUps": "機器人工作時將後續訊息排入佇列",
       "queueFollowUpsDescription": "等到機器人完成後再處理。關閉時，會在下一步讀取後續訊息。Slack 不受影響。",
       "askAgentSwitch": "切換機器人的代理程式前先詢問",
-      "askAgentSwitchDescription": "在 Home Chat 中切換代理程式，也會變更機器人的預設代理程式。"
+      "askAgentSwitchDescription": "在 main 中切換代理程式，也會變更機器人的預設代理程式。"
     },
     "windowMaterial": {
       "description": "半透明終端機後方顯示的內容。需要重新啟動。",
@@ -23375,7 +23375,7 @@
         "historyItemTooLarge": "聊天的這一部分過大，無法顯示。",
         "continuedOutside": "已在此聊天外繼續對話。",
         "continuedOutsideRewound": "已在此聊天外繼續對話。上方較早的回覆已不在此對話的歷史記錄中。",
-        "continuedInNewHome": "已在新的 Home Chat 中繼續對話。",
+        "continuedInNewHome": "已在新的 main 中繼續對話。",
         "stoppedBeforeStart": "已手動停止",
         "dismiss": "關閉",
         "copyError": "複製錯誤",
@@ -30939,7 +30939,7 @@
       "itemNotOwner": "此工作由其擁有者的 Orca 追蹤。只有代理程式的擁有者可以開啟它。"
     },
     "chatOpen": {
-      "homeDidNotLoad": "無法載入機器人的 Home。"
+      "homeDidNotLoad": "無法載入機器人的 main。"
     },
     "activity": {
       "title": "活動",
@@ -31048,7 +31048,7 @@
     "newChatWithAgent": "與 {{name}} 的新聊天 · {{agent}}",
     "agentSwitch": {
       "title": "要將 {{name}} 切換到 {{agent}} 嗎？",
-      "description": "{{name}} 的 Home Chat 將在 {{agent}} 上重新開始。目前的對話會保留在歷史記錄中。",
+      "description": "{{name}} 的 main 將在 {{agent}} 上重新開始。目前的對話會保留在歷史記錄中。",
       "kept": "保留：靈魂、記憶、自動化、連接器",
       "notKept": "不保留：目前的對話",
       "threads": "已有 Orca 聊天的 Slack 討論串會繼續使用該聊天的代理程式",
@@ -31355,7 +31355,8 @@
       "moveNote": "此工作區現在由 {{owner}} 負責。移交會把它及其代理程式一起移到 {{bot}}。",
       "moveTo": "移到 {{bot}}",
       "handOver": "移交",
-      "menu": "移交給機器人…"
+      "menu": "移交給機器人…",
+      "workerAction": "把 {{name}} 移交給機器人"
     },
     "palette": {
       "description": "搜尋 bots、聊天、終端機、工作區、任務、設定和操作",
@@ -32330,7 +32331,7 @@
         "title": "還沒有項目",
         "short": "還沒有項目。{{bot}} 接手的項目會顯示在這裡。",
         "person": "沒有來自 {{name}} 的項目。",
-        "openHome": "開啟 Home Chat"
+        "openHome": "開啟 main"
       },
       "field": {
         "chat": "聊天",
@@ -32353,7 +32354,7 @@
         "stale": "已停滯",
         "snoozed": "已推遲"
       },
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} 是資料夾",
         "fileOutside": "{{path}} 不在這個機器人的資料夾內",
@@ -32422,7 +32423,7 @@
         "working": "進行中",
         "waiting": "等待中"
       },
-      "tab": "Home",
+      "tab": "main",
       "loading": "正在載入項目…",
       "readFailed": "無法讀取項目。",
       "readFailedStale": "無法重新整理項目。顯示的是上次讀取的內容。",
@@ -32478,7 +32479,7 @@
         "confirm": "設為等待中",
         "title": "這個項目在等待什麼？"
       },
-      "chatDeletedFallback": "原始聊天已刪除。將開啟 Home Chat。",
+      "chatDeletedFallback": "原始聊天已刪除。將開啟 main。",
       "assignee": {
         "you": "你",
         "pick": "負責人：{{name}}",
@@ -32509,7 +32510,7 @@
       "signIn": "需要你登入",
       "access": "已要求存取權限",
       "review": "檢視",
-      "openHome": "開啟 {{name}} 的 Home",
+      "openHome": "開啟 {{name}} 的 main",
       "needsYouHeading_other": "{{count}} 件事需要你",
       "moreAsks_other": "另有 {{count}} 個請求",
       "itemsNeedYou_other": "為你標記的 {{count}} 個項目",
@@ -32528,7 +32529,7 @@
       "waiting": "等待你處理",
       "closedOn": "{{date}} 已關閉",
       "sayHi": "向 {{name}} 打招呼",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "已移交",
       "fromClosedChatInline": "來自已關閉的聊天",
       "newTag": "新",
@@ -32565,7 +32566,7 @@
       "moreMatches_other": "還有 {{count}} 個符合項目。請輸入更完整的名稱來縮小搜尋範圍。",
       "searchFailed": "無法搜尋此機器人的聊天。",
       "hideOlder": "隱藏較早的",
-      "personHome": "{{name}} 的 Home",
+      "personHome": "{{name}} 的 main",
       "noMessages": "尚無訊息",
       "searchPerson": "搜尋 {{name}} 的聊天",
       "searchOwn": "搜尋你的聊天",
@@ -33904,12 +33905,12 @@
       "discord": "Discord 透過 Orca Cloud 連線。請登入 Orca 以繼續。"
     },
     "tabs": {
-      "homeDetail": "Home：機器人的主要聊天。它的記憶、自動化和他人的請求都會送到這裡。",
+      "homeDetail": "main：機器人的主要聊天。它的記憶、自動化和他人的請求都會送到這裡。",
       "sideDetail": "旁支聊天：與此機器人討論的另一個獨立主題。",
       "homeBanner": "開啟 {{name}} 的頁面",
-      "homeTitle": "Home",
-      "teammateHomeDetail": "Home：你與此代理程式的主要聊天。你的請求和它給你的回覆都會送到這裡。",
-      "personHomeDetail": "{{name}} 的 Home：對方與此代理程式的主要聊天。"
+      "homeTitle": "main",
+      "teammateHomeDetail": "main：你與此代理程式的主要聊天。你的請求和它給你的回覆都會送到這裡。",
+      "personHomeDetail": "{{name}} 的 main：對方與此代理程式的主要聊天。"
     },
     "settingsView": {
       "computerOnHostFoot": "它的連接器、工具和檔案都在 {{host}} 上。{{host}} 所有機器人的設定位於「設定 › Bots」。",
@@ -33923,7 +33924,7 @@
       "schedule": "排程",
       "soulAndMemory": "靈魂與記憶",
       "access": "存取",
-      "backToItems": "返回 Home",
+      "backToItems": "返回 main",
       "backToBots": "返回 Bots",
       "crumb": "機器人設定",
       "sharing": "分享",
@@ -34963,7 +34964,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "僅限此聊天",
-      "defaultStays": "{{name}} 的預設代理程式仍為 {{agent}}。若要變更，請在 Home Chat 中切換。"
+      "defaultStays": "{{name}} 的預設代理程式仍為 {{agent}}。若要變更，請在 main 中切換。"
     }
   },
   "plugins": {
@@ -35492,7 +35493,7 @@
       "action": "刪除",
       "groupRoom": "無法刪除群組聊天室的聊天",
       "workerOwed": "仍有編排工作在等待此聊天",
-      "home": "無法刪除受管理代理程式的 Home Chat"
+      "home": "無法刪除受管理代理程式的 main"
     }
   },
   "perfNotices": {

@@ -194,7 +194,7 @@ export const header = (links: BotItemLinkView[] = LINKS) => (
   <div className="flex flex-col gap-1.5 px-3 pb-44 pt-6">
     <div className="text-sm font-semibold text-foreground">#1385 Share dialog follow-up</div>
     <PanePeeks>
-      <BotItemLinkChips bot={fixtureCos} links={links} chat="Home Chat" />
+      <BotItemLinkChips bot={fixtureCos} links={links} chat="main" />
     </PanePeeks>
   </div>
 )

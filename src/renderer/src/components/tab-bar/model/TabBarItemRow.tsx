@@ -99,7 +99,7 @@ function TabBarItemRow({
       : null
   const sharedHost = useSharedBotHostOf(bot?.hostId ?? LOCAL_EXECUTION_HOST_ID)
   // Only the viewer's own Home is retitled here; a teammate's comes titled from the host's records.
-  const conversationName = ownHome ? t('bots.tabs.homeTitle', 'Home') : chatNaming.name
+  const conversationName = ownHome ? t('bots.tabs.homeTitle', 'main') : chatNaming.name
   const preWork = useStructuredChatTabPreWorkPresentation(
     chatTabItem,
     liveAgent,
@@ -260,16 +260,16 @@ function TabBarItemRow({
             ? sharedHost !== null || bot?.shareViewer
               ? t(
                   'bots.tabs.teammateHomeDetail',
-                  'Home: your main chat with this agent. Your requests and its replies to you land here.'
+                  'main: your main chat with this agent. Your requests and its replies to you land here.'
                 )
               : t(
                   'bots.tabs.homeDetail',
-                  "Home: the bot's main chat. Its memory, automations and requests from others land here."
+                  "main: the bot's main chat. Its memory, automations and requests from others land here."
                 )
             : teammateName !== null
               ? t(
                   'bots.tabs.personHomeDetail',
-                  '{{name}}’s Home: their main chat with this agent.',
+                  '{{name}}’s main: their main chat with this agent.',
                   {
                     name: teammateName
                   }

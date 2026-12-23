@@ -234,7 +234,7 @@ export function BotGroupItemsPanel({ group }: { group: BotGroup }): React.JSX.El
     }
     const groupIds = new Set(groupChatIds)
     const labels = {
-      home: t('bots.items.homeChat', 'Home Chat'),
+      home: t('bots.items.homeChat', 'main'),
       chatFallback: t('bots.items.chatFallback', 'Chat'),
       botSettings: t('bots.groups.items.sourceBotSettings', 'Bot settings')
     }

@@ -119,15 +119,14 @@ export function handToBotFailureLine(
         )
 }
 
-/** Moves the workspace under the bot's home, then tells the bot in `chat`. */
+/** Moves the workspace under the bot's home, then tells the bot in its Home chat. */
 export function handWorkspaceToBot(args: {
   client: RpcClient
   row: Worktree
   bot: Pick<ListedBot, 'id' | 'folderWorkspaceId'>
-  chat: 'home' | 'new'
   goal: string
 }): Promise<HandOverOutcome> {
-  const { client, row, bot, chat } = args
+  const { client, row, bot } = args
   const worktree = `id:${row.worktreeId}`
   const home = folderWorkspaceKey(bot.folderWorkspaceId)
   const before = placementOf(row)
@@ -143,7 +142,7 @@ export function handWorkspaceToBot(args: {
       const reply = await botTakeOver
         .request(client, {
           botId: bot.id,
-          chat,
+          chat: 'home',
           takeOver: {
             workspace: {
               id: row.worktreeId,

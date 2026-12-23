@@ -150,7 +150,6 @@ export function useAgentSessionContinuationBot(args: {
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot: pickedBot,
-      chat: 'new',
       takeOver,
       context: prompt,
       hostSupportsContext: botHostHas(pickedBot.hostId, BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY)

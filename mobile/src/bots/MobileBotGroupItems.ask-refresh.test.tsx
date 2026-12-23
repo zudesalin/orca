@@ -515,7 +515,7 @@ it('keeps the group header needs-you count aligned with filtered rows during hel
   expect(text()).toContain('{{count}} needs you')
 })
 
-it('scopes to the group by default and shows outside group and Home Chat sources under Everywhere', async () => {
+it('scopes to the group by default and shows outside group and main sources under Everywhere', async () => {
   const cinderGroup = {
     ...group,
     id: 'cinder',
@@ -545,7 +545,7 @@ it('scopes to the group by default and shows outside group and Home Chat sources
         tree([
           {
             chatId: 'home-a',
-            title: 'Home Chat',
+            title: 'main',
             origin: 'home',
             live: 'needs-you',
             lastActiveAt: 2,
@@ -577,7 +577,7 @@ it('scopes to the group by default and shows outside group and Home Chat sources
   })
   await flush()
   expect(text()).toContain('Harbor question')
-  expect(text()).not.toContain('Home Chat')
+  expect(text()).not.toContain('main@main')
   expect(text()).not.toContain('Rotate staging API keys')
   expect(renderer.root.findByProps({ accessibilityLabel: 'Filter items' }).props.active).toBe(false)
 
@@ -595,6 +595,6 @@ it('scopes to the group by default and shows outside group and Home Chat sources
   await flush()
   expect(renderer.root.findByProps({ accessibilityLabel: 'Filter items' }).props.active).toBe(true)
   expect(text()).toContain('Harbor question')
-  expect(text()).toContain('Home Chat@Home Chat')
+  expect(text()).toContain('main@main')
   expect(text()).toContain('Rotate staging API keys@Cinder')
 })

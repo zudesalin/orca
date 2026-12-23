@@ -1,30 +1,30 @@
 // `bots.takeOver`: the owner handed a bot a workspace (Hand to bot…), which Orca already moved under
-// the bot's home. Orca tells the bot in its Home when the bot was just made for it, else in a new chat.
-// A turn the chat refuses is an error, so the owner's client puts the workspace back and can retry.
-import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
-import { botTakeOverKickoff, type BotTakeOver } from '../../../../shared/bots/bot-take-over'
-import { tookOverLabel, type TookOverNotice } from '../../../../shared/native-chat/took-over-notice'
+// the bot's home. Orca tells the bot in its Home chat, layered on that conversation; the `chat` param
+// is kept for older clients and ignored. A turn the chat refuses is an error, so the owner's client
+// puts the workspace back and can retry.
+import {
+  botTakeOverKickoff,
+  type BotTakeOver,
+  type BotTakeOverWorker
+} from '../../../../shared/bots/bot-take-over'
+import type { TookOverNotice } from '../../../../shared/native-chat/took-over-notice'
 import { BOT_HANDED_PAIRED_WORKSPACES_MAX, type Bot } from '../../../../shared/bot-types'
 import type { WorkspaceBotOwner } from '../../../../shared/worktree/types'
 import { BotTakeOverParams } from '../../../../shared/rpc-contract/bots-params'
-import {
-  closeBotSession,
-  requireStructuredHost,
-  runtimeBotChats,
-  startBotSession
-} from '../../../bots/bot-chat-session'
+import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { chatThatTookIt } from '../../../bots/bot-automation-sessions'
 import { forgetPairedReads } from '../../../bots/bot-paired-handed-agents'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { stopWorkerAndHelpers } from './orchestration/worker/worker-stop'
 
 export const BOT_TAKE_OVER_METHOD = defineMethod({
   name: 'bots.takeOver',
   permission: 'workspace',
   share: 'not-shared',
   params: BotTakeOverParams,
-  handler: async ({ botId, chat, takeOver }, context) => {
+  handler: async ({ botId, takeOver }, context) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
     ownerOnly(context, 'Only your owner hands you a workspace, in Orca.')
@@ -33,55 +33,72 @@ export const BOT_TAKE_OVER_METHOD = defineMethod({
       throw new InvalidArgumentError('bot_not_found')
     }
     const chats = runtimeBotChats(runtime)
-    const text = botTakeOverKickoff(takeOver)
-    const tookOver = (home: boolean): { kind: 'took-over'; tookOver: TookOverNotice } => ({
+    const worker = takeOver.worker ? resolveWorkerForTakeOver(runtime, takeOver) : undefined
+    const text = botTakeOverKickoff(worker ? { ...takeOver, worker } : takeOver)
+    const sender: { kind: 'took-over'; tookOver: TookOverNotice } = {
       kind: 'took-over',
       tookOver: {
         workspace: takeOver.workspace.name,
         ...(takeOver.goal ? { goal: takeOver.goal } : {}),
-        ...(home ? { home: true as const } : {})
+        home: true
       }
-    })
-    const refused = (error: unknown): InvalidArgumentError =>
-      new InvalidArgumentError(
+    }
+    let sessionId: string
+    try {
+      sessionId = chatThatTookIt(await chats.sendToChat(bot.id, 'owner', text, sender)).sessionId
+    } catch (error) {
+      throw new InvalidArgumentError(
         `${bot.name} couldn't take ${takeOver.workspace.name}: ${error instanceof Error ? error.message : String(error)}`
       )
-    let sessionId: string
-    if (chat === 'home') {
-      try {
-        sessionId = chatThatTookIt(
-          await chats.sendToChat(bot.id, 'owner', text, tookOver(true))
-        ).sessionId
-      } catch (error) {
-        throw refused(error)
-      }
-    } else {
-      sessionId = await startBotSession(runtime, bot, {
-        actsFor: { actsFor: [...OWNER_ACTS_FOR] }
-      })
-      try {
-        // Named for the hand-over, not from Orca's turn, which is the bot's context.
-        await (
-          await requireStructuredHost(runtime)
-        )
-          .setUserConversationName(sessionId, tookOverLabel(takeOver.workspace.name), 'rename')
-          .catch((error: unknown) => console.warn('[bots] could not name a hand-over chat', error))
-        chatThatTookIt(
-          await chats.sendToSession(bot.id, sessionId, text, undefined, tookOver(false))
-        )
-      } catch (error) {
-        // No empty chat stays behind for a hand-over that did not happen.
-        await closeBotSession(runtime, sessionId).catch((closeError: unknown) =>
-          console.warn('[bots] could not close a refused hand-over chat', closeError)
-        )
-        throw refused(error)
-      }
     }
     await stampHandedOverWorkspace(runtime, bot, takeOver.workspace)
     await rememberPairedWorkspace(runtime, bot, takeOver.workspace)
+    if (worker) {
+      await stopWorkerAndHelpers(runtime, worker.dispatchId, undefined).catch((error: unknown) =>
+        console.warn('[bots] could not stop the handed-over worker', worker.dispatchId, error)
+      )
+    }
     return { sessionId }
   }
 })
+
+/** Checks the worker exists on this computer and fills in what its Task and Dispatch recorded. */
+function resolveWorkerForTakeOver(
+  runtime: Pick<OrcaRuntimeService, 'getOrchestrationDb'>,
+  takeOver: BotTakeOver
+): BotTakeOverWorker {
+  const worker = takeOver.worker
+  if (!worker) {
+    throw new InvalidArgumentError('No worker named for hand-over.')
+  }
+  const db = runtime.getOrchestrationDb()
+  const dispatch = db.getWorkerDispatch(worker.dispatchId)
+  const context = db.getDispatchContextById(worker.dispatchId)
+  if (!dispatch && !context) {
+    throw new InvalidArgumentError(
+      `Couldn't hand over worker ${worker.title}: it is no longer on this computer.`
+    )
+  }
+  if (
+    dispatch?.worktree_id !== undefined &&
+    dispatch.worktree_id !== null &&
+    dispatch.worktree_id !== takeOver.workspace.id
+  ) {
+    throw new InvalidArgumentError(
+      `Couldn't hand over worker ${worker.title}: it belongs to another workspace.`
+    )
+  }
+  const task = context ? db.getTask(context.task_id) : undefined
+  const spec = task?.spec.trim()
+  const summary = task?.result?.trim()
+  return {
+    ...worker,
+    ...(dispatch?.state ? { state: dispatch.state } : {}),
+    ...(context?.progress_note?.trim() ? { progress: context.progress_note.trim() } : {}),
+    ...(spec ? { spec } : {}),
+    ...(summary ? { summary } : {})
+  }
+}
 
 /** Stamps `how: 'handed-over'` on the workspace's owning host once the bot accepts the hand-over. */
 async function stampHandedOverWorkspace(

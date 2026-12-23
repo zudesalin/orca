@@ -475,7 +475,7 @@
     "hostStatus": {
       "continuedOutside": "Poursuivi en dehors de ce chat.",
       "continuedOutsideRewound": "Poursuivi en dehors de ce chat. Les réponses précédentes ne font plus partie de l'historique de cette conversation.",
-      "continuedInNewHome": "Poursuivi dans un nouveau chat principal.",
+      "continuedInNewHome": "Poursuivi dans un nouveau main.",
       "antigravityOutdated": "Votre Antigravity CLI est antérieure à la version 1.5.15. Un sous-agent en arrière-plan peut être arrêté lorsque cette discussion devient inactive, et une commande en arrière-plan terminée peut ne s’afficher qu’après votre prochain message. Exécutez \"agy update\", puis démarrez une nouvelle discussion.",
       "antigravityUpdated": "Antigravity CLI mise à jour. Démarrez une nouvelle discussion pour utiliser la nouvelle version.",
       "historyItemTooLarge": "Cette partie du chat était trop volumineuse pour être affichée.",
@@ -7625,11 +7625,11 @@
       "tidyEveryWeekLine": "Tous les 7 jours après {{time}}"
     },
     "newHomeChat": {
-      "action": "Nouveau chat principal",
+      "action": "Nouveau main",
       "hint": "repart de zéro",
-      "title": "Démarrer un nouveau chat principal ?",
+      "title": "Démarrer un nouveau main ?",
       "description": "{{name}} garde son âme et sa mémoire, mais pas cette conversation.",
-      "sheetLabel": "Chat principal"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "Chats annexes avec {{name}}",
     "newAgentChat": "Nouveau chat {{agent}}",
@@ -8308,7 +8308,7 @@
       "needYouCount_many": "{{count}} éléments à traiter",
       "needYouCount_one": "{{count}} élément à traiter",
       "needYouCount_other": "{{count}} éléments à traiter",
-      "homeChat": "Chat principal",
+      "homeChat": "main",
       "chatFallback": "Chat",
       "filter": {
         "needsYou": "À traiter uniquement",
@@ -8501,7 +8501,7 @@
         "allClear": "Rien à traiter",
         "filtered": "Aucun élément ne correspond.",
         "work": "Les tâches et les questions de {{bot}} s’afficheront ici.",
-        "openHome": "Ouvrir le chat principal"
+        "openHome": "Ouvrir le main"
       },
       "toast": {
         "markedDone": "Marqué comme terminé : {{title}}",
@@ -8873,10 +8873,10 @@
       "title": "Passer {{name}} à {{agent}} ?",
       "action": "Passer à {{agent}}",
       "changesHeading": "Changements",
-      "homeChatContinuesOn": "Le chat principal continue sur {{agent}}",
+      "homeChatContinuesOn": "Le main continue sur {{agent}}",
       "newChatsUse": "Les nouveaux chats et automatisations utilisent {{agent}}",
       "staysSameHeading": "Inchangé",
-      "keptItems": "Historique du chat principal, mémoire, compétences et outils",
+      "keptItems": "Historique du main, mémoire, compétences et outils",
       "otherChatsKeep": "Les autres chats conservent leur agent"
     },
     "tools": {
@@ -9108,7 +9108,7 @@
       "fromClosedChat": "D’un chat fermé",
       "automationTerminal": "Exécution d’automatisation · terminal",
       "untitledWorker": "Worker",
-      "home": "Chat principal",
+      "home": "main",
       "untitled": "Nouveau chat",
       "fold": "Replier {{name}}",
       "unfold": "Déplier {{name}}",
@@ -9627,7 +9627,7 @@
       "mentionChatsLoadFailed": "Impossible de charger les chats"
     },
     "tabs": {
-      "homeTitle": "Principal"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "Toutes les 4 heures, de 8 h à 20 h",
@@ -10181,7 +10181,7 @@
       "action": "Supprimer",
       "failed": "Impossible de supprimer le chat",
       "groupRoom": "Le chat d'un salon de groupe ne peut pas être supprimé",
-      "home": "Le chat principal d'un agent géré ne peut pas être supprimé",
+      "home": "Le main d'un agent géré ne peut pas être supprimé",
       "workerOwed": "Une orchestration attend encore ce chat"
     }
   },

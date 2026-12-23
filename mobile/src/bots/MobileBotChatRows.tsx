@@ -67,7 +67,7 @@ function ChatRowComponent({
   const { chat, foldable, open, trailing } = facts
   const needsClock = trailing?.kind === 'time'
   const now = useSharedNowSnapshot(30_000, needsClock ? keepNow : noClock, needsClock)
-  const title = chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
+  const title = chat.origin === 'home' ? t('bots.chats.home', 'main') : chat.title
   const label = useMobileBotChatLabel(chat, title)
   const text =
     trailing?.kind === 'summary'

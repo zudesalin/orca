@@ -37,6 +37,7 @@ export function createStartingWorkerDispatch(
     taskCreatedByProcessIncarnation?: string
     taskCreatedByRunGeneration?: number
     taskTitle?: string
+    taskDisplayName?: string
     taskDeps?: string[]
     taskParentId?: string
     startOptions: unknown
@@ -121,6 +122,7 @@ export function createStartingWorkerDispatch(
               id: params.adoptTaskId,
               spec: params.taskSpec,
               taskTitle: params.taskTitle,
+              displayName: params.taskDisplayName,
               deps: params.taskDeps,
               parentId: params.taskParentId,
               createdByTerminalHandle: params.taskCreatedByTerminalHandle,
@@ -284,9 +286,7 @@ export type WorkerDispatchStartMethods = {
 }
 
 export function attachWorkerDispatchStart(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    createStartingWorkerDispatch
-  })
+  Object.assign(ctor.prototype, { createStartingWorkerDispatch })
 }
 
 /** A Task its paired coordinator reopened gets a new attempt here once its latest attempt settled. */

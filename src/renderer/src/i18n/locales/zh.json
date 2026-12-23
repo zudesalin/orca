@@ -1327,9 +1327,9 @@
       "fileChangedOnDisk": "{{file}} 已在磁盘上更改",
       "pictureCurrent": "当前头像",
       "agent": "智能体",
-      "agentModelDescription": "适用于 bot 聊天和自动化。现有主聊天将在下一条消息时更新。",
+      "agentModelDescription": "适用于 bot 聊天和自动化。现有 main 将在下一条消息时更新。",
       "permissions": "权限",
-      "permissionsDescription": "适用于新聊天和现有主聊天。",
+      "permissionsDescription": "适用于新聊天和现有 main。",
       "active": "已启用",
       "memoryFact": "记忆",
       "cancel": "取消",
@@ -1609,7 +1609,7 @@
       "queueFollowUps": "bot 工作时将后续消息排队",
       "queueFollowUpsDescription": "等待 bot 完成任务。关闭后，它会在下一步读取后续消息。Slack 不受影响。",
       "askAgentSwitch": "切换 bot 的智能体前询问",
-      "askAgentSwitchDescription": "在主聊天中切换智能体也会更改 bot 的默认智能体。"
+      "askAgentSwitchDescription": "在 main 中切换智能体也会更改 bot 的默认智能体。"
     },
     "automaticUpdates": {
       "title": "更新方式",
@@ -22696,7 +22696,7 @@
         "historyItemTooLarge": "聊天的这一部分过大，无法显示",
         "continuedOutside": "已在此聊天之外继续",
         "continuedOutsideRewound": "已在此聊天之外继续。上方较早的回复已不在此对话的历史记录中",
-        "continuedInNewHome": "已在新的主聊天中继续",
+        "continuedInNewHome": "已在新的 main 中继续",
         "stoppedBeforeStart": "已手动停止",
         "dismiss": "关闭",
         "copyError": "复制错误",
@@ -30960,7 +30960,7 @@
       "itemNotOwner": "此工作记录在其所有者的 Orca 中。只有该智能体的所有者才能打开。"
     },
     "chatOpen": {
-      "homeDidNotLoad": "bot 的主聊天未能加载"
+      "homeDidNotLoad": "bot 的 main 未能加载"
     },
     "activity": {
       "title": "活动",
@@ -32003,7 +32003,7 @@
     },
     "chats": {
       "untitled": "新聊天",
-      "home": "主聊天",
+      "home": "main",
       "replying": "正在回复…",
       "replyingState": "正在回复",
       "kindSlack": "Slack 话题",
@@ -32051,7 +32051,7 @@
       "actions": "聊天操作",
       "hideOlder": "隐藏更早的",
       "needsYouCount": "{{count}} 项需要你",
-      "personHome": "{{name}} 的 Home",
+      "personHome": "{{name}} 的 main",
       "noMessages": "暂无消息",
       "searchPerson": "搜索 {{name}} 的聊天",
       "searchOwn": "搜索你的聊天",
@@ -32196,7 +32196,7 @@
         "title": "还没有事项",
         "short": "还没有事项。当 {{bot}} 接手任务时，会显示在这里",
         "person": "没有来自 {{name}} 的事项。",
-        "openHome": "打开主聊天"
+        "openHome": "打开 main"
       },
       "field": {
         "chat": "聊天",
@@ -32219,7 +32219,7 @@
         "stale": "长期无活动",
         "snoozed": "已暂缓"
       },
-      "homeChat": "主聊天",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} 是一个文件夹",
         "fileOutside": "{{path}} 不在此 bot 的文件夹中",
@@ -32288,7 +32288,7 @@
         "working": "进行中",
         "waiting": "等待中"
       },
-      "tab": "主页",
+      "tab": "main",
       "loading": "正在加载事项…",
       "readFailed": "无法读取事项",
       "readFailedStale": "无法刷新事项。正在显示上次读取的内容",
@@ -32344,7 +32344,7 @@
         "titleMany": "{{count}} 个事项在等待什么？",
         "title": "此事项在等待什么？"
       },
-      "chatDeletedFallback": "原聊天已删除。将打开主聊天。",
+      "chatDeletedFallback": "原聊天已删除。将打开 main。",
       "assignee": {
         "you": "你",
         "pick": "负责人：{{name}}",
@@ -32373,7 +32373,7 @@
       "moreAsks_other": "还有 {{count}} 个请求",
       "itemsNeedYou_other": "它为你标记了 {{count}} 个事项",
       "review": "查看",
-      "openHome": "打开 {{name}} 的主页",
+      "openHome": "打开 {{name}} 的 main",
       "needsYouHeading_one": "1 件事需要你",
       "moreAsks_one": "+{{count}} 个请求",
       "itemsNeedYou_one": "它为你标记了 {{count}} 个事项"
@@ -32509,12 +32509,12 @@
       }
     },
     "tabs": {
-      "homeDetail": "主聊天：bot 的主要对话。它的记忆、自动化以及他人的请求都会汇集到这里",
+      "homeDetail": "main：bot 的主要对话。它的记忆、自动化以及他人的请求都会汇集到这里",
       "sideDetail": "支线聊天：与此 bot 讨论另一个话题",
-      "teammateHomeDetail": "主聊天：你与此智能体的主要对话。你的请求和它给你的回复都会汇集到这里",
-      "personHomeDetail": "{{name}} 的 Home：他们与此智能体的主要对话",
+      "teammateHomeDetail": "main：你与此智能体的主要对话。你的请求和它给你的回复都会汇集到这里",
+      "personHomeDetail": "{{name}} 的 main：他们与此智能体的主要对话",
       "homeBanner": "打开 {{name}} 的主页",
-      "homeTitle": "主聊天"
+      "homeTitle": "main"
     },
     "google": {
       "turnOn": {
@@ -33213,7 +33213,7 @@
       "deleteBot": "删除 bot…",
       "openAsFile": "以文件形式打开",
       "backToSettings": "返回设置",
-      "backToItems": "返回主页",
+      "backToItems": "返回 main",
       "backToBots": "返回 Bots",
       "crumb": "Bot 设置",
       "sharing": "分享",
@@ -33465,7 +33465,8 @@
       "moveNote": "此工作区目前由 {{owner}} 持有。移交后，它及其智能体将转到 {{bot}} 名下",
       "moveTo": "移至 {{bot}}",
       "handOver": "移交",
-      "menu": "交给 bot…"
+      "menu": "交给 bot…",
+      "workerAction": "将 {{name}} 交给 bot"
     },
     "options": {
       "title": "Bot 选项",
@@ -33802,7 +33803,7 @@
     },
     "agentSwitch": {
       "title": "将 {{name}} 切换到 {{agent}}？",
-      "description": "{{name}} 的主聊天将在 {{agent}} 上重新开始。当前对话会保留在历史记录中",
+      "description": "{{name}} 的 main 将在 {{agent}} 上重新开始。当前对话会保留在历史记录中",
       "kept": "保留：灵魂、记忆、自动化、连接器",
       "notKept": "不保留：当前对话",
       "threads": "已有 Orca 聊天的 Slack 话题会保留该聊天的智能体",
@@ -35017,7 +35018,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "仅限此聊天",
-      "defaultStays": "{{name}} 的默认智能体仍为 {{agent}}。如需更改，请在主聊天中切换。"
+      "defaultStays": "{{name}} 的默认智能体仍为 {{agent}}。如需更改，请在 main 中切换。"
     }
   },
   "speechModelUpdate": {
@@ -35544,7 +35545,7 @@
       "action": "删除",
       "groupRoom": "群组聊天室的聊天无法删除",
       "workerOwed": "仍有编排在等待此聊天",
-      "home": "托管智能体的主聊天无法删除"
+      "home": "托管智能体的 main 无法删除"
     }
   },
   "activityBar": {

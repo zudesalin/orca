@@ -1760,9 +1760,9 @@
       "fileChangedOnDisk": "{{file}} a été modifié sur le disque.",
       "pictureCurrent": "Image actuelle",
       "agent": "Agent",
-      "agentModelDescription": "S’applique aux chats des bots et aux automatisations. Les Home Chats existants sont mis à jour au prochain message.",
+      "agentModelDescription": "S’applique aux chats des bots et aux automatisations. Les main existants sont mis à jour au prochain message.",
       "permissions": "Autorisations",
-      "permissionsDescription": "S’applique aux nouveaux chats et aux Home Chats existants.",
+      "permissionsDescription": "S’applique aux nouveaux chats et aux main existants.",
       "active": "Actif",
       "memoryFact": "Mémoire",
       "cancel": "Annuler",
@@ -2106,7 +2106,7 @@
       "queueFollowUps": "Mettre les messages en attente pendant le travail du bot",
       "queueFollowUpsDescription": "Attendez que le bot ait terminé. Sinon, il lit les messages suivants à sa prochaine étape. Slack n’est pas concerné.",
       "askAgentSwitch": "Demander avant de changer l’agent d’un bot",
-      "askAgentSwitchDescription": "Changer d’agent dans Home Chat modifie aussi l’agent par défaut du bot."
+      "askAgentSwitchDescription": "Changer d’agent dans main modifie aussi l’agent par défaut du bot."
     },
     "windowMaterial": {
       "description": "Ce qui apparaît derrière les terminaux translucides. Nécessite un redémarrage.",
@@ -23728,7 +23728,7 @@
         "historyItemTooLarge": "Cette partie du chat était trop volumineuse pour être affichée.",
         "continuedOutside": "Poursuivi en dehors de ce chat.",
         "continuedOutsideRewound": "Poursuivi en dehors de ce chat. Les réponses précédentes ne font plus partie de l'historique de cette conversation.",
-        "continuedInNewHome": "Poursuivi dans un nouveau Home Chat.",
+        "continuedInNewHome": "Poursuivi dans un nouveau main.",
         "stoppedBeforeStart": "Arrêté manuellement",
         "dismiss": "Ignorer",
         "copyError": "Copier l'erreur",
@@ -31634,7 +31634,7 @@
       "itemNotOwner": "Ce travail est suivi dans l’Orca de son propriétaire. Seul le propriétaire de l’agent peut l’ouvrir."
     },
     "chatOpen": {
-      "homeDidNotLoad": "Le Home du bot ne s’est pas chargé."
+      "homeDidNotLoad": "Le main du bot ne s’est pas chargé."
     },
     "activity": {
       "title": "Activité",
@@ -31745,7 +31745,7 @@
     "newChatWithAgent": "Nouveau chat avec {{name}} · {{agent}}",
     "agentSwitch": {
       "title": "Passer {{name}} à {{agent}} ?",
-      "description": "Le Home Chat de {{name}} repart de zéro avec {{agent}}. La conversation actuelle reste dans l’historique.",
+      "description": "Le main de {{name}} repart de zéro avec {{agent}}. La conversation actuelle reste dans l’historique.",
       "kept": "Conservés : âme, mémoire, automatisations, connecteurs",
       "notKept": "Non conservée : la conversation actuelle",
       "threads": "Les fils Slack liés à un chat Orca existant gardent l’agent de ce chat",
@@ -31822,7 +31822,8 @@
       "moveNote": "{{owner}} a maintenant cet espace de travail. Le transmettre le déplace, avec ses agents, vers {{bot}}.",
       "moveTo": "Déplacer vers {{bot}}",
       "handOver": "Transmettre",
-      "menu": "Transmettre à un bot…"
+      "menu": "Transmettre à un bot…",
+      "workerAction": "Transmettre {{name}} à un bot"
     },
     "palette": {
       "description": "Rechercher bots, chats, terminaux, espaces de travail, tâches, paramètres et actions",
@@ -32780,7 +32781,7 @@
       "permissionNeeded": "Autorisation requise"
     },
     "items": {
-      "chatDeletedFallback": "Le chat d’origine a été supprimé. Ouvre Home Chat à la place.",
+      "chatDeletedFallback": "Le chat d’origine a été supprimé. Ouvre main à la place.",
       "view": {
         "activity": "Activité",
         "canceledNote": "Annulé :",
@@ -32911,7 +32912,7 @@
         "title": "Aucun élément pour le moment",
         "short": "Aucun élément pour le moment. Lorsque {{bot}} prend quelque chose en charge, cela apparaît ici.",
         "person": "Aucun élément de {{name}}.",
-        "openHome": "Ouvrir Home Chat"
+        "openHome": "Ouvrir main"
       },
       "field": {
         "chat": "Chat",
@@ -32934,7 +32935,7 @@
         "stale": "Inactifs",
         "snoozed": "Reportés"
       },
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "row": {
         "cancel": "Annuler",
         "done": "Marquer comme terminé",
@@ -32975,7 +32976,7 @@
         "confirmWhy": "Motif envoyé au bot : « {{reason}} » Rien n’est supprimé.",
         "reason": "Aucune activité depuis {{count}} jours."
       },
-      "tab": "Home",
+      "tab": "main",
       "loading": "Chargement des éléments…",
       "readFailed": "Impossible de lire les éléments.",
       "readFailedStale": "Impossible d’actualiser les éléments. Les derniers éléments chargés restent affichés.",
@@ -33094,7 +33095,7 @@
       "signIn": "Connexion requise",
       "access": "A demandé un accès",
       "review": "Examiner",
-      "openHome": "Ouvrir Home de {{name}}",
+      "openHome": "Ouvrir main de {{name}}",
       "needsYouHeading_one": "{{count}} point à traiter",
       "needsYouHeading_other": "{{count}} points à traiter",
       "needsYouHeading_many": "{{count}} points à traiter",
@@ -33116,7 +33117,7 @@
       "waiting": "En attente de votre réponse",
       "closedOn": "fermé le {{date}}",
       "sayHi": "Dire bonjour à {{name}}",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "transmis",
       "fromClosedChatInline": "d’un chat fermé",
       "newTag": "Nouveau",
@@ -33157,7 +33158,7 @@
       "open": "Ouvrir",
       "actions": "Actions du chat",
       "needsYouCount": "À traiter : {{count}}",
-      "personHome": "Home de {{name}}",
+      "personHome": "main de {{name}}",
       "noMessages": "Aucun message pour l’instant",
       "searchPerson": "Rechercher dans les chats de {{name}}",
       "searchOwn": "Rechercher dans vos chats",
@@ -34112,7 +34113,7 @@
       "deleteBot": "Supprimer le bot…",
       "openAsFile": "Ouvrir le fichier",
       "backToSettings": "Retour aux paramètres",
-      "backToItems": "Retour à Home",
+      "backToItems": "Retour à main",
       "backToBots": "Retour aux Bots",
       "crumb": "Paramètres du bot",
       "sharing": "Partage",
@@ -35073,12 +35074,12 @@
       "tryAgain": "Réessayer"
     },
     "tabs": {
-      "homeDetail": "Home : le chat principal du bot. Sa mémoire, ses automatisations et les demandes d’autres personnes arrivent ici.",
+      "homeDetail": "main : le main du bot. Sa mémoire, ses automatisations et les demandes d’autres personnes arrivent ici.",
       "sideDetail": "Chat annexe : un sujet distinct avec ce bot.",
       "homeBanner": "Ouvrir la page de {{name}}",
-      "homeTitle": "Home",
-      "teammateHomeDetail": "Accueil : votre chat principal avec cet agent. Vos demandes et ses réponses arrivent ici.",
-      "personHomeDetail": "Accueil de {{name}} : son chat principal avec cet agent."
+      "homeTitle": "main",
+      "teammateHomeDetail": "main : votre main avec cet agent. Vos demandes et ses réponses arrivent ici.",
+      "personHomeDetail": "main de {{name}} : son main avec cet agent."
     },
     "lookAroundEvery": {
       "every4h": "Toutes les 4 heures, de 8 h à 20 h",
@@ -35743,7 +35744,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "Ce chat uniquement",
-      "defaultStays": "L’agent par défaut de {{name}} reste {{agent}}. Changez-le dans le Home Chat pour le modifier."
+      "defaultStays": "L’agent par défaut de {{name}} reste {{agent}}. Changez-le dans le main pour le modifier."
     }
   },
   "plugins": {
@@ -36189,7 +36190,7 @@
       "action": "Supprimer",
       "groupRoom": "Le chat d'un salon de groupe ne peut pas être supprimé",
       "workerOwed": "Une orchestration attend encore ce chat",
-      "home": "Le Home Chat d'un agent géré ne peut pas être supprimé"
+      "home": "Le main d'un agent géré ne peut pas être supprimé"
     }
   },
   "activityBar": {

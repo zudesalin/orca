@@ -56,7 +56,7 @@ function titleLine(item: BotItem): string {
 }
 
 function chatWords(item: BotItem): string {
-  return item.chat.title ?? (item.chat.kind === 'home' ? 'Home Chat' : `chat:${item.chat.id}`)
+  return item.chat.title ?? (item.chat.kind === 'home' ? 'main' : `chat:${item.chat.id}`)
 }
 
 export function formatBotItemWrite(view: BotItemWriteView): string {

@@ -1,4 +1,7 @@
-import { buildOrchestrationTaskDisplayMetadata } from '../../../../../shared/orchestration/orchestration-task-display'
+import {
+  buildOrchestrationTaskDisplayMetadata,
+  orchestrationWorkerFallbackTitle
+} from '../../../../../shared/orchestration/orchestration-task-display'
 import type { AgentType } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import type { OrchestrationDb } from '../../db/orchestration-db'
@@ -19,7 +22,9 @@ export type WorkerIdentity = Readonly<{
 
 /** The Task's title, else its display name. */
 export function workerTaskTitle(
-  task: Pick<TaskRow, 'spec' | 'task_title' | 'display_name'> | undefined
+  task:
+    | (Pick<TaskRow, 'spec' | 'task_title' | 'display_name'> & Partial<Pick<TaskRow, 'id'>>)
+    | undefined
 ): string | null {
   if (!task) {
     return null
@@ -29,7 +34,11 @@ export function workerTaskTitle(
     taskTitle: task.task_title,
     displayName: task.display_name
   })
-  return display.taskTitle || display.displayName || null
+  return (
+    display.taskTitle ||
+    display.displayName ||
+    (task.id ? orchestrationWorkerFallbackTitle(task.id) : null)
+  )
 }
 
 /** Local, server-owned and legacy relayed Dispatches all answer here; null when this Orca has none. */

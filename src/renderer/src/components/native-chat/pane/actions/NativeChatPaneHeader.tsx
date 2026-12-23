@@ -86,7 +86,7 @@ export function NativeChatPaneHeader({
     homeOf === null || !bot
       ? undefined
       : homeOf !== 'owner'
-        ? t('bots.chats.personHome', '{{name}}’s Home', {
+        ? t('bots.chats.personHome', '{{name}}’s main', {
             name: botSharePersonName(bot, homeOf.accountId)
           })
         : sharedHost

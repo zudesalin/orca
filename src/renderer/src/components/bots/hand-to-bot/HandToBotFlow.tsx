@@ -63,8 +63,6 @@ export function HandToBotFlow({
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  // A bot made here for this workspace: a retry tells it in its Home.
-  const [madeBotKey, setMadeBotKey] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const workspaceHostId = useAppStore((s) => getExecutionHostIdForWorktree(s, worktree.id))
   const listed = useBots()
@@ -88,30 +86,40 @@ export function HandToBotFlow({
   const shown = filterByName(bots, query, (bot) => bot.name)
   const name = worktree.displayName
 
-  /** Moves the workspace, then tells the bot in `chat`. When either fails the picker stays open on
+  /** Moves the workspace, then tells the bot in its Home chat. When either fails the picker stays open on
    *  the reason, with the workspace where it was, so the owner can try again. */
-  const handOver = async (bot: Bot, chat: 'home' | 'new'): Promise<boolean> => {
+  const handOver = async (bot: Bot): Promise<boolean> => {
     setFailure(null)
     const trimmed = goal.trim()
+    const worker = request.worker
+    const takeOverWorker = worker
+      ? {
+          dispatchId: worker.dispatchId,
+          title: worker.title,
+          ...(worker.agent ? { agent: worker.agent } : {}),
+          ...(worker.state ? { state: worker.state } : {}),
+          ...(worker.branch ? { branch: worker.branch } : {}),
+          ...(worker.progress ? { progress: worker.progress } : {}),
+          ...(worker.summary ? { summary: worker.summary } : {})
+        }
+      : undefined
     const takeOver = {
       ...botTakeOverForWorktree(
         useAppStore.getState(),
         worktree,
         agents.map((row) => row.agentType)
       ),
-      ...(trimmed ? { goal: trimmed } : {})
+      ...(trimmed ? { goal: trimmed } : {}),
+      ...(takeOverWorker ? { worker: takeOverWorker } : {})
     }
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat,
       takeOver,
       hostSupportsContext: false
     })
     if (outcome.ok) {
-      if (chat === 'new') {
-        openBotSession(bot, outcome.sessionId)
-      }
+      openBotSession(bot, outcome.sessionId)
       return true
     }
     setFailure(handOffWorkspaceToBotFailureMessage(t, outcome, name, bot))
@@ -123,8 +131,7 @@ export function HandToBotFlow({
       return
     }
     setBusy(true)
-    // A bot made here hears of it in its Home, as on the first try.
-    const done = await handOver(picked, botRefKey(picked) === madeBotKey ? 'home' : 'new')
+    const done = await handOver(picked)
     setBusy(false)
     if (done) {
       closeHandToBot()
@@ -154,10 +161,9 @@ export function HandToBotFlow({
         )}
         // Its Home is open by now, if it could open; the hand-over is its first turn there.
         onCreated={(bot) => {
-          setMadeBotKey(botRefKey(bot))
           setPickedKey(botRefKey(bot))
           setBusy(true)
-          void handOver(bot, 'home').then((done) => {
+          void handOver(bot).then((done) => {
             setBusy(false)
             if (done) {
               closeHandToBot()

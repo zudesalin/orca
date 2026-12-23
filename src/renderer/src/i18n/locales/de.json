@@ -2325,9 +2325,9 @@
       "fileChangedOnDisk": "{{file}} wurde auf dem Datenträger geändert.",
       "pictureCurrent": "Aktuelles Bild",
       "agent": "Agent",
-      "agentModelDescription": "Gilt für Bot-Chats und Automatisierungen. Bestehende Home-Chats werden mit der nächsten Nachricht aktualisiert.",
+      "agentModelDescription": "Gilt für Bot-Chats und Automatisierungen. Bestehende main werden mit der nächsten Nachricht aktualisiert.",
       "permissions": "Berechtigungen",
-      "permissionsDescription": "Gilt für neue Chats und bestehende Home-Chats.",
+      "permissionsDescription": "Gilt für neue Chats und bestehende main.",
       "active": "Aktiv",
       "memoryFact": "Gedächtniseintrag",
       "cancel": "Abbrechen",
@@ -2659,7 +2659,7 @@
       "queueFollowUps": "Folgenachrichten bei laufender Bot-Aufgabe einreihen",
       "queueFollowUpsDescription": "Warten, bis der Bot fertig ist. Wenn deaktiviert, liest er Folgenachrichten beim nächsten Schritt. Slack ist nicht betroffen.",
       "askAgentSwitch": "Vor dem Wechseln des Agenten eines Bots nachfragen",
-      "askAgentSwitchDescription": "Ein Agentenwechsel im Home-Chat ändert auch den Standardagenten des Bots."
+      "askAgentSwitchDescription": "Ein Agentenwechsel im main ändert auch den Standardagenten des Bots."
     },
     "windowMaterial": {
       "description": "Was hinter durchscheinenden Terminals angezeigt wird. Erfordert einen Neustart.",
@@ -23385,7 +23385,7 @@
         "historyItemTooLarge": "Dieser Teil des Chats war zu groß für die Anzeige.",
         "continuedOutside": "Außerhalb dieses Chats fortgesetzt.",
         "continuedOutsideRewound": "Außerhalb dieses Chats fortgesetzt. Die obigen früheren Antworten sind nicht mehr im Verlauf dieser Unterhaltung enthalten.",
-        "continuedInNewHome": "In einem neuen Home-Chat fortgesetzt.",
+        "continuedInNewHome": "In einem neuen main fortgesetzt.",
         "stoppedBeforeStart": "Manuell gestoppt",
         "dismiss": "Ausblenden",
         "copyError": "Fehler kopieren",
@@ -30999,7 +30999,7 @@
     "newChatWithAgent": "Neuer Chat mit {{name}} · {{agent}}",
     "agentSwitch": {
       "title": "{{name}} zu {{agent}} wechseln?",
-      "description": "Der Home-Chat von {{name}} beginnt neu mit {{agent}}. Die aktuelle Unterhaltung bleibt im Verlauf.",
+      "description": "Der main von {{name}} beginnt neu mit {{agent}}. Die aktuelle Unterhaltung bleibt im Verlauf.",
       "kept": "Bleibt erhalten: Seele, Gedächtnis, Automatisierungen, Konnektoren",
       "notKept": "Bleibt nicht erhalten: die aktuelle Unterhaltung",
       "threads": "Slack-Threads mit einem bestehenden Orca-Chat behalten den Agenten dieses Chats",
@@ -31306,7 +31306,8 @@
       "moveNote": "{{owner}} hat diesen Arbeitsbereich jetzt. Bei der Übergabe wird er mitsamt seinen Agenten zu {{bot}} verschoben.",
       "moveTo": "Zu {{bot}} verschieben",
       "handOver": "Übergeben",
-      "menu": "An Bot übergeben…"
+      "menu": "An Bot übergeben…",
+      "workerAction": "{{name}} an einen Bot übergeben"
     },
     "palette": {
       "description": "Bots, Chats, Terminals, Arbeitsbereiche, Aufgaben, Einstellungen und Aktionen suchen",
@@ -32281,7 +32282,7 @@
         "title": "Noch keine Elemente",
         "short": "Noch keine Elemente. Wenn {{bot}} etwas übernimmt, erscheint es hier.",
         "person": "Keine Einträge von {{name}}.",
-        "openHome": "Home-Chat öffnen"
+        "openHome": "main öffnen"
       },
       "field": {
         "chat": "Chat",
@@ -32304,7 +32305,7 @@
         "stale": "Veraltet",
         "snoozed": "Zurückgestellt"
       },
-      "homeChat": "Home-Chat",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} ist ein Ordner",
         "fileOutside": "{{path}} liegt nicht im Ordner dieses Bots",
@@ -32373,7 +32374,7 @@
         "working": "In Bearbeitung",
         "waiting": "Wartet"
       },
-      "tab": "Home",
+      "tab": "main",
       "loading": "Elemente werden geladen…",
       "readFailed": "Elemente konnten nicht gelesen werden.",
       "readFailedStale": "Elemente konnten nicht aktualisiert werden. Der zuletzt gelesene Stand wird angezeigt.",
@@ -32429,7 +32430,7 @@
         "confirm": "Auf „Wartet“ setzen",
         "title": "Worauf wartet dieses Element?"
       },
-      "chatDeletedFallback": "Der ursprüngliche Chat wurde gelöscht. Öffnet den Home-Chat.",
+      "chatDeletedFallback": "Der ursprüngliche Chat wurde gelöscht. Öffnet den main.",
       "assignee": {
         "you": "Du",
         "pick": "Zugewiesen an: {{name}}",
@@ -32460,7 +32461,7 @@
       "signIn": "Anmeldung nötig",
       "access": "Hat Zugriff angefordert",
       "review": "Prüfen",
-      "openHome": "Home von {{name}} öffnen",
+      "openHome": "main von {{name}} öffnen",
       "needsYouHeading_one": "{{count}} Punkt braucht dich",
       "needsYouHeading_other": "{{count}} Punkte brauchen dich",
       "moreAsks_one": "+{{count}} weitere Anfrage",
@@ -32479,7 +32480,7 @@
       "waiting": "Wartet auf dich",
       "closedOn": "geschlossen {{date}}",
       "sayHi": "{{name}} Hallo sagen",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "übergeben",
       "fromClosedChatInline": "aus geschlossenem Chat",
       "newTag": "Neu",
@@ -32518,7 +32519,7 @@
       "moreMatches_other": "{{count}} weitere Treffer. Gib einen längeren Teil des Namens ein, um die Suche einzugrenzen.",
       "searchFailed": "Die Chats dieses Bots konnten nicht durchsucht werden.",
       "hideOlder": "Ältere ausblenden",
-      "personHome": "Home von {{name}}",
+      "personHome": "main von {{name}}",
       "noMessages": "Noch keine Nachrichten",
       "searchPerson": "Chats von {{name}} durchsuchen",
       "searchOwn": "Deine Chats durchsuchen",
@@ -32851,7 +32852,7 @@
       "itemNotOwner": "Diese Arbeit wird im Orca des Eigentümers verfolgt. Nur der Eigentümer des Agenten kann sie öffnen."
     },
     "chatOpen": {
-      "homeDidNotLoad": "Das Home des Bots wurde nicht geladen."
+      "homeDidNotLoad": "Das main des Bots wurde nicht geladen."
     },
     "automations": {
       "paused": "Pausiert",
@@ -33905,12 +33906,12 @@
       "discord": "Discord wird über Orca Cloud verbunden. Melde dich bei Orca an, um fortzufahren."
     },
     "tabs": {
-      "homeDetail": "Home: der Hauptchat des Bots. Hier findest du sein Gedächtnis, seine Automatisierungen und die Anfragen anderer.",
+      "homeDetail": "main: der Hauptchat des Bots. Hier findest du sein Gedächtnis, seine Automatisierungen und die Anfragen anderer.",
       "sideDetail": "Nebenchat: ein separates Thema mit diesem Bot.",
       "homeBanner": "Seite von {{name}} öffnen",
-      "homeTitle": "Home",
-      "teammateHomeDetail": "Home: dein Hauptchat mit diesem Agenten. Deine Anfragen und seine Antworten an dich landen hier.",
-      "personHomeDetail": "Home von {{name}}: der Hauptchat dieser Person mit diesem Agenten."
+      "homeTitle": "main",
+      "teammateHomeDetail": "main: dein Hauptchat mit diesem Agenten. Deine Anfragen und seine Antworten an dich landen hier.",
+      "personHomeDetail": "main von {{name}}: der Hauptchat dieser Person mit diesem Agenten."
     },
     "settingsView": {
       "project": "Projekt",
@@ -33935,7 +33936,7 @@
       "deleteBot": "Bot löschen…",
       "openAsFile": "Als Datei öffnen",
       "backToSettings": "Zurück zu den Einstellungen",
-      "backToItems": "Zurück zu Home",
+      "backToItems": "Zurück zu main",
       "backToBots": "Zurück zu Bots",
       "crumb": "Bot-Einstellungen",
       "sharing": "Teilen",
@@ -34969,7 +34970,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "Nur dieser Chat",
-      "defaultStays": "Der Standard von {{name}} bleibt {{agent}}. Wechsle im Home-Chat, um ihn zu ändern."
+      "defaultStays": "Der Standard von {{name}} bleibt {{agent}}. Wechsle im main, um ihn zu ändern."
     }
   },
   "plugins": {
@@ -35540,7 +35541,7 @@
       "action": "Löschen",
       "groupRoom": "Der Chat eines Gruppenraums kann nicht gelöscht werden",
       "workerOwed": "Eine Orchestrierung wartet noch auf diesen Chat",
-      "home": "Der Home-Chat eines verwalteten Agenten kann nicht gelöscht werden"
+      "home": "Der main eines verwalteten Agenten kann nicht gelöscht werden"
     }
   },
   "activityBar": {

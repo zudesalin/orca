@@ -202,7 +202,7 @@ it('a run that starts a new Home Chat from its own turn ends as it asked, with w
   expect(home()).toBe(next)
   expect(await ended).toEqual({ outcome: 'success', message: 'Wrote today’s notes.' })
   // The retired chat reads as replaced, never as an agent that stopped mid-reply.
-  expect(await retired()).toEqual({ notices: 0, lines: ['Continued in a new Home Chat.'] })
+  expect(await retired()).toEqual({ notices: 0, lines: ['Continued in a new main.'] })
 })
 
 it('a run whose Home another caller replaces still has no result of its own', async () => {

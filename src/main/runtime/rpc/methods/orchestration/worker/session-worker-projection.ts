@@ -11,6 +11,7 @@ import type { AgentStatusIpcPayload } from '../../../../../../shared/agent-statu
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { isStructuredWorkerHandle } from '../../../../../../shared/orchestration/workers/structured-worker-handle'
 import { workerTaskTitle } from '../../../../orchestration/workers/identity/worker-identity'
+import { orchestrationWorkerFallbackTitle } from '../../../../../../shared/orchestration/orchestration-task-display'
 import { chatAssigneeSessionId } from '../../../../orchestration/workers/lifecycle/chat-assignee'
 import { exposeUtcTimestamp } from '../../../../orchestration/db/utc-timestamp'
 import { structuredWorkerSession } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
@@ -94,7 +95,10 @@ export function projectSessionWorker(
     dispatchId: worker.dispatchId,
     taskId: worker.taskId,
     runId: worker.runId,
-    title: batch.taskTitles?.get(worker.taskId) ?? workerTaskTitle(task) ?? worker.taskId,
+    title:
+      batch.taskTitles?.get(worker.taskId) ??
+      workerTaskTitle(task) ??
+      orchestrationWorkerFallbackTitle(worker.taskId),
     agent: worker.provider?.id ?? provider ?? requestedAgent(workerDispatch?.start_options),
     state,
     activity: sessionWorkerActivity(worker, chatSessionId, chatStatusRows),

@@ -19,7 +19,7 @@ export function MobileBotItemsEmpty({
       })}
       action={
         onOpenHome
-          ? { label: t('bots.items.empty.openHome', 'Open Home Chat'), onPress: onOpenHome }
+          ? { label: t('bots.items.empty.openHome', 'Open main'), onPress: onOpenHome }
           : null
       }
     />

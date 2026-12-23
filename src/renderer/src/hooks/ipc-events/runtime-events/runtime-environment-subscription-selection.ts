@@ -143,6 +143,11 @@ export function buildRuntimeClientEventEnvironmentKey(environmentIds: string[]):
     .join('\u0000')
 }
 
+/** Why the sort-order subscription key: it changes on reconnect, re-pair and replay invalidation. */
+export function runtimeSortOrderFence(environmentId: string): string {
+  return buildRuntimeClientEventEnvironmentKey([environmentId])
+}
+
 function getNewlyConnectedRuntimeEnvironmentIds(
   previous: readonly string[],
   next: readonly string[]

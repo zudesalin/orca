@@ -23,7 +23,7 @@ export function BotItemChatLink({
       disabled={!chat.sessionId}
       title={
         chat.gone && chat.sessionId
-          ? t('bots.items.chatDeletedFallback', 'Original chat was deleted. Opens Home Chat.')
+          ? t('bots.items.chatDeletedFallback', 'Original chat was deleted. Opens main.')
           : undefined
       }
       className="flex min-w-0 items-center gap-1.5 text-foreground hover:underline disabled:pointer-events-none disabled:text-muted-foreground"

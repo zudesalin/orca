@@ -467,7 +467,7 @@
     "hostStatus": {
       "continuedOutside": "已在此聊天之外继续",
       "continuedOutsideRewound": "已在此聊天之外继续。上方较早的回复已不在此对话的历史记录中",
-      "continuedInNewHome": "已在新的主聊天中继续",
+      "continuedInNewHome": "已在新的 main 中继续",
       "antigravityOutdated": "您的 Antigravity CLI 版本低于 1.5.15。当此对话进入空闲状态时，后台子智能体可能会被停止；已完成的后台命令可能要在您发送下一条消息后才会显示。请运行 \"agy update\"，然后开始新的对话。",
       "antigravityUpdated": "Antigravity CLI 已更新。开始新对话即可使用新版本。",
       "historyItemTooLarge": "聊天的这一部分过大，无法显示",
@@ -7367,11 +7367,11 @@
       "tidyEveryWeekLine": "每 7 天 {{time}} 之后"
     },
     "newHomeChat": {
-      "action": "新的主聊天",
+      "action": "新的 main",
       "hint": "重新开始",
-      "title": "开始新的主聊天？",
+      "title": "开始新的 main？",
       "description": "{{name}} 会保留其灵魂与记忆，但不会保留此对话",
-      "sheetLabel": "主聊天"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "与 {{name}} 的支线聊天",
     "newAgentChat": "新的 {{agent}} 聊天",
@@ -8115,7 +8115,7 @@
       },
       "needYouCount_one": "{{count}} 个事项需要你",
       "needYouCount_other": "{{count}} 个事项需要你",
-      "homeChat": "主聊天",
+      "homeChat": "main",
       "chatFallback": "聊天",
       "filter": {
         "needsYou": "只看需要你",
@@ -8273,7 +8273,7 @@
         "allClear": "暂无事项需要你",
         "filtered": "没有匹配的事项",
         "work": "{{bot}} 的任务和问题会显示在这里。",
-        "openHome": "打开主聊天"
+        "openHome": "打开 main"
       },
       "toast": {
         "markedDone": "已将 {{title}} 标记为完成",
@@ -8440,7 +8440,7 @@
       "whatTheyCanDoMany": "他们可以做什么"
     },
     "tabs": {
-      "homeTitle": "主聊天"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "每 4 小时一次，上午 8 点至晚上 8 点",
@@ -8721,10 +8721,10 @@
       "title": "将 {{name}} 切换到 {{agent}}？",
       "action": "切换到 {{agent}}",
       "changesHeading": "变更内容",
-      "homeChatContinuesOn": "主聊天将继续使用 {{agent}}",
+      "homeChatContinuesOn": "main 将继续使用 {{agent}}",
       "newChatsUse": "新聊天和自动化将使用 {{agent}}",
       "staysSameHeading": "保持不变",
-      "keptItems": "主聊天记录、记忆、技能和工具",
+      "keptItems": "main 记录、记忆、技能和工具",
       "otherChatsKeep": "其他聊天保留各自原有的智能体"
     },
     "tools": {
@@ -9768,7 +9768,7 @@
       "fromClosedChat": "来自已关闭的聊天",
       "automationTerminal": "自动化运行 · 终端",
       "untitledWorker": "工作者",
-      "home": "主聊天",
+      "home": "main",
       "untitled": "新聊天",
       "fold": "折叠 {{name}}",
       "unfold": "展开 {{name}}",
@@ -10091,7 +10091,7 @@
       "action": "删除",
       "failed": "无法删除聊天",
       "groupRoom": "群组聊天室的聊天无法删除",
-      "home": "托管智能体的主聊天无法删除",
+      "home": "托管智能体的 main 无法删除",
       "workerOwed": "仍有编排在等待此聊天"
     }
   },

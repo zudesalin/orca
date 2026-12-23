@@ -2110,9 +2110,9 @@
       "fileChangedOnDisk": "{{file}} changed on disk.",
       "pictureCurrent": "Current picture",
       "agent": "Agent",
-      "agentModelDescription": "Applies to bot chats and automations. Existing Home Chats update on the next message.",
+      "agentModelDescription": "Applies to bot chats and automations. Existing main update on the next message.",
       "permissions": "Permissions",
-      "permissionsDescription": "Applies to new chats and existing Home Chats.",
+      "permissionsDescription": "Applies to new chats and existing main.",
       "active": "Active",
       "memoryFact": "Memory",
       "cancel": "Cancel",
@@ -2442,7 +2442,7 @@
       "noTelegramBots": "No bots on Telegram yet",
       "noLarkBots": "No bots on Feishu / Lark yet",
       "askAgentSwitch": "Ask before switching a bot’s agent",
-      "askAgentSwitchDescription": "Switching agents in Home Chat also changes the bot’s default agent.",
+      "askAgentSwitchDescription": "Switching agents in main also changes the bot’s default agent.",
       "queueFollowUps": "Queue follow-ups while a bot works",
       "queueFollowUpsDescription": "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected."
     },
@@ -23417,7 +23417,7 @@
         "historyItemTooLarge": "This part of the chat was too large to show.",
         "continuedOutside": "Continued outside this chat.",
         "continuedOutsideRewound": "Continued outside this chat. Earlier replies above are no longer in this conversation's history.",
-        "continuedInNewHome": "Continued in a new Home Chat.",
+        "continuedInNewHome": "Continued in a new main.",
         "stoppedBeforeStart": "Stopped manually",
         "dismiss": "Dismiss",
         "copyError": "Copy error",
@@ -31473,7 +31473,7 @@
       "itemNotOwner": "This work is tracked in its owner's Orca. Only the agent's owner can open it."
     },
     "chatOpen": {
-      "homeDidNotLoad": "Bot's Home didn't load."
+      "homeDidNotLoad": "Bot's main didn't load."
     },
     "activity": {
       "title": "Activity",
@@ -31582,7 +31582,7 @@
     "newChatWithAgent": "New chat with {{name}} · {{agent}}",
     "agentSwitch": {
       "title": "Switch {{name}} to {{agent}}?",
-      "description": "{{name}}'s Home Chat starts fresh on {{agent}}. The current conversation stays in history.",
+      "description": "{{name}}'s main starts fresh on {{agent}}. The current conversation stays in history.",
       "kept": "Kept: soul, memory, automations, connectors",
       "notKept": "Not kept: the current conversation",
       "threads": "Slack threads with an existing Orca chat keep that chat's agent",
@@ -33765,7 +33765,8 @@
       "moveNote": "{{owner}} has this workspace now. Handing it over moves it, and its agents, to {{bot}}.",
       "moveTo": "Move to {{bot}}",
       "handOver": "Hand over",
-      "menu": "Hand to bot…"
+      "menu": "Hand to bot…",
+      "workerAction": "Hand {{name}} to a bot"
     },
     "palette": {
       "section": "Bots",
@@ -33878,7 +33879,7 @@
       "onHost": "on {{host}}",
       "title": "Chats",
       "search": "Search chats and workers",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "handed over",
       "fromClosedChatInline": "from closed chat",
       "newTag": "New",
@@ -33899,7 +33900,7 @@
       "open": "Open",
       "actions": "Chat actions",
       "needsYouCount": "{{count}} needs you",
-      "personHome": "{{name}}’s Home",
+      "personHome": "{{name}}’s main",
       "hideOlder": "Hide older",
       "noMessages": "No messages yet",
       "searchPerson": "Search {{name}}'s chats",
@@ -33937,12 +33938,12 @@
       "discord": "Discord connects through Orca Cloud. Sign in to Orca to continue."
     },
     "tabs": {
-      "homeDetail": "Home: the bot's main chat. Its memory, automations and requests from others land here.",
+      "homeDetail": "main: the bot's main chat. Its memory, automations and requests from others land here.",
       "sideDetail": "Side chat: a separate topic with this bot.",
-      "teammateHomeDetail": "Home: your main chat with this agent. Your requests and its replies to you land here.",
-      "personHomeDetail": "{{name}}’s Home: their main chat with this agent.",
+      "teammateHomeDetail": "main: your main chat with this agent. Your requests and its replies to you land here.",
+      "personHomeDetail": "{{name}}’s main: their main chat with this agent.",
       "homeBanner": "Open {{name}}'s page",
-      "homeTitle": "Home"
+      "homeTitle": "main"
     },
     "settingsView": {
       "computerOnHostFoot": "Its connectors, tools and files live on {{host}}. Settings for all of {{host}}’s bots are in Settings › Bots.",
@@ -33964,7 +33965,7 @@
       "deleteBot": "Delete bot…",
       "openAsFile": "Open as file",
       "backToSettings": "Back to Settings",
-      "backToItems": "Back to Home",
+      "backToItems": "Back to main",
       "backToBots": "Back to Bots",
       "crumb": "Bot settings",
       "sharing": "Sharing",
@@ -34109,7 +34110,7 @@
         "title": "No items yet",
         "short": "No items yet. When {{bot}} takes something on, it shows up here.",
         "person": "No items from {{name}}.",
-        "openHome": "Open Home Chat"
+        "openHome": "Open main"
       },
       "field": {
         "chat": "Chat",
@@ -34132,7 +34133,7 @@
         "stale": "Stale",
         "snoozed": "Snoozed"
       },
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} is a folder",
         "fileOpenFailed": "Couldn't open {{file}}",
@@ -34201,7 +34202,7 @@
         "working": "In progress",
         "waiting": "Waiting"
       },
-      "tab": "Home",
+      "tab": "main",
       "view": {
         "activity": "Activity",
         "canceledNote": "Canceled:",
@@ -34278,7 +34279,7 @@
         "confirm": "Set Waiting",
         "title": "What is this item waiting on?"
       },
-      "chatDeletedFallback": "Original chat was deleted. Opens Home Chat.",
+      "chatDeletedFallback": "Original chat was deleted. Opens main.",
       "assignee": {
         "you": "You",
         "pick": "Assignee: {{name}}",
@@ -34327,7 +34328,7 @@
       "itemsNeedYou_one": "{{count}} item it flagged for you",
       "itemsNeedYou_other": "{{count}} items it flagged for you",
       "review": "Review",
-      "openHome": "Open {{name}}’s Home"
+      "openHome": "Open {{name}}’s main"
     },
     "failures": {
       "itemsReadOnly": "This Orca is older than the one that last changed your items. Update Orca to edit them.",
@@ -35037,7 +35038,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "This chat only",
-      "defaultStays": "{{name}}’s default stays {{agent}}. Switch in Home Chat to change it."
+      "defaultStays": "{{name}}’s default stays {{agent}}. Switch in main to change it."
     },
     "followUpsChangeNotice": {
       "title": "New: bots read follow-ups sooner",
@@ -35637,7 +35638,7 @@
       "action": "Delete",
       "groupRoom": "A group room's chat can't be deleted",
       "workerOwed": "An orchestration still waits on this chat",
-      "home": "A managed agent's Home Chat can't be deleted"
+      "home": "A managed agent's main can't be deleted"
     }
   },
   "activityBar": {

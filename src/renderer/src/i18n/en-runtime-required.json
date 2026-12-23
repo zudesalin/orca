@@ -2014,6 +2014,18 @@
       }
     },
     "new": {
+      "mascotArtist": "Artist",
+      "mascotAthlete": "Athlete",
+      "mascotChef": "Chef",
+      "mascotDesigner": "Designer",
+      "mascotDetective": "Detective",
+      "mascotDoctor": "Doctor",
+      "mascotEngineer": "Engineer",
+      "mascotExplorer": "Explorer",
+      "mascotLead": "Studio lead",
+      "mascotMusician": "Musician",
+      "mascotNaturalist": "Naturalist",
+      "mascotScholar": "Scholar",
       "parts": {
         "automations_one": "{{count}} automation",
         "automations_other": "{{count}} automations",
@@ -2054,7 +2066,6 @@
       "needYou_other": "{{count}} need you",
       "showNeedYou_one": "Show panel · {{count}} needs you",
       "showNeedYou_other": "Show panel · {{count}} need you",
-      "working": "{{count}} working",
       "working_one": "{{count}} working",
       "working_other": "{{count}} working"
     },
@@ -2857,7 +2868,7 @@
         "codexModelRerouted": "Codex switched models: {{from}} → {{to}}.",
         "compaction": "Context compacted",
         "contextCleared": "Context cleared",
-        "continuedInNewHome": "Continued in a new Home Chat.",
+        "continuedInNewHome": "Continued in a new main.",
         "continuedOutside": "Continued outside this chat.",
         "continuedOutsideRewound": "Continued outside this chat. Earlier replies above are no longer in this conversation's history.",
         "forkedFrom": "Forked from",
@@ -3676,6 +3687,7 @@
       "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
     },
     "bots": {
+      "agentModelDescription": "Applies to bot chats and automations. Existing main update on the next message.",
       "connectorRequests": "{{count}} requests",
       "connectorRequests_one": "{{count}} request",
       "connectorRequests_other": "{{count}} requests",
@@ -3704,6 +3716,7 @@
         "tidyUp": "Tidy-up · Undo puts back all of its MEMORY.md changes",
         "undo": "Undo"
       },
+      "permissionsDescription": "Applies to new chats and existing main.",
       "skills": {
         "count_one": "{{count}} skill",
         "count_other": "{{count}} skills"

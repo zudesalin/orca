@@ -44,7 +44,7 @@ export function lookAroundIdleItemFacts(items: readonly BotIdleItem[], agent?: B
   const lines = items
     .slice(0, BOT_ACTIVE_WORK.rows)
     .map(({ number, title, chat, status, staleDays }) => {
-      const label = chat.kind === 'home' ? 'Home Chat' : chat.title || 'Chat'
+      const label = chat.kind === 'home' ? 'main' : chat.title || 'Chat'
       const stale = staleDays !== undefined ? ` (stale ${staleDays}d)` : ''
       const state =
         !status || status === 'working'

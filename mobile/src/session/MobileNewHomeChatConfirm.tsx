@@ -19,13 +19,13 @@ export function MobileNewHomeChatConfirm({
   return (
     <ConfirmModal
       visible={controller.confirmingHomeChat}
-      title={t('bots.newHomeChat.title', 'Start a new Home Chat?')}
+      title={t('bots.newHomeChat.title', 'Start a new main?')}
       message={t(
         'bots.newHomeChat.description',
         '{{name}} keeps its soul and memory, but not this conversation.',
         { name: bot.name }
       )}
-      confirmLabel={t('bots.newHomeChat.action', 'New Home Chat')}
+      confirmLabel={t('bots.newHomeChat.action', 'New main')}
       onConfirm={() => controller.startNewHomeChat(bot.id)}
       onCancel={() => controller.setConfirmingHomeChat(false)}
     />

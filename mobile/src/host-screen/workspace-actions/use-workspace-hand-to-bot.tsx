@@ -152,7 +152,7 @@ export function useWorkspaceHandToBot(args: {
           controller.newBot.created(LOCAL_EXECUTION_HOST_ID)
           if (collapseEpochRef.current !== epoch) {
             // Complete the submitted handover without touching a newer sheet or navigating.
-            void handWorkspaceToBot({ client, row, bot, chat: 'home', goal })
+            void handWorkspaceToBot({ client, row, bot, goal })
             return
           }
           setNewBotFor(null)
@@ -163,7 +163,7 @@ export function useWorkspaceHandToBot(args: {
             closed = true
             failed?.()
           }
-          void handWorkspaceToBot({ client, row, bot, chat: 'home', goal }).then((outcome) => {
+          void handWorkspaceToBot({ client, row, bot, goal }).then((outcome) => {
             if (collapseEpochRef.current !== epoch) {
               return
             }

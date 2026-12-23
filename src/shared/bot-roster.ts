@@ -160,10 +160,10 @@ function chatsLine(entry: BotRosterEntry): string | null {
   const current = chats.current
   const where = entry.self
     ? current
-      ? `you're in ${current.home ? 'Home' : current.title ? JSON.stringify(current.title) : 'an untitled chat'}`
+      ? `you're in ${current.home ? 'main' : current.title ? JSON.stringify(current.title) : 'an untitled chat'}`
       : null
     : chats.home
-      ? `Home plus ${others} ${others === 1 ? 'other' : 'others'}`
+      ? `main plus ${others} ${others === 1 ? 'other' : 'others'}`
       : null
   return `  Chats: ${chats.count} (${where ? `${where}; ` : ''}list them with: ${list})`
 }

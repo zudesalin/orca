@@ -17,7 +17,7 @@ export const NO_HOME_CHAT_ID = ''
 export const OWNER_UNMADE_HOME_ID = 'no-home'
 
 /** The Home row's title, the name the agent's Home tab goes by. */
-export const HOME_CHAT_TITLE = 'Home Chat'
+export const HOME_CHAT_TITLE = 'main'
 
 /** On the agent's host, before a viewer's projection: whose Home Chat a chat is, by identity. */
 type WhoseHome = { whoseHome?: BotHomeOf }

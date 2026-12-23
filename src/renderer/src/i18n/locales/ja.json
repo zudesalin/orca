@@ -1264,9 +1264,9 @@
       "fileChangedOnDisk": "{{file}} がディスク上で変更されました。",
       "pictureCurrent": "現在の画像",
       "agent": "Agent",
-      "agentModelDescription": "ボットのチャットとオートメーションに適用します。既存のホームチャットは次のメッセージで更新されます。",
+      "agentModelDescription": "ボットのチャットとオートメーションに適用します。既存のmainは次のメッセージで更新されます。",
       "permissions": "権限",
-      "permissionsDescription": "新しいチャットと既存のホームチャットに適用されます。",
+      "permissionsDescription": "新しいチャットと既存のmainに適用されます。",
       "active": "アクティブ",
       "memoryFact": "メモリー",
       "cancel": "キャンセル",
@@ -1598,7 +1598,7 @@
       "queueFollowUps": "ボットの作業中は追加メッセージをキューに入れる",
       "queueFollowUpsDescription": "ボットの作業完了まで待ちます。オフの場合は次のステップで追加のメッセージを読みます。Slack には影響しません。",
       "askAgentSwitch": "ボットの Agent を切り替える前に確認する",
-      "askAgentSwitchDescription": "ホームチャットで Agent を切り替えると、ボットのデフォルト Agent も変わります。"
+      "askAgentSwitchDescription": "mainで Agent を切り替えると、ボットのデフォルト Agent も変わります。"
     },
     "sharedLinks": {
       "bots": "Bots",
@@ -22794,7 +22794,7 @@
         "historyItemTooLarge": "チャットのこの部分は大きすぎるため表示できません。",
         "continuedOutside": "このチャットの外で続けられました。",
         "continuedOutsideRewound": "このチャットの外で続けられました。上の以前の返信は、この会話の履歴にはもうありません。",
-        "continuedInNewHome": "新しいホームチャットで続けられました。",
+        "continuedInNewHome": "新しいmainで続けられました。",
         "stoppedBeforeStart": "手動で停止しました",
         "dismiss": "閉じる",
         "copyError": "エラーをコピー",
@@ -31089,7 +31089,7 @@
       "itemNotOwner": "この作業はオーナーの Orca で管理されています。Agent のオーナーのみが開けます。"
     },
     "chatOpen": {
-      "homeDidNotLoad": "ボットのホームを読み込めませんでした。"
+      "homeDidNotLoad": "ボットの main を読み込めませんでした。"
     },
     "activity": {
       "title": "アクティビティ",
@@ -31198,7 +31198,7 @@
     "newChatWithAgent": "{{name}} との新規チャット · {{agent}}",
     "agentSwitch": {
       "title": "{{name}} を {{agent}} に切り替えますか？",
-      "description": "{{name}} のホームチャットは {{agent}} で新しく始まります。現在の会話は履歴に残ります。",
+      "description": "{{name}} のmainは {{agent}} で新しく始まります。現在の会話は履歴に残ります。",
       "kept": "保持: ソウル、メモリー、オートメーション、コネクター",
       "notKept": "保持しない: 現在の会話",
       "threads": "既存の Orca チャットがある Slack スレッドは、そのチャットの Agent のままです",
@@ -31505,7 +31505,8 @@
       "moveNote": "このワークスペースは現在 {{owner}} のものです。引き渡すと、Agent ごと {{bot}} に移動します。",
       "moveTo": "{{bot}} に移動",
       "handOver": "引き渡す",
-      "menu": "ボットに引き渡す…"
+      "menu": "ボットに引き渡す…",
+      "workerAction": "{{name}} をボットに引き渡す"
     },
     "palette": {
       "description": "bots、チャット、ターミナル、ワークスペース、タスク、設定、操作を検索します",
@@ -32585,7 +32586,7 @@
         "title": "項目はまだありません",
         "short": "項目はまだありません。{{bot}} が何かを引き受けると、ここに表示されます。",
         "person": "{{name}} の項目はありません。",
-        "openHome": "ホームチャットを開く"
+        "openHome": "mainを開く"
       },
       "field": {
         "chat": "チャット",
@@ -32608,7 +32609,7 @@
         "stale": "停滞中",
         "snoozed": "スヌーズ中"
       },
-      "homeChat": "ホームチャット",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} はフォルダーです",
         "fileOutside": "{{path}} はこのボットのフォルダーにありません",
@@ -32677,7 +32678,7 @@
         "working": "進行中",
         "waiting": "待機中"
       },
-      "tab": "ホーム",
+      "tab": "main",
       "loading": "項目を読み込み中…",
       "readFailed": "項目を読み込めませんでした。",
       "readFailedStale": "項目を更新できませんでした。最後に読み込んだ内容を表示しています。",
@@ -32733,7 +32734,7 @@
         "confirm": "「待機中」に設定",
         "title": "この項目は何を待っていますか？"
       },
-      "chatDeletedFallback": "元のチャットは削除されました。ホームチャットを開きます。",
+      "chatDeletedFallback": "元のチャットは削除されました。mainを開きます。",
       "assignee": {
         "you": "自分",
         "pick": "担当者：{{name}}",
@@ -32764,7 +32765,7 @@
       "signIn": "サインインが必要です",
       "access": "アクセスをリクエストしました",
       "review": "確認",
-      "openHome": "{{name}} の Home を開く",
+      "openHome": "{{name}} の main を開く",
       "needsYouHeading_other": "{{count}} 件の対応が必要です",
       "moreAsks_other": "ほか {{count}} 件のリクエスト",
       "itemsNeedYou_other": "あなた向けにマークした項目 {{count}} 件",
@@ -32783,7 +32784,7 @@
       "waiting": "あなたの操作待ち",
       "closedOn": "{{date}} にクローズ",
       "sayHi": "{{name}} に挨拶する",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "引き渡し済み",
       "fromClosedChatInline": "閉じたチャットから",
       "newTag": "新規",
@@ -32820,7 +32821,7 @@
       "moreMatches_other": "ほかに {{count}} 件が一致しています。名前をもう少し長く入力すると絞り込めます。",
       "searchFailed": "このボットのチャットを検索できませんでした。",
       "hideOlder": "古い項目を隠す",
-      "personHome": "{{name}} の Home",
+      "personHome": "{{name}} の main",
       "noMessages": "まだメッセージはありません",
       "searchPerson": "{{name}} のチャットを検索",
       "searchOwn": "自分のチャットを検索",
@@ -34093,12 +34094,12 @@
       "discord": "Discord には Orca Cloud 経由で接続します。続行するには Orca にサインインしてください。"
     },
     "tabs": {
-      "homeDetail": "ホーム：ボットのメインチャット。メモリー、オートメーション、他の人からのリクエストはここに届きます。",
+      "homeDetail": "main：ボットのメインチャット。メモリー、オートメーション、他の人からのリクエストはここに届きます。",
       "sideDetail": "サイドチャット：このボットとの別トピックのチャットです。",
       "homeBanner": "{{name}} のページを開く",
-      "homeTitle": "ホーム",
-      "teammateHomeDetail": "ホーム：この Agent とのメインチャットです。依頼内容と応答はここに届きます。",
-      "personHomeDetail": "{{name}} さんのホーム：この Agent とのメインチャットです。"
+      "homeTitle": "main",
+      "teammateHomeDetail": "main：この Agent とのメインチャットです。依頼内容と応答はここに届きます。",
+      "personHomeDetail": "{{name}} さんの main：この Agent とのメインチャットです。"
     },
     "settingsView": {
       "project": "プロジェクト",
@@ -34123,7 +34124,7 @@
       "deleteBot": "ボットを削除…",
       "openAsFile": "ファイルとして開く",
       "backToSettings": "設定に戻る",
-      "backToItems": "ホームに戻る",
+      "backToItems": "mainに戻る",
       "backToBots": "Bots に戻る",
       "crumb": "ボットの設定",
       "sharing": "共有",
@@ -35156,7 +35157,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "このチャットのみ",
-      "defaultStays": "{{name}} のデフォルトは {{agent}} のままです。変更するにはホームチャットで切り替えてください。"
+      "defaultStays": "{{name}} のデフォルトは {{agent}} のままです。変更するにはmainで切り替えてください。"
     }
   },
   "speechModelUpdate": {
@@ -35529,7 +35530,7 @@
       "action": "削除",
       "groupRoom": "グループルームのチャットは削除できません",
       "workerOwed": "オーケストレーションがまだこのチャットを待っています",
-      "home": "管理対象の Agent のホームチャットは削除できません"
+      "home": "管理対象の Agent のmainは削除できません"
     }
   },
   "activityBar": {

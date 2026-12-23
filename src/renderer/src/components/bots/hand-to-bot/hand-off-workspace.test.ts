@@ -65,17 +65,16 @@ describe('handOffWorkspaceToBot', () => {
     mocks.botHomeParentFor.mockReturnValue(null)
 
     await expect(
-      handOffWorkspaceToBot({ worktree, bot, chat: 'new', takeOver, hostSupportsContext: true })
+      handOffWorkspaceToBot({ worktree, bot, takeOver, hostSupportsContext: true })
     ).resolves.toEqual({ ok: false, stage: 'cantMove' })
     expect(mocks.moveUnderParent).not.toHaveBeenCalled()
     expect(mocks.takeOverWorkspace).not.toHaveBeenCalled()
   })
 
-  it('moves under the bot home, then tells the bot with saved session context', async () => {
+  it('moves under the bot home, then tells the bot in its Home chat with saved session context', async () => {
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat: 'new',
       takeOver,
       context: '  Continue from the saved session.  ',
       hostSupportsContext: true
@@ -84,7 +83,7 @@ describe('handOffWorkspaceToBot', () => {
     expect(outcome).toEqual({ ok: true, sessionId: 'sess-1' })
     expect(mocks.moveUnderParent).toHaveBeenCalledWith(worktree, home)
     expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(bot, {
-      chat: 'new',
+      chat: 'home',
       takeOver: { ...takeOver, context: 'Continue from the saved session.' }
     })
     expect(mocks.moveUnderParent.mock.invocationCallOrder[0]).toBeLessThan(
@@ -92,18 +91,38 @@ describe('handOffWorkspaceToBot', () => {
     )
   })
 
+  it('carries a handed-over worker with its workspace into the target bot main chat', async () => {
+    const workerTakeOver = {
+      ...takeOver,
+      worker: { dispatchId: 'dispatch-1', title: 'Fix login redirect', branch: 'fix/login' }
+    }
+    const outcome = await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      takeOver: workerTakeOver,
+      context: 'Continue from the saved session.',
+      hostSupportsContext: true
+    })
+
+    expect(outcome).toEqual({ ok: true, sessionId: 'sess-1' })
+    expect(mocks.moveUnderParent).toHaveBeenCalledWith(worktree, home)
+    expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(bot, {
+      chat: 'home',
+      takeOver: { ...workerTakeOver, context: 'Continue from the saved session.' }
+    })
+  })
+
   it('folds the context into the goal for hosts that do not take context', async () => {
     await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat: 'new',
       takeOver: { ...takeOver, goal: 'Ship it today.' },
       context: 'Continue from the saved session.',
       hostSupportsContext: false
     })
 
     expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(bot, {
-      chat: 'new',
+      chat: 'home',
       takeOver: {
         ...takeOver,
         goal: 'Ship it today.\n\nContinue from the saved session.'
@@ -117,7 +136,6 @@ describe('handOffWorkspaceToBot', () => {
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat: 'new',
       takeOver,
       context: 'Continue from the saved session.',
       hostSupportsContext: true
@@ -146,7 +164,6 @@ describe('handOffWorkspaceToBot', () => {
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat: 'new',
       takeOver,
       context: 'Continue from the saved session.',
       hostSupportsContext: true
@@ -173,7 +190,6 @@ describe('handOffWorkspaceToBot', () => {
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
-      chat: 'new',
       takeOver,
       hostSupportsContext: true
     })

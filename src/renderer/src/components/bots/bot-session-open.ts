@@ -37,9 +37,9 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 /** A bot's home as the catalog stamps it: on the host that listed the bot, not only this computer. */
 type BotHome = Pick<Bot, 'folderWorkspaceId'> & BotOnHost
 
-/** Why the open stopped, as the toast's one body line: the Home lives on the bot's host. */
+/** Why the open stopped, as the toast's one body line: the bot's main lives on the bot's host. */
 function homeDidNotLoad(): string {
-  return translate('bots.chatOpen.homeDidNotLoad', "Bot's Home didn't load.")
+  return translate('bots.chatOpen.homeDidNotLoad', "Bot's main didn't load.")
 }
 
 function admitHome(bot: BotHome): ReturnType<typeof activateAndRevealFolderWorkspaceWithOutcome> {

@@ -467,7 +467,7 @@
     "hostStatus": {
       "continuedOutside": "Bu sohbetin dışında devam edildi.",
       "continuedOutsideRewound": "Bu sohbetin dışında devam edildi. Yukarıdaki önceki yanıtlar artık bu sohbetin geçmişinde yer almıyor.",
-      "continuedInNewHome": "Yeni bir ana sohbette devam edildi.",
+      "continuedInNewHome": "Yeni bir main devam edildi.",
       "antigravityOutdated": "Antigravity CLI sürümünüz 1.5.15'ten eski. Bu sohbet boşta kaldığında arka plandaki bir alt aracı durdurulabilir ve biten bir arka plan komutu bir sonraki mesajınıza kadar görünmeyebilir. \"agy update\" komutunu çalıştırın, ardından yeni bir sohbet başlatın.",
       "antigravityUpdated": "Antigravity CLI güncellendi. Yeni sürümü kullanmak için yeni bir sohbet başlatın.",
       "historyItemTooLarge": "Sohbetin bu bölümü gösterilemeyecek kadar büyüktü.",
@@ -7379,7 +7379,7 @@
       "whatTheyCanDoMany": "Yapabilecekleri işlemler"
     },
     "tabs": {
-      "homeTitle": "Ana sayfa"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "08.00–20.00 arasında dört saatte bir",
@@ -7973,11 +7973,11 @@
       "tidyEveryWeekLine": "Her 7 günde bir {{time}} sonrası"
     },
     "newHomeChat": {
-      "action": "Yeni Ana sohbet",
+      "action": "Yeni main",
       "hint": "sıfırdan başlar",
-      "title": "Yeni bir Ana sohbet başlatılsın mı?",
+      "title": "Yeni bir main başlatılsın mı?",
       "description": "{{name}} ruhunu ve belleğini korur ama bu konuşmayı korumaz.",
-      "sheetLabel": "Ana sohbet"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "{{name}} ile yan sohbetler",
     "newAgentChat": "Yeni {{agent}} sohbeti",
@@ -8711,7 +8711,7 @@
       },
       "needYouCount_one": "{{count}} öğe sizden işlem bekliyor",
       "needYouCount_other": "{{count}} öğe sizden işlem bekliyor",
-      "homeChat": "Ana sohbet",
+      "homeChat": "main",
       "chatFallback": "Sohbet",
       "field": {
         "doneMeansLower": "tamamlandı sayılması için",
@@ -8798,7 +8798,7 @@
         "allClear": "Sizi bekleyen bir şey yok",
         "filtered": "Eşleşen öğe yok.",
         "work": "{{bot}} adlı botun görevleri ve soruları burada görünür.",
-        "openHome": "Ana sohbeti aç"
+        "openHome": "main aç"
       },
       "toast": {
         "markedDone": "Tamamlandı olarak işaretlendi: {{title}}",
@@ -9103,10 +9103,10 @@
       "title": "{{name}}, {{agent}} ajanına geçirilsin mi?",
       "action": "{{agent}} ajanına geç",
       "changesHeading": "Değişiklikler",
-      "homeChatContinuesOn": "Ana sohbet {{agent}} ile devam eder",
+      "homeChatContinuesOn": "main {{agent}} ile devam eder",
       "newChatsUse": "Yeni sohbetler ve otomasyonlar {{agent}} kullanır",
       "staysSameHeading": "Aynı kalır",
-      "keptItems": "Ana sohbet geçmişi, bellek, beceriler ve araçlar",
+      "keptItems": "main geçmişi, bellek, beceriler ve araçlar",
       "otherChatsKeep": "Diğer sohbetler kendi ajanını korur"
     },
     "tools": {
@@ -9293,7 +9293,7 @@
       "fromClosedChat": "Kapalı sohbetten",
       "automationTerminal": "Otomasyon çalıştırması · terminal",
       "untitledWorker": "Alt ajan",
-      "home": "Ana sohbet",
+      "home": "main",
       "untitled": "Yeni sohbet",
       "fold": "{{name}} bölümünü daralt",
       "unfold": "{{name}} bölümünü genişlet",
@@ -9883,7 +9883,7 @@
       "action": "Sil",
       "failed": "Sohbet silinemedi",
       "groupRoom": "Grup odasının sohbeti silinemez",
-      "home": "Yönetilen bir ajanın Ana sohbeti silinemez",
+      "home": "Yönetilen bir ajanın main silinemez",
       "workerOwed": "Bir orkestrasyon hâlâ bu sohbeti bekliyor"
     }
   },

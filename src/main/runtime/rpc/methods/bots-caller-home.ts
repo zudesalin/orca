@@ -29,7 +29,7 @@ export function newHomeChatOf(input: {
   const home = callerBot.id === bot.id ? botHomeOfSession(bot, caller, rootOf) : null
   if (!home) {
     // Another chat ending a Home Chat would cut off a conversation it isn't part of.
-    throw new InvalidArgumentError('Only the bot’s own Home Chat can start a new Home Chat.')
+    throw new InvalidArgumentError('Only the bot’s own main can start a new main.')
   }
   return home
 }

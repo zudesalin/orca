@@ -84,12 +84,10 @@ export function WorkspaceHandToBotSheet({
     if (!picked || busy) {
       return
     }
-    // A bot made here hears of it in its Home, as on the first try.
-    const chat = picked.id === made?.id ? 'home' : 'new'
     setBusy(true)
     onBusy(true)
     setFailure(null)
-    const outcome = await handWorkspaceToBot({ client, row: current, bot: picked, chat, goal })
+    const outcome = await handWorkspaceToBot({ client, row: current, bot: picked, goal })
     setBusy(false)
     onBusy(false)
     if (outcome.ok) {

@@ -3602,9 +3602,9 @@
       "fileChangedOnDisk": "{{file}} alterado no disco.",
       "pictureCurrent": "Imagem atual",
       "agent": "Agente",
-      "agentModelDescription": "Aplica-se a chats de bots e automações. Chats existentes da Página Inicial são atualizados na próxima mensagem.",
+      "agentModelDescription": "Aplica-se a chats de bots e automações. Chats existentes da main são atualizados na próxima mensagem.",
       "permissions": "Permissões",
-      "permissionsDescription": "Aplica-se a novos chats e aos Home Chats existentes.",
+      "permissionsDescription": "Aplica-se a novos chats e aos main existentes.",
       "active": "Ativo",
       "memoryFact": "Memória",
       "cancel": "Cancelar",
@@ -3759,7 +3759,7 @@
       "queueFollowUps": "Enfileirar mensagens enquanto o bot trabalha",
       "queueFollowUpsDescription": "Aguarde o bot terminar. Quando desativado, ele lê as mensagens seguintes na próxima etapa. Não afeta o Slack.",
       "askAgentSwitch": "Perguntar antes de trocar o agente de um bot",
-      "askAgentSwitchDescription": "Trocar de agente no Chat da Página Inicial também muda o agente padrão do bot."
+      "askAgentSwitchDescription": "Trocar de agente no main também muda o agente padrão do bot."
     },
     "automaticUpdates": {
       "title": "Comportamento de atualização",
@@ -24409,7 +24409,7 @@
         "historyItemTooLarge": "Esta parte do chat era grande demais para ser exibida.",
         "continuedOutside": "Continuou fora deste chat.",
         "continuedOutsideRewound": "Continuou fora deste chat. As respostas anteriores acima não fazem mais parte do histórico desta conversa.",
-        "continuedInNewHome": "Continuou em um novo Home Chat.",
+        "continuedInNewHome": "Continuou em um novo main.",
         "antigravityOutdated": "Sua Antigravity CLI é anterior à versão 1.5.15. Um subagente em segundo plano pode ser interrompido quando este chat fica ocioso, e um comando em segundo plano concluído pode não aparecer até a sua próxima mensagem. Execute \"agy update\" e inicie um novo chat.",
         "antigravityUpdated": "Antigravity CLI atualizada. Inicie um novo chat para usar a nova versão.",
         "stoppedBeforeStart": "Interrompido manualmente",
@@ -31550,7 +31550,7 @@
       "itemNotOwner": "Este trabalho é acompanhado no Orca do proprietário. Somente o proprietário do agente pode abri-lo."
     },
     "chatOpen": {
-      "homeDidNotLoad": "O Início do bot não carregou."
+      "homeDidNotLoad": "O main do bot não carregou."
     },
     "activity": {
       "title": "Atividade",
@@ -32933,7 +32933,7 @@
         "planned": "Planejado",
         "working": "Em andamento"
       },
-      "tab": "Início",
+      "tab": "main",
       "readMoreClosedFailed": "Não foi possível ler mais itens fechados",
       "wait": {
         "titleMany": "O que {{count}} itens estão aguardando?",
@@ -32955,7 +32955,7 @@
         "title": "Nenhum item ainda",
         "short": "Nenhum item ainda. Quando {{bot}} assume algo, aparece aqui.",
         "person": "Nenhum item de {{name}}.",
-        "openHome": "Abrir Home Chat"
+        "openHome": "Abrir main"
       },
       "field": {
         "chat": "Chat",
@@ -32971,7 +32971,7 @@
         "remove": "Remover filtro {{name}}",
         "owner": "Proprietário"
       },
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "pill": {
         "clear": "Limpar seleção",
         "moveCount_one": "Mover {{count}} item para",
@@ -32984,7 +32984,7 @@
       "readFailedStale": "Não foi possível atualizar os itens. Mostrando a última leitura.",
       "retry": "Tentar de novo",
       "readFailedClosedPage": "Não foi possível ler mais itens fechados.",
-      "chatDeletedFallback": "O chat original foi excluído. Abre o Home Chat.",
+      "chatDeletedFallback": "O chat original foi excluído. Abre o main.",
       "assignee": {
         "you": "Você",
         "pick": "Responsável: {{name}}",
@@ -32998,7 +32998,7 @@
       "signIn": "Login necessário",
       "access": "Solicitou acesso",
       "review": "Revisar",
-      "openHome": "Abrir Home de {{name}}",
+      "openHome": "Abrir main de {{name}}",
       "needsYouHeading_one": "{{count}} assunto para você",
       "needsYouHeading_other": "{{count}} assuntos para você",
       "needsYouHeading_many": "{{count}} assuntos para você",
@@ -33010,7 +33010,7 @@
       "itemsNeedYou_many": "{{count}} itens que marcou para você"
     },
     "chats": {
-      "home": "Home Chat",
+      "home": "main",
       "untitled": "Novo chat",
       "loading": "Carregando chats…",
       "readFailed": "Não foi possível ler os chats deste bot.",
@@ -33061,7 +33061,7 @@
       "runningCount": "{{count}} em execução",
       "showMoreCount": "Mostrar mais {{count}}",
       "workers": "Workers",
-      "personHome": "Home de {{name}}",
+      "personHome": "main de {{name}}",
       "noMessages": "Ainda não há mensagens",
       "searchPerson": "Pesquisar nos chats de {{name}}",
       "searchOwn": "Pesquisar nos seus chats",
@@ -33323,12 +33323,12 @@
       "discord": "A conexão com o Discord é feita pelo Orca Cloud. Entre no Orca para continuar."
     },
     "tabs": {
-      "homeTitle": "Início",
-      "homeDetail": "Home: o chat principal do bot. A memória, as automações e os pedidos de outras pessoas chegam aqui.",
+      "homeTitle": "main",
+      "homeDetail": "main: o main do bot. A memória, as automações e os pedidos de outras pessoas chegam aqui.",
       "sideDetail": "Chat lateral: um assunto separado com este bot.",
       "homeBanner": "Abrir página de {{name}}",
-      "teammateHomeDetail": "Início: seu chat principal com este agente. Suas solicitações e as respostas dele para você aparecem aqui.",
-      "personHomeDetail": "Início de {{name}}: o chat principal dessa pessoa com este agente."
+      "teammateHomeDetail": "main: seu main com este agente. Suas solicitações e as respostas dele para você aparecem aqui.",
+      "personHomeDetail": "main de {{name}}: o main dessa pessoa com este agente."
     },
     "errors": {
       "unsavedDrafts": "A pasta dele tem alterações não salvas no editor. Salve ou feche os arquivos e tente excluir novamente.",
@@ -33853,7 +33853,7 @@
       "project": "Projeto",
       "standaloneBot": "Nenhum (autônomo)",
       "secretGrantDetail": "Permitir que este bot use este segredo do projeto em execuções aprovadas pelo proprietário do bot.",
-      "backToItems": "Voltar para Início",
+      "backToItems": "Voltar para main",
       "itemsStale": {
         "days": "{{days}} dias",
         "never": "Nunca",
@@ -34872,7 +34872,7 @@
     "newChatWithAgent": "Novo chat com {{name}} · {{agent}}",
     "agentSwitch": {
       "title": "Trocar {{name}} para {{agent}}?",
-      "description": "O Home Chat de {{name}} começa do zero em {{agent}}. A conversa atual fica no histórico.",
+      "description": "O main de {{name}} começa do zero em {{agent}}. A conversa atual fica no histórico.",
       "kept": "Mantido: alma, memória, automações, conectores",
       "notKept": "Não mantido: a conversa atual",
       "threads": "Threads do Slack que já têm um chat do Orca mantêm o agente desse chat",
@@ -34960,7 +34960,8 @@
       "moveNote": "{{owner}} está com este espaço de trabalho agora. Ao passá-lo adiante, ele e os agentes dele vão para {{bot}}.",
       "moveTo": "Mover para {{bot}}",
       "handOver": "Passar adiante",
-      "menu": "Passar para bot…"
+      "menu": "Passar para bot…",
+      "workerAction": "Passar {{name}} para um bot"
     },
     "settingsPage": {
       "paused": "Pausado",
@@ -35659,7 +35660,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "Somente este chat",
-      "defaultStays": "O padrão de {{name}} continua sendo {{agent}}. Troque no Home Chat para alterá-lo."
+      "defaultStays": "O padrão de {{name}} continua sendo {{agent}}. Troque no main para alterá-lo."
     }
   },
   "speechModelUpdate": {
@@ -36199,7 +36200,7 @@
       "action": "Excluir",
       "groupRoom": "O chat de uma sala de grupo não pode ser excluído",
       "workerOwed": "Uma orquestração ainda aguarda este chat",
-      "home": "O Home Chat de um agente gerenciado não pode ser excluído"
+      "home": "O main de um agente gerenciado não pode ser excluído"
     }
   },
   "activityBar": {

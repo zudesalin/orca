@@ -1,6 +1,9 @@
 import type Database from '../../../../sqlite/sync-database'
 import type { TaskStatus, TaskRow } from '../orchestration-records'
-import { buildOrchestrationTaskDisplayMetadata } from '../../../../../shared/orchestration/orchestration-task-display'
+import {
+  buildOrchestrationTaskDisplayMetadata,
+  orchestrationWorkerFallbackTitle
+} from '../../../../../shared/orchestration/orchestration-task-display'
 import { generateId } from '../generated-id'
 import type { TaskRuntimeLineageRow } from '../run-list-page'
 import type { OrchestrationDb } from '../orchestration-db'
@@ -51,7 +54,8 @@ export function createTask(
   const display = buildOrchestrationTaskDisplayMetadata({
     spec: task.spec,
     taskTitle: task.taskTitle,
-    displayName: task.displayName
+    displayName: task.displayName,
+    fallbackTitle: orchestrationWorkerFallbackTitle(id)
   })
   this.db
     .prepare(

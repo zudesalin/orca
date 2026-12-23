@@ -55,6 +55,41 @@ describe('botTakeOverKickoff', () => {
     )
   })
 
+  it('passes a handed-over worker and what it was doing to the bot in its main chat', () => {
+    const kickoff = botTakeOverKickoff({
+      workspace: { id: 'repo-1::/Users/alex/projects/demo-app', name: 'demo-app' },
+      agents: ['Claude'],
+      worker: {
+        dispatchId: 'dispatch-1',
+        title: 'Fix login redirect',
+        agent: 'claude',
+        state: 'working',
+        branch: 'fix/login',
+        spec: 'Fix the login redirect and rerun the tests.',
+        progress: 'Tests failing on the redirect.',
+        summary: 'Found the redirect loop.'
+      }
+    })
+
+    expect(kickoff).toContain('Its worker "Fix login redirect" (claude, state: working)')
+    expect(kickoff).toContain('Its branch is fix/login.')
+    expect(kickoff).toContain('Its latest progress note: Tests failing on the redirect.')
+    expect(kickoff).toContain(
+      'What it was asked to do:\n\nFix the login redirect and rerun the tests.'
+    )
+    expect(kickoff).toContain('What it last reported:\n\nFound the redirect loop.')
+  })
+
+  it('rejects a handed-over worker without a dispatch id', () => {
+    expect(() =>
+      BotTakeOverSchema.parse({
+        workspace: { id: 'repo-1::/tmp/demo', name: 'demo' },
+        agents: [],
+        worker: { dispatchId: '', title: 'Fix login' }
+      })
+    ).toThrow()
+  })
+
   it('passes saved-session context to the bot instead of asking what to do with the workspace', () => {
     const kickoff = botTakeOverKickoff({
       workspace: { id: 'repo-1::/Users/alex/projects/demo-app', name: 'demo-app' },

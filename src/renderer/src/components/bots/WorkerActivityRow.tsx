@@ -64,6 +64,8 @@ export type WorkerActivityRowProps = {
   /** The host that owns the worker's Dispatch, where Stop is sent. */
   target: RuntimeClientTarget
   onStopped?: () => void
+  /** Offers Hand to bot… on hover: the picker opens with this worker's details. */
+  onHandToBot?: () => void
 }
 
 function Elapsed({
@@ -194,27 +196,42 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
             }
           />
         </HoverCardTrigger>
-        {props.running && props.canStop ? (
+        {(props.running && props.canStop) || props.onHandToBot ? (
           // Shown on hover, as the row's other actions are; centered on the title's line box.
           <span
             className={cn(
-              'mr-1 flex items-center opacity-0 transition-opacity group-hover/worker:opacity-100 focus-within:opacity-100',
-              // Nested rows are narrow: Stop covers the time on hover rather than taking width from the title.
+              'mr-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/worker:opacity-100 focus-within:opacity-100',
+              // Nested rows are narrow: actions cover the time on hover rather than taking width from the title.
               props.nested ? 'absolute top-1.5 right-0 h-4 rounded-sm bg-accent' : 'mt-1.5 h-5'
             )}
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              aria-label={t('bots.activity.stopWorker', 'Stop {{value0}}', {
-                value0: props.title
-              })}
-              disabled={stopping}
-              onClick={stop}
-            >
-              {t('bots.activity.stop', 'Stop')}
-            </Button>
+            {props.onHandToBot ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-label={t('bots.handToBot.workerAction', 'Hand {{name}} to a bot', {
+                  name: props.title
+                })}
+                onClick={props.onHandToBot}
+              >
+                {t('bots.handToBot.menu', 'Hand to bot…')}
+              </Button>
+            ) : null}
+            {props.running && props.canStop ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-label={t('bots.activity.stopWorker', 'Stop {{value0}}', {
+                  value0: props.title
+                })}
+                disabled={stopping}
+                onClick={stop}
+              >
+                {t('bots.activity.stop', 'Stop')}
+              </Button>
+            ) : null}
           </span>
         ) : null}
       </div>

@@ -123,7 +123,7 @@ function ChatGroup({
   const now = useNow(60_000, chat.lastActiveAt > 0)
   const title =
     chat.origin === 'home'
-      ? t('bots.chats.home', 'Home Chat')
+      ? t('bots.chats.home', 'main')
       : chat.title || t('bots.chats.untitled', 'New chat')
   const label = useMobileBotChatLabel(chat, title)
   // A terminal run with no workspace has nothing the phone can open.
