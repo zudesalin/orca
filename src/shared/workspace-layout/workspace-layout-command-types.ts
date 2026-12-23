@@ -22,6 +22,7 @@ import type { LayoutEditorView } from './editor-tabs/layout-editor-view'
 import type * as LayoutModel from './workspace-layout-model'
 
 type On = { workspace: string }
+type PaneMove = { tabId: string; leafId: string; targetLeafId: string; side: PaneSide }
 
 /** Desktop drag-out trusts the displayed PTY over stale bindings and permits moving the last known pane because the window may hold unseen siblings. */
 export type WindowPaneDetach = {
@@ -63,13 +64,8 @@ export type LayoutCommand =
       /** The new pane's id, when the runtime minted it before applying. */
       newLeafId?: string
     })
-  | (On & {
-      type: 'closePane'
-      tabId: string
-      leafId: string
-      /** A user split-pane close refuses the last pane; that requires tab-close intent. */
-      userPaneClose?: true
-    })
+  /** A user split-pane close refuses the last pane; that requires tab-close intent. */
+  | (On & { type: 'closePane'; tabId: string; leafId: string; userPaneClose?: true })
   | (On & {
       type: 'closeTabs'
       tabIds: string[]
@@ -109,7 +105,8 @@ export type LayoutCommand =
       root?: TerminalPaneLayoutNode
       ratios?: SplitRatioIntent[]
     })
-  | (On & { type: 'movePane'; tabId: string; leafId: string; targetLeafId: string; side: PaneSide })
+  | (On & PaneMove & { type: 'movePane' })
+  | (On & PaneMove & { type: 'movePaneToTab'; expectedPtyId: string; targetTabId: string })
   | (On & { type: 'equalizePanes'; tabId: string })
   | (On & {
       type: 'movePaneToNewTab'
@@ -223,7 +220,7 @@ export type LayoutCommand =
   | (On &
       DrawnTabPlacement & { type: 'openWorktreeTab'; tabId?: string; targetWorkspaceId: string })
   | (On & { type: 'startPane'; paneKey: string })
-  | (On & { type: 'restartPane'; paneKey: string })
+  | (On & { type: 'restartPane'; paneKey: string; launchAgent?: LayoutModel.LayoutLaunchAgent })
   | (On & {
       type: 'sleep'
       paneKeys?: string[]

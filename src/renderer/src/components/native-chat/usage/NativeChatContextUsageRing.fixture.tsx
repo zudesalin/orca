@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { setRendererUiLanguage } from '@/i18n/i18n'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { summarizeContextUsage } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
 import { NativeChatContextUsageRing } from './NativeChatContextUsageRing'
@@ -98,6 +99,32 @@ export const deferredTools = defineFixture({
   ),
   interact: (frame) => {
     ringIn(frame).click()
+  }
+})
+
+const localizedBreakdown = summarizeContextUsage({
+  usedTokens: 400,
+  windowTokens: 1_000,
+  percentage: 40,
+  estimated: false,
+  categories: [
+    { id: 'free_space', name: 'Free space', tokens: 600 },
+    { id: 'messages', name: 'Messages', tokens: 300 },
+    { name: 'Provider detail', tokens: 100 },
+    { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 75, deferred: true }
+  ]
+})
+
+export const localizedZh = defineFixture({
+  ...deferredTools,
+  render: () => (
+    <div className="flex h-96 items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing usage={localizedBreakdown} compaction={readyCompaction} />
+    </div>
+  ),
+  interact: async (frame) => {
+    await setRendererUiLanguage('zh')
+    await deferredTools.interact?.(frame)
   }
 })
 

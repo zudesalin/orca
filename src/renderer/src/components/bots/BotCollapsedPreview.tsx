@@ -5,7 +5,7 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { HoverCardContent } from '@/components/ui/hover-card'
 import { ActivityThreadHoverCardRoot } from '@/components/activity/thread-preview/activity-thread-hover-card-root'
 import { openBotWorkspace } from '@/lib/bot-catalog'
-import { isBotHostDown } from '@/lib/bot-host-views'
+import { readBotHostDown, type BotHostDown } from '@/lib/bot-host-views'
 import {
   readBotHostState,
   readBotItemsNeedingOwner,
@@ -32,6 +32,7 @@ import { BotAvatar } from './BotAvatar'
 import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { openBotHomePanelFromSidebar } from './BotRow'
+import { botHostDownText } from './BotRowActivityLine'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
 import { botErrorMessage } from './bot-presentation'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
@@ -51,12 +52,13 @@ export function useBotPreviewFacts(
   homeWorkersByHostIdentity: ReadonlyMap<string, BotHomeWorkersEntry>
 ) {
   // Per row: 'a' for a live, unpaused bot with Needs you items, 'p' for one whose paired server asks,
-  // 'd' for an offline or connecting host. Only 'a' marks the folded faces; the others rank the list.
+  // 'o'/'c' for an offline/connecting host. Only 'a' marks the folded faces; the others rank the list.
   const readHostMarks = (): string =>
     rows
       .map(({ bot }) => {
-        if (isBotHostDown(bot.hostId)) {
-          return 'd'
+        const down = readBotHostDown(bot.hostId)
+        if (down) {
+          return down === 'connecting' ? 'c' : 'o'
         }
         if (bot.paused || readBotHostState(bot.hostId) !== 'live') {
           return '-'
@@ -74,52 +76,71 @@ export function useBotPreviewFacts(
       rows.map(({ bot, home }, index) => {
         const entry = homeWorkersByHostIdentity.get(getFolderWorkspaceHostIdentity(home))
         const mark = hostMarks[index]
-        const own = entry?.own ?? 'inactive'
-        const workerStatuses = entry?.workerStatuses ?? EMPTY_WORKER_STATUSES
         const facts = botPreviewFacts({
-          own,
-          workspaces: workerStatuses,
+          own: entry?.own ?? 'inactive',
+          workspaces: entry?.workerStatuses ?? EMPTY_WORKER_STATUSES,
           homeUnread: home.isUnread,
           paused: bot.paused
         })
         const attention = facts.attention || mark === 'a'
         // Agent Activity ranks what the row shows: a down host's cached marks rank as quiet.
-        const sortSignal: BotPreviewSignal =
-          mark === 'd'
-            ? null
-            : mark === 'p'
-              ? 'attention'
-              : botPreviewSignal({ ...facts, attention })
-        const working =
-          (own === 'working' || own === 'monitoring' ? 1 : 0) +
-          workerStatuses.filter((status) => status === 'working' || status === 'monitoring').length
-        return { ...facts, bot, home, attention, sortSignal, down: mark === 'd', working }
+        const hostDown: BotHostDown = mark === 'o' ? 'offline' : mark === 'c' ? 'connecting' : null
+        const sortSignal: BotPreviewSignal = hostDown
+          ? null
+          : mark === 'p'
+            ? 'attention'
+            : botPreviewSignal({ ...facts, attention })
+        return { ...facts, bot, home, attention, sortSignal, hostDown }
       }),
     [rows, homeWorkersByHostIdentity, hostMarks]
   )
 }
 
-type Facts = ReturnType<typeof useBotPreviewFacts>[number]
-function label(fact: Facts, t: Translate): string {
+type BotPreviewFact = ReturnType<typeof useBotPreviewFacts>[number]
+function botPreviewLabel(fact: BotPreviewFact, t: Translate): string {
   const running = fact.status === 'working' || fact.status === 'monitoring'
   const attention = botPreviewSignal(fact) === 'attention'
-  const completion = fact.unread && !fact.down && !running && !attention
-  const status = attention
-    ? t('sidebar.cardSlot.needsYou', 'Needs you')
-    : running && fact.working > 0
-      ? t('bots.panel.working', '{{count}} working', { count: fact.working })
-      : running
-        ? t('sidebar.cardSlot.working', 'Working')
-        : fact.paused
-          ? t('bots.row.paused', 'Paused')
-          : completion
-            ? t('bots.completed', 'Completed')
-            : t('bots.row.idle', 'Idle')
+  const completion = fact.unread && !fact.hostDown && !running && !attention
+  const status = fact.hostDown
+    ? botHostDownText(t, fact.hostDown)
+    : attention
+      ? t('sidebar.cardSlot.needsYou', 'Needs you')
+      : running && fact.working > 0
+        ? t('bots.panel.working', '{{count}} working', { count: fact.working })
+        : running
+          ? t('sidebar.cardSlot.working', 'Working')
+          : fact.paused
+            ? t('bots.row.paused', 'Paused')
+            : completion
+              ? t('bots.completed', 'Completed')
+              : t('bots.row.idle', 'Idle')
   const working =
-    attention && fact.working > 0 && !fact.down
+    attention && fact.working > 0 && !fact.hostDown
       ? t('bots.panel.working', '{{count}} working', { count: fact.working })
       : null
   return [fact.bot.name, status, working].filter(Boolean).join(' · ')
+}
+
+function botPreviewFaceClassName(
+  fact: BotPreviewFact,
+  signal: BotPreviewSignal,
+  isCurrent: boolean
+): string {
+  const running = !fact.hostDown && (fact.status === 'working' || fact.status === 'monitoring')
+  return cn(
+    FACE_CLASS_NAME,
+    fact.hostDown ? 'opacity-60' : null,
+    signal === 'attention' || running
+      ? cn(
+          signal === 'attention' ? ATTENTION_RING_CLASS_NAME : RING_GAP_CLASS_NAME,
+          isCurrent
+            ? 'after:[--gap:var(--color-sidebar-foreground)]'
+            : 'after:[--gap:var(--color-worktree-sidebar)]'
+        )
+      : isCurrent
+        ? 'ring-sidebar-foreground'
+        : 'ring-sidebar hover:ring-sidebar-ring'
+  )
 }
 
 // Each face is its own target, spread apart and still under the pointer; the header around them still folds.
@@ -137,7 +158,7 @@ export function BotCollapsedPreview({
   onOpenBot,
   onRenameBot
 }: {
-  facts: Facts[]
+  facts: BotPreviewFact[]
   onOpenBot: () => void
   onRenameBot: (entryKey: string) => void
 }) {
@@ -276,8 +297,8 @@ export function BotCollapsedPreview({
               const cardOpen = key === openCardKey && openMenuKey === null
               // Unread outranks working in the shared ranking, so read running from status.
               const running =
-                !fact.down && (fact.status === 'working' || fact.status === 'monitoring')
-              const completion = fact.unread && !fact.down && !running && signal !== 'attention'
+                !fact.hostDown && (fact.status === 'working' || fact.status === 'monitoring')
+              const completion = fact.unread && !fact.hostDown && !running && signal !== 'attention'
               return (
                 <ContextMenu
                   key={key}
@@ -302,23 +323,9 @@ export function BotCollapsedPreview({
                       <ContextMenuTrigger asChild>
                         <button
                           type="button"
-                          aria-label={label(fact, t)}
+                          aria-label={botPreviewLabel(fact, t)}
                           aria-current={isCurrent || undefined}
-                          className={cn(
-                            FACE_CLASS_NAME,
-                            signal === 'attention' || running
-                              ? cn(
-                                  signal === 'attention'
-                                    ? ATTENTION_RING_CLASS_NAME
-                                    : RING_GAP_CLASS_NAME,
-                                  isCurrent
-                                    ? 'after:[--gap:var(--color-sidebar-foreground)]'
-                                    : 'after:[--gap:var(--color-worktree-sidebar)]'
-                                )
-                              : isCurrent
-                                ? 'ring-sidebar-foreground'
-                                : 'ring-sidebar hover:ring-sidebar-ring'
-                          )}
+                          className={botPreviewFaceClassName(fact, signal, isCurrent)}
                           style={{ left: botPreviewFaceStart(index) }}
                           onFocus={(event) => {
                             const keyboard = event.currentTarget.matches(':focus-visible')
@@ -390,7 +397,7 @@ function CollapsedBotHoverDetails({
   showHostOnFocus,
   onOpenHome
 }: {
-  fact: Facts
+  fact: BotPreviewFact
   showHostOnFocus: boolean
   onOpenHome: () => void
 }) {

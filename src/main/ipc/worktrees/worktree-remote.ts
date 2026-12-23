@@ -4,6 +4,7 @@ import { assertTaskFolderGitMembersShareRootFilesystem } from '../../runtime/wor
 /* eslint-disable max-lines */
 
 import { worktreeCreateGit } from '../../git/worktrees/creation/worktree-create-git-executor'
+import { releaseForgottenWorktreePaths } from './removal/forgotten-worktree-paths'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
 import {
   broadcastToFullWindowsOrFallback,
@@ -82,6 +83,7 @@ import type {
   RemoteFetchResult,
   RemoteTrackingBase
 } from '../../runtime/repositories/runtime-remote-fetch-controller'
+import { resolveRemoteOnlyBase } from '../../runtime/repositories/remote-tracking-base-resolution'
 import { staleRemoteTrackingBaseWarning } from '../../runtime/repositories/runtime-remote-tracking-base-fetch'
 import { getProjectHostSetupWorktreeMeta } from '../../../shared/project/host-setup/project-host-setup-lookup'
 import { getEffectiveHooksAsync, loadHooksAsync } from '../../workspace-hooks/hooks'
@@ -1235,12 +1237,33 @@ async function performLocalWorktreeCreate(
       const localBase = await probeLocalWorktreeBaseRef(repo.path, baseBranch, localGitExecOptions)
       verifiedBase = localBase.verified
       if (!localBase.usable) {
-        // Local bases retain best-effort origin refresh; verified review SHAs already have their objects.
-        legacyFetchPromise = runtime
-          .fetchRemoteWithCache(repo.path, 'origin', ...localWorktreeGitOptionArgs)
-          .then(() => undefined)
-          .catch(() => undefined)
         emitCreateWorktreeProgress(mainWindow, 'fetching', args.creationId)
+        const refreshBase = (base: RemoteTrackingBase): Promise<RemoteFetchResult> =>
+          runtime.getOrStartRemoteTrackingBaseRefresh(
+            repo.path,
+            base,
+            ...localWorktreeGitOptionArgs
+          )
+        remoteTrackingBase = await resolveRemoteOnlyBase(
+          repo.path,
+          baseBranch,
+          localGitExecOptions,
+          refreshBase
+        )
+        if (remoteTrackingBase) {
+          baseBranch = remoteTrackingBase.base
+          remoteTrackingRefresh = {
+            base: remoteTrackingBase,
+            hadLocalBaseRef: true,
+            promise: refreshBase(remoteTrackingBase)
+          }
+        } else {
+          // Local bases retain best-effort origin refresh; verified review SHAs already have their objects.
+          legacyFetchPromise = runtime
+            .fetchRemoteWithCache(repo.path, 'origin', ...localWorktreeGitOptionArgs)
+            .then(() => undefined)
+            .catch(() => undefined)
+        }
       }
     }
   } else {
@@ -1994,6 +2017,7 @@ async function performLocalWorktreeCreate(
   try {
     const persisted = timing.timeSync('persist_metadata', () => {
       const meta = store.setWorktreeMeta(hostWorktreeTargetForRepo(worktreeId, repo), metaUpdates)
+      releaseForgottenWorktreePaths(store, repo, created.path, materializedTaskFolder?.members)
       return { worktree: mergeWorktree(repo.id, created, meta) }
     })
     worktree = persisted.worktree

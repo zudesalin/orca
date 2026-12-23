@@ -135,6 +135,7 @@ export type Section = {
     unread: boolean
     paused: boolean
     attention?: boolean
+    working: number
     needs: {
       line: Pick<MobileBotRowFacts['line'], 'workers' | 'itemsNeedingYou'>
       agents: NonNullable<Worktree['agents']>

@@ -6,6 +6,7 @@ export type BotPreviewFacts = {
   unread: boolean
   paused: boolean
   attention?: boolean
+  working: number
 }
 export type BotPreviewSignal = 'attention' | 'unread' | 'working' | null
 
@@ -59,10 +60,12 @@ export function botPreviewFacts(input: {
   homeUnread: boolean
   paused: boolean
 }): BotPreviewFacts {
+  const statuses = [input.own, ...input.workspaces]
   return {
     status: rollUpBotStatus(input.own, input.workspaces),
-    attention: [input.own, ...input.workspaces].some(botStatusNeedsAttention),
+    attention: statuses.some(botStatusNeedsAttention),
     unread: input.homeUnread,
-    paused: input.paused
+    paused: input.paused,
+    working: statuses.filter((status) => status === 'working' || status === 'monitoring').length
   }
 }

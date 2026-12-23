@@ -6,7 +6,7 @@ import EditorFileTab from '../editor-tabs/EditorFileTab'
 import BrowserTab from '../browser-tabs/BrowserTab'
 import type { TabDragItemData } from '../../tab-group/drag/tab-drag-data'
 import { resolveTerminalItemTab, type TabBarItem } from './tab-bar-item-model'
-import { getTabDragLabel } from './tab-bar-item-label'
+import { chatTabLabel, getTabDragLabel } from './tab-bar-item-label'
 import { sameTabBarItemRowProps, type TabBarItemRowProps } from './tab-bar-item-row-props'
 import {
   useStructuredChatTabNaming,
@@ -234,7 +234,7 @@ function TabBarItemRow({
         tab={{
           id: effectiveItem.id,
           worktreeId,
-          title: conversationName ?? chatTab.label,
+          title: conversationName ?? chatTabLabel(chatTab.label, t),
           customTitle: customLabel,
           color: chatTab.color
         }}

@@ -2,11 +2,8 @@ import React, { memo, useMemo, useState } from 'react'
 import { CornerDownLeft } from 'lucide-react'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
-import { useBotWorkspaceActivityStatus } from './use-bot-home-status'
 import { BOT_SIDEBAR_ROW_CLASS_NAME } from './BotSidebarRow'
 import { useTranslate } from '@/i18n/use-translate'
-import { useBotHostOffline } from '@/lib/bot-host-views'
-import { botRefKey } from '@/lib/bot-hosts'
 import {
   WINDOW_MARKER_ROW_SURFACE_CLASS_NAME,
   WindowMarkerBadge
@@ -16,13 +13,8 @@ import {
   useWindowOwnershipIndex
 } from '@/lib/workspace/ownership/window-ownership-index'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
-import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
-import { foldBotStatus } from '../../../../shared/bots/bot-row-status'
-import { botGroupMemberBots } from '../../../../shared/bots/bot-group-roster'
 import {
   botPurposeSnippet,
   splitBotSearchText,
@@ -31,17 +23,9 @@ import {
 } from '../../../../shared/bots/bot-sidebar-search'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import {
-  BotAvatarStatusBadge,
-  botAvatarBadgeCutout,
-  useBotAvatarBadgeSleeping,
-  type BotAvatarBadgeState
-} from './bot-avatar-status-badge'
-import { useBotNow } from './use-bot-now'
-import { BotAvatar } from './BotAvatar'
-import { BotGroupFaces } from './BotGroupFaces'
 import { BotGroupContextMenuBody, BotRowContextMenuBody } from './BotRowContextMenu'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
+import { BotGroupResultPicture, BotResultPicture } from './BotSearchResultPicture'
 import { BotTeamShareDialogHost } from './team-share/BotTeamShareDialogHost'
 
 export type BotSearchEntry =
@@ -88,9 +72,9 @@ export function useBotSearchMenuActions({
 }
 
 // Find's match color; contrast on both themes: dark text on a light tint, light text on a dim one.
-const MARK_CLASS = 'rounded-[2px] bg-search-match/45 text-foreground dark:bg-search-match/25'
+export const MARK_CLASS = 'rounded-[2px] bg-search-match/45 text-foreground dark:bg-search-match/25'
 
-function Marked({
+export function BotSearchMarkedText({
   text,
   ranges
 }: {
@@ -140,7 +124,11 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
   const name = entry.kind === 'bot' ? entry.bot.name : entry.group.name
   const paused = entry.kind === 'bot' && entry.bot.paused
   const snippet = purpose ? botPurposeSnippet(purpose.text, purpose.ranges) : null
-  const detail = snippet ? <Marked text={snippet.text} ranges={snippet.ranges} /> : purposeLine
+  const detail = snippet ? (
+    <BotSearchMarkedText text={snippet.text} ranges={snippet.ranges} />
+  ) : (
+    purposeLine
+  )
   const trigger = (
     <button
       type="button"
@@ -204,7 +192,7 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
               paused ? 'text-muted-foreground' : 'text-foreground'
             )}
           >
-            <Marked text={name} ranges={nameRanges} />
+            <BotSearchMarkedText text={name} ranges={nameRanges} />
           </span>
           {markerWindowKey ? (
             <span className="ml-auto flex shrink-0 items-center">
@@ -262,101 +250,3 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
     </ContextMenu>
   )
 })
-
-function BotResultPicture({
-  bot,
-  home,
-  windowMarker = false
-}: {
-  bot: Bot
-  home: FolderWorkspace
-  windowMarker?: boolean
-}): React.JSX.Element {
-  const offline = useBotHostOffline(bot.hostId)
-  const status = foldBotStatus(
-    useBotWorkspaceActivityStatus(folderWorkspaceKey(home.id)),
-    bot.paused
-  )
-  const badge: BotAvatarBadgeState = {
-    status: offline || status === 'inactive' ? null : status,
-    sleeping: useBotAvatarBadgeSleeping(folderWorkspaceKey(home.id), status, bot.hostId),
-    unread: !windowMarker && !offline && home.isUnread
-  }
-  const running = !windowMarker && !offline && status === 'working'
-  return (
-    <span
-      data-window-marker-avatar={windowMarker ? '' : undefined}
-      className={cn(
-        'relative mr-2 shrink-0',
-        !windowMarker && (bot.paused || offline) && 'opacity-60'
-      )}
-    >
-      {running ? (
-        <BotResultWorkingFace bot={bot} badge={badge} />
-      ) : (
-        <>
-          <BotAvatar
-            bot={bot}
-            className="size-8 rounded-md text-sm"
-            style={botAvatarBadgeCutout(badge)}
-          />
-          <BotAvatarStatusBadge {...badge} />
-        </>
-      )}
-    </span>
-  )
-}
-
-// Mounted only for a running bot: markers and quiet results start no host reads.
-function BotResultWorkingFace({
-  bot,
-  badge
-}: {
-  bot: Bot
-  badge: BotAvatarBadgeState
-}): React.JSX.Element {
-  const working = Math.max(1, useBotNow(bot).working)
-  const state = { ...badge, working }
-  return (
-    <>
-      <BotAvatar
-        bot={bot}
-        className="size-8 rounded-md text-sm"
-        style={botAvatarBadgeCutout(state)}
-      />
-      <BotAvatarStatusBadge {...state} />
-    </>
-  )
-}
-
-function BotGroupResultPicture({
-  group,
-  home,
-  bots
-}: {
-  group: BotGroup
-  home: FolderWorkspace
-  bots: readonly Bot[]
-}): React.JSX.Element {
-  const offline = useBotHostOffline(group.hostId)
-  const status = useAppStore((state) =>
-    botGroupStatus(group, state.agentStatusByPaneKey, Date.now())
-  )
-  const badge = {
-    status: offline ? null : status,
-    sleeping: false,
-    unread: !offline && home.isUnread
-  }
-  return (
-    <span className="relative mr-2 shrink-0">
-      <span className="flex" style={botAvatarBadgeCutout(badge)}>
-        <BotGroupFaces
-          faces={botGroupFaces(botGroupMemberBots(group, bots), botRefKey)}
-          className="size-8"
-          slot={32}
-        />
-      </span>
-      <BotAvatarStatusBadge {...badge} />
-    </span>
-  )
-}
