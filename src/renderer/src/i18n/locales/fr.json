@@ -25671,7 +25671,17 @@
       "modeLatestStatus": "Dernier état (recommandé)",
       "modeFullTranscript": "Transcription complète",
       "modeFullCost": "Plus lent, et consomme davantage de votre forfait ou de vos crédits API.",
-      "startSessionSentence": "Démarrer la session"
+      "startSessionSentence": "Démarrer la session",
+      "dialogTitleBot": "Transmettre à un bot",
+      "handOffTo": "Transmettre à",
+      "handOffAgent": "Agent",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "Cet espace de travail n’est plus disponible.",
+      "noBots": "Aucun bot n’est disponible pour l’hôte de cet espace de travail.",
+      "handingOff": "Transmission…",
+      "handOffToBot": "Transmettre à un bot",
+      "handOffMoveFailed": "Impossible de transmettre {{name}} à {{bot}} : {{reason}}",
+      "botMainChat": "Chat principal du bot"
     },
     "status": {
       "bar": {
@@ -31802,7 +31812,12 @@
       "moveTo": "Déplacer vers {{bot}}",
       "handOver": "Transmettre",
       "menu": "Transmettre à un bot…",
-      "workerAction": "Transmettre {{name}} à un bot"
+      "workerAction": "Transmettre {{name}} à un bot",
+      "mainChat": "main",
+      "handOffToMain": "Transmettre à main",
+      "mainNote": "Transmet ceci au chat principal de {{bot}} ; l’espace de travail reste où il est.",
+      "mainUnsupported": "{{bot}} ne peut pas recevoir de transmission dans son chat principal depuis ici. Mettez à jour Orca sur son ordinateur et réessayez.",
+      "newBotOriginMain": "De {{name}}. À sa création, la transmission arrive dans le chat principal du nouveau bot."
     },
     "palette": {
       "description": "Rechercher bots, chats, terminaux, espaces de travail, tâches, paramètres et actions",

@@ -8523,7 +8523,12 @@
       "newBotOrigin": "From {{name}}. It takes the workspace over when you create it.",
       "putBack": "{{reason}} {{name}} stayed where it was.",
       "movedSince": "{{reason}} {{name}} stays where you moved it.",
-      "leftMoved": "{{reason}} {{name}} is under {{bot}} now; move it back from its menu."
+      "leftMoved": "{{reason}} {{name}} is under {{bot}} now; move it back from its menu.",
+      "mainChat": "main",
+      "handOffToMain": "Hand off to main",
+      "mainNote": "Hands this off to {{bot}}'s main chat; the workspace stays where it is.",
+      "mainUnsupported": "{{bot}} can't take a hand-off into its main chat from here. Update Orca on its computer and try again.",
+      "newBotOriginMain": "From {{name}}. When you create it, the hand-off lands in the new bot's main chat."
     },
     "import": {
       "oldBot": "Old bot",

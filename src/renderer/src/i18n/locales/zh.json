@@ -24575,7 +24575,17 @@
       "modeLatestStatus": "最新状态（推荐）",
       "modeFullTranscript": "完整记录",
       "modeFullCost": "速度较慢，并会消耗更多套餐额度或 API 额度",
-      "startSessionSentence": "开始会话"
+      "startSessionSentence": "开始会话",
+      "dialogTitleBot": "交接给 bot",
+      "handOffTo": "交接给",
+      "handOffAgent": "智能体",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "此工作区已不可用",
+      "noBots": "此工作区主机没有可用的 bot",
+      "handingOff": "正在交接…",
+      "handOffToBot": "交接给 bot",
+      "handOffMoveFailed": "无法将 {{name}} 交接给 {{bot}}：{{reason}}",
+      "botMainChat": "Bot main 主聊天"
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -33471,7 +33481,12 @@
       "moveTo": "移至 {{bot}}",
       "handOver": "移交",
       "menu": "交给 bot…",
-      "workerAction": "将 {{name}} 交给 bot"
+      "workerAction": "将 {{name}} 交给 bot",
+      "mainChat": "main",
+      "handOffToMain": "转交给 main",
+      "mainNote": "将此内容转交给 {{bot}} 的 main 主聊天；工作区留在原处",
+      "mainUnsupported": "{{bot}} 无法从这里接收转入 main 主聊天的交接。请更新其电脑上的 Orca 后重试",
+      "newBotOriginMain": "来自 {{name}}。创建后，交接内容会进入新 bot 的 main 主聊天"
     },
     "options": {
       "title": "Bot 选项",

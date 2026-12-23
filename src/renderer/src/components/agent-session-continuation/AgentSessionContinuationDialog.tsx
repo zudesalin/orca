@@ -260,7 +260,7 @@ export function AgentSessionContinuationDialog({
     ? getAgentLabel(request.source.sourceAgent)
     : null
   const startDisabled = botMode
-    ? preparing || bot.starting || !bot.worktree || !bot.pickedBot || bot.pickedBotHasIt
+    ? preparing || bot.starting || !bot.worktree || !bot.pickedBot
     : agentControlsDisabled || agents.length === 0 || !selectedAgent || !selection.ready
   const sourceLabel =
     sourceName || t('components.agentSessionContinuation.untitledSession', 'Current session')
@@ -383,7 +383,9 @@ export function AgentSessionContinuationDialog({
             {botMode
               ? bot.starting
                 ? t('components.agentSessionContinuation.handingOff', 'Handing off…')
-                : t('components.agentSessionContinuation.handOffToBot', 'Hand off to bot')
+                : bot.pickedBot && !bot.pickedBotMoves
+                  ? t('bots.handToBot.handOffToMain', 'Hand off to main')
+                  : t('components.agentSessionContinuation.handOffToBot', 'Hand off to bot')
               : starting
                 ? t('components.agentSessionContinuation.starting', 'Starting…')
                 : t('components.agentSessionContinuation.startSessionSentence', 'Start session')}

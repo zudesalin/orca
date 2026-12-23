@@ -1,7 +1,8 @@
-// `bots.takeOver`: the owner handed a bot a workspace (Hand to bot…), which Orca already moved under
-// the bot's home. Orca tells the bot in its Home chat, layered on that conversation; the `chat` param
-// is kept for older clients and ignored. A turn the chat refuses is an error, so the owner's client
-// puts the workspace back and can retry.
+// `bots.takeOver`: the owner handed a bot a workspace (Hand to bot…), which Orca moved under the
+// bot's home, or (with `handOffToMain`) left where it is and handed over into the bot's main chat.
+// Orca tells the bot in its Home chat, layered on that conversation; the `chat` param is kept for
+// older clients and ignored. A turn the chat refuses is an error, so the owner's client can retry or
+// put a moved workspace back.
 import {
   botTakeOverKickoff,
   type BotTakeOver,
@@ -51,8 +52,11 @@ export const BOT_TAKE_OVER_METHOD = defineMethod({
         `${bot.name} couldn't take ${takeOver.workspace.name}: ${error instanceof Error ? error.message : String(error)}`
       )
     }
-    await stampHandedOverWorkspace(runtime, bot, takeOver.workspace)
-    await rememberPairedWorkspace(runtime, bot, takeOver.workspace)
+    const handOffToMain = takeOver.handOffToMain === true
+    if (!handOffToMain) {
+      await stampHandedOverWorkspace(runtime, bot, takeOver.workspace)
+      await rememberPairedWorkspace(runtime, bot, takeOver.workspace)
+    }
     if (worker) {
       await stopWorkerAndHelpers(runtime, worker.dispatchId, undefined).catch((error: unknown) =>
         console.warn('[bots] could not stop the handed-over worker', worker.dispatchId, error)

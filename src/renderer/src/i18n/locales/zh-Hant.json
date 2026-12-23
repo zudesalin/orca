@@ -25839,7 +25839,17 @@
       "modeLatestStatus": "最新狀態（建議）",
       "modeFullTranscript": "完整記錄",
       "modeFullCost": "速度較慢，且會使用較多的方案額度或 API 點數。",
-      "startSessionSentence": "開始工作階段"
+      "startSessionSentence": "開始工作階段",
+      "dialogTitleBot": "移交給 bot",
+      "handOffTo": "移交給",
+      "handOffAgent": "代理程式",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "此工作區已無法使用",
+      "noBots": "此工作區主機沒有可用的 bot",
+      "handingOff": "正在移交…",
+      "handOffToBot": "移交給 bot",
+      "handOffMoveFailed": "無法將 {{name}} 移交給 {{bot}}：{{reason}}",
+      "botMainChat": "Bot main 主聊天"
     },
     "status": {
       "bar": {
@@ -31451,7 +31461,12 @@
       "moveTo": "移到 {{bot}}",
       "handOver": "移交",
       "menu": "移交給 bot…",
-      "workerAction": "把 {{name}} 移交給機器人"
+      "workerAction": "把 {{name}} 移交給機器人",
+      "mainChat": "main",
+      "handOffToMain": "移交給 main",
+      "mainNote": "將此內容移交給 {{bot}} 的 main 主聊天；工作區留在原處",
+      "mainUnsupported": "{{bot}} 無法從這裡接收轉入 main 主聊天的移交。請更新其電腦上的 Orca 後重試",
+      "newBotOriginMain": "來自 {{name}}。建立後，交接內容會進入新 bot 的 main 主聊天"
     },
     "palette": {
       "description": "搜尋 bots、聊天、終端機、工作區、任務、設定和操作",

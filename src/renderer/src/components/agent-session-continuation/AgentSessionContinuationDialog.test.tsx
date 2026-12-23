@@ -299,7 +299,7 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
     expect(screen.queryByText('Bot')).toBeNull()
   })
 
-  it('lists bots on the workspace host with purposes and current ownership', async () => {
+  it('lists bots on the workspace host with purposes, main and current ownership', async () => {
     mocks.owner = builder
     renderDialog()
     await screen.findByRole('dialog')
@@ -307,16 +307,24 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
     fireEvent.click(screen.getByText('Bot'))
 
     expect(screen.getByText('Hand off to a bot')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Bot main chat' })).toBeTruthy()
     expect(screen.getByText('Builder')).toBeTruthy()
     expect(screen.getByText('Builds features')).toBeTruthy()
     expect(screen.getByText('Reviews changes')).toBeTruthy()
     expect(screen.queryByText('Remote')).toBeNull()
     expect(screen.queryByText('Remote bot')).toBeNull()
     expect(screen.getAllByText('Has it now')).toHaveLength(1)
-    expect((screen.getByText('Builder').closest('button') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByText('main')).toHaveLength(2)
+    expect((screen.getByText('Builder').closest('button') as HTMLButtonElement).disabled).toBe(
+      false
+    )
+
+    fireEvent.click(screen.getByText('Builder'))
+    expect(screen.getByText(/Hands this off to Builder's main chat/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hand off to main' })).toBeTruthy()
     expect(
-      (screen.getByRole('button', { name: 'Hand off to bot' }) as HTMLButtonElement).disabled
-    ).toBe(true)
+      (screen.getByRole('button', { name: 'Hand off to main' }) as HTMLButtonElement).disabled
+    ).toBe(false)
 
     fireEvent.click(screen.getByText('Reviewer'))
 
@@ -350,6 +358,7 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
       }
     })
     expect(mocks.botHostHas).toHaveBeenCalledWith('local', 'bots.take-over-context.v1')
+    expect(mocks.botHostHas).toHaveBeenCalledWith('local', 'bots.take-over-main-chat.v1')
     await waitFor(() =>
       expect(mocks.openBotSession).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'bot-reviewer' }),
@@ -388,12 +397,120 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
-  it('offers the bot target only for git worktrees', async () => {
-    mocks.worktree = makeWorktree({ repoId: 'folder-workspace:pg-1' })
+  it('hands the session into the current owner main chat without moving the workspace', async () => {
+    mocks.owner = builder
+    const onOpenChange = vi.fn()
+    const onStarted = vi.fn()
+    renderDialog({ onOpenChange, onStarted })
+    await screen.findByRole('dialog')
+
+    chooseBot('Builder')
+    fireEvent.click(screen.getByRole('button', { name: 'Hand off to main' }))
+
+    await waitFor(() => expect(mocks.takeOverWorkspace).toHaveBeenCalledTimes(1))
+    expect(mocks.moveUnderParent).not.toHaveBeenCalled()
+    expect(mocks.botHomeParentFor).not.toHaveBeenCalled()
+    expect(mocks.restorePlacement).not.toHaveBeenCalled()
+    const [bot, options] = mocks.takeOverWorkspace.mock.calls[0]!
+    expect(bot.id).toBe('bot-builder')
+    expect(options).toMatchObject({
+      chat: 'home',
+      takeOver: {
+        workspace: { id: worktree.id, name: 'fix-login', project: 'orca' },
+        agents: ['Claude', 'Codex'],
+        handOffToMain: true,
+        context: expect.stringContaining(
+          'Fixed the login redirect; tests pass except the SSO case.'
+        )
+      }
+    })
+    await waitFor(() =>
+      expect(mocks.openBotSession).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'bot-builder' }),
+        'sess-bot-1'
+      )
+    )
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onStarted).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the bot target on a folder workspace and hands it into the bot main chat in place', async () => {
+    mocks.worktree = makeWorktree({
+      id: 'folder:home-reviewer::/Users/me/notes',
+      repoId: 'folder-workspace:pg-1',
+      displayName: 'notes'
+    })
     renderDialog()
     await screen.findByRole('dialog')
 
-    expect(screen.getByText('Hand off to another agent')).toBeTruthy()
-    expect(screen.queryByText('Bot')).toBeNull()
+    fireEvent.click(screen.getByText('Bot'))
+    expect(screen.getByText('Hand off to a bot')).toBeTruthy()
+    chooseBot('Reviewer')
+    expect(screen.getByText(/Hands this off to Reviewer's main chat/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Hand off to main' }))
+
+    await waitFor(() => expect(mocks.takeOverWorkspace).toHaveBeenCalledTimes(1))
+    expect(mocks.moveUnderParent).not.toHaveBeenCalled()
+    expect(mocks.botHomeParentFor).not.toHaveBeenCalled()
+    expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bot-reviewer' }),
+      expect.objectContaining({
+        chat: 'home',
+        takeOver: expect.objectContaining({
+          workspace: expect.objectContaining({ id: 'folder:home-reviewer::/Users/me/notes' }),
+          handOffToMain: true,
+          context: expect.stringContaining('Fixed the login redirect')
+        })
+      })
+    )
+    await waitFor(() =>
+      expect(mocks.openBotSession).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'bot-reviewer' }),
+        'sess-bot-1'
+      )
+    )
+  })
+
+  it('refuses main-chat hand-off on a host without the capability before moving anything', async () => {
+    mocks.owner = builder
+    mocks.botHostHas.mockImplementation(
+      (_hostId: string, capability: string) => capability === 'bots.take-over-context.v1'
+    )
+    renderDialog()
+    await screen.findByRole('dialog')
+
+    chooseBot('Builder')
+    fireEvent.click(screen.getByRole('button', { name: 'Hand off to main' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(
+      "Builder can't take a hand-off into its main chat from here. Update Orca on its computer and try again."
+    )
+    expect(mocks.takeOverWorkspace).not.toHaveBeenCalled()
+    expect(mocks.moveUnderParent).not.toHaveBeenCalled()
+    expect(mocks.openBotSession).not.toHaveBeenCalled()
+  })
+
+  it('says the workspace stayed put when the bot refuses a main-chat hand-off', async () => {
+    mocks.owner = builder
+    mocks.takeOverWorkspace.mockRejectedValue(
+      new RuntimeRpcCallError({
+        id: 'rpc-main',
+        ok: false,
+        error: { code: 'invalid_argument', message: 'Builder is busy with another takeover.' }
+      })
+    )
+    renderDialog()
+    await screen.findByRole('dialog')
+
+    chooseBot('Builder')
+    fireEvent.click(screen.getByRole('button', { name: 'Hand off to main' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(
+      'Builder is busy with another takeover. fix-login stayed where it was.'
+    )
+    expect(mocks.restorePlacement).not.toHaveBeenCalled()
+    expect(mocks.openBotSession).not.toHaveBeenCalled()
   })
 })

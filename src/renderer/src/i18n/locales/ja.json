@@ -24687,7 +24687,17 @@
       "modeLatestStatus": "最新の状況（推奨）",
       "modeFullTranscript": "完全なトランスクリプト",
       "modeFullCost": "時間がかかり、プランや API クレジットを多く消費します。",
-      "startSessionSentence": "セッションを開始"
+      "startSessionSentence": "セッションを開始",
+      "dialogTitleBot": "ボットに引き渡す",
+      "handOffTo": "引き渡し先",
+      "handOffAgent": "Agent",
+      "handOffBot": "ボット",
+      "workspaceUnavailable": "このワークスペースは現在利用できません。",
+      "noBots": "このワークスペースのホストで利用できるボットはありません。",
+      "handingOff": "引き渡し中…",
+      "handOffToBot": "ボットに引き渡す",
+      "handOffMoveFailed": "{{name}} を {{bot}} に引き渡せませんでした: {{reason}}",
+      "botMainChat": "ボットのメインチャット"
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -31488,7 +31498,12 @@
       "moveTo": "{{bot}} に移動",
       "handOver": "引き渡す",
       "menu": "ボットに引き渡す…",
-      "workerAction": "{{name}} をボットに引き渡す"
+      "workerAction": "{{name}} をボットに引き渡す",
+      "mainChat": "main",
+      "handOffToMain": "main に引き渡す",
+      "mainNote": "これを {{bot}} のメインチャットに引き渡します。ワークスペースはそのままの場所に残ります。",
+      "mainUnsupported": "ここからは {{bot}} のメインチャットへの引き渡しを受け取れません。そのコンピューターの Orca を更新してから、もう一度お試しください。",
+      "newBotOriginMain": "{{name}} から。作成すると、引き渡し内容は新しいボットのメインチャットに届きます。"
     },
     "palette": {
       "description": "ボット、チャット、ターミナル、ワークスペース、タスク、設定、操作を検索します",

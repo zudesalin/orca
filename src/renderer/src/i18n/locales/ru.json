@@ -26762,7 +26762,17 @@
       "modeLatestStatus": "Последнее состояние (рекомендуется)",
       "modeFullTranscript": "Полная расшифровка",
       "modeFullCost": "Медленнее и расходует больше лимита тарифа или кредитов API.",
-      "startSessionSentence": "Начать сеанс"
+      "startSessionSentence": "Начать сеанс",
+      "dialogTitleBot": "Передать боту",
+      "handOffTo": "Передать",
+      "handOffAgent": "Агент",
+      "handOffBot": "Бот",
+      "workspaceUnavailable": "Это рабочее пространство больше недоступно.",
+      "noBots": "Для хоста этого рабочего пространства нет доступных ботов.",
+      "handingOff": "Передача…",
+      "handOffToBot": "Передать боту",
+      "handOffMoveFailed": "Не удалось передать {{name}} боту {{bot}}: {{reason}}",
+      "botMainChat": "Основной чат бота"
     },
     "status": {
       "bar": {
@@ -35468,7 +35478,12 @@
       "moveTo": "Переместить к {{bot}}",
       "handOver": "Передать",
       "menu": "Передать боту…",
-      "workerAction": "Передать {{name}} боту"
+      "workerAction": "Передать {{name}} боту",
+      "mainChat": "main",
+      "handOffToMain": "Передать в main",
+      "mainNote": "Передаёт это в основной чат {{bot}}; рабочее пространство остаётся на месте.",
+      "mainUnsupported": "{{bot}} не может принять передачу в свой основной чат отсюда. Обновите Orca на его компьютере и повторите попытку.",
+      "newBotOriginMain": "Из {{name}}. После создания передача попадёт в основной чат нового бота."
     },
     "settingsPage": {
       "paused": "Приостановлен",

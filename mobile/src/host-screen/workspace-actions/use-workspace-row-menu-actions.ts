@@ -93,8 +93,8 @@ export function useWorkspaceRowMenuActions(args: {
         navigates: true
       })),
     // A server's workspace would move under a bot on another computer, which only the desktop
-    // builds; a folder workspace can't be handed to a bot (worktree.set refuses its id).
-    ...(onHandToBot && !server.server && !isFolder
+    // builds; a folder workspace hands into the bot's main chat in place.
+    ...(onHandToBot && !server.server
       ? [
           {
             id: 'handToBot',

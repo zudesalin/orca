@@ -92,12 +92,21 @@ export function handToBotAgents(row: Worktree): string[] {
   return (row.agents ?? []).map((agent) => formatAgentTypeLabel(agent.agentType))
 }
 
+export type HandToBotOutcome = HandOverOutcome | { ok: false; stage: 'unsupported' }
+
 /** Why a hand-over didn't happen, and where that left the workspace, in the desktop's words. */
 export function handToBotFailureLine(
-  outcome: Extract<HandOverOutcome, { ok: false }>,
+  outcome: Extract<HandToBotOutcome, { ok: false }>,
   name: string,
   bot: string
 ): string {
+  if (outcome.stage === 'unsupported') {
+    return translate(
+      'bots.handToBot.mainUnsupported',
+      "{{bot}} can't take a hand-off into its main chat from here. Update Orca on its computer and try again.",
+      { bot }
+    )
+  }
   const reason = outcome.error instanceof Error ? outcome.error.message : String(outcome.error)
   if (outcome.stage === 'move') {
     return reason
@@ -119,46 +128,64 @@ export function handToBotFailureLine(
         )
 }
 
-/** Moves the workspace under the bot's home, then tells the bot in its Home chat. */
+/** Moves the workspace under the bot's home (git worktree) or leaves it in place and hands it into the
+ *  bot's main chat (folder workspace or its current owner), then tells the bot in its Home chat. */
 export function handWorkspaceToBot(args: {
   client: RpcClient
   row: Worktree
   bot: Pick<ListedBot, 'id' | 'folderWorkspaceId'>
   goal: string
-}): Promise<HandOverOutcome> {
+  /** 'move' moves the workspace under the bot's home; 'main' hands it into the bot's main chat in place. */
+  mode?: 'move' | 'main'
+  /** Whether the bot's host takes `handOffToMain`; main mode is refused without it. */
+  hostSupportsMainChat?: boolean
+}): Promise<HandToBotOutcome> {
   const { client, row, bot } = args
   const worktree = `id:${row.worktreeId}`
   const home = folderWorkspaceKey(bot.folderWorkspaceId)
   const before = placementOf(row)
   const goal = args.goal.trim()
+  const main = args.mode === 'main'
+  if (main && !args.hostSupportsMainChat) {
+    return Promise.resolve({ ok: false, stage: 'unsupported' })
+  }
   let refusal: unknown
+  const notify = async (): Promise<string> => {
+    const reply = await botTakeOver
+      .request(client, {
+        botId: bot.id,
+        chat: 'home',
+        takeOver: {
+          workspace: {
+            id: row.worktreeId,
+            name: handToBotName(row),
+            ...(row.repo ? { project: row.repo } : {})
+          },
+          agents: handToBotAgents(row),
+          ...(goal ? { goal } : {}),
+          ...(main ? { handOffToMain: true as const } : {})
+        }
+      })
+      .catch((error: unknown) => {
+        refusal = error
+        throw error
+      })
+    return botTakeOver.interpret(reply).sessionId
+  }
+  if (main) {
+    return handOverWorkspace({
+      move: () => Promise.resolve(),
+      notify,
+      restore: () => Promise.resolve()
+    })
+  }
   return handOverWorkspace({
     move: async () => {
       worktreeParentWrite.interpret(
         await worktreeParentWrite.request(client, { worktree, parentWorktree: `id:${home}` })
       )
     },
-    notify: async () => {
-      const reply = await botTakeOver
-        .request(client, {
-          botId: bot.id,
-          chat: 'home',
-          takeOver: {
-            workspace: {
-              id: row.worktreeId,
-              name: handToBotName(row),
-              ...(row.repo ? { project: row.repo } : {})
-            },
-            agents: handToBotAgents(row),
-            ...(goal ? { goal } : {})
-          }
-        })
-        .catch((error: unknown) => {
-          refusal = error
-          throw error
-        })
-      return botTakeOver.interpret(reply).sessionId
-    },
+    notify,
     // Only while it is still under the bot's home: a move the owner made meanwhile stands. An
     // unanswered notice may have reached the bot, which then works there, so it stays.
     restore: async () => {

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
 import { RadioGroup, RadioGroupItemSlot } from '@/components/ui/radio-group'
 import { useTranslate } from '@/i18n/use-translate'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
@@ -24,6 +25,9 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
+import { botHostHas } from '@/lib/bot-host-status'
+import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/bot-take-over'
 import type { Bot } from '../../../../../shared/bot-types'
 import { BotAvatar } from '../BotAvatar'
@@ -81,8 +85,11 @@ export function HandToBotFlow({
     selectFolderAncestors(s, statuses, worktree)
   )
   const owner = botOfFolders(folders, bots)
+  const folderWorkspace = projectGroupIdFromRepoId(worktree.repoId) !== null
   const agents = useWorktreeAgentRows(worktree.id).filter((row) => row.rowSource !== 'subagent')
   const picked = bots.find((bot) => botRefKey(bot) === pickedKey) ?? null
+  const pickedMoves =
+    picked !== null && !folderWorkspace && !(owner !== null && isSameBot(picked, owner))
   const shown = filterByName(bots, query, (bot) => bot.name)
   const name = worktree.displayName
 
@@ -112,11 +119,14 @@ export function HandToBotFlow({
       ...(trimmed ? { goal: trimmed } : {}),
       ...(takeOverWorker ? { worker: takeOverWorker } : {})
     }
+    const moves = !folderWorkspace && !(owner !== null && isSameBot(bot, owner))
     const outcome = await handOffWorkspaceToBot({
       worktree,
       bot,
       takeOver,
-      hostSupportsContext: false
+      hostSupportsContext: false,
+      mode: moves ? 'move' : 'main',
+      hostSupportsMainChat: botHostHas(bot.hostId, BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY)
     })
     if (outcome.ok) {
       openBotSession(bot, outcome.sessionId)
@@ -155,8 +165,10 @@ export function HandToBotFlow({
         takingOver
         hosts={newBotHosts}
         origin={t(
-          'bots.handToBot.newBotOrigin',
-          'From {{name}}. It takes the workspace over when you create it.',
+          folderWorkspace ? 'bots.handToBot.newBotOriginMain' : 'bots.handToBot.newBotOrigin',
+          folderWorkspace
+            ? "From {{name}}. When you create it, the hand-off lands in the new bot's main chat."
+            : 'From {{name}}. It takes the workspace over when you create it.',
           { name }
         )}
         // Its Home is open by now, if it could open; the hand-over is its first turn there.
@@ -249,7 +261,7 @@ export function HandToBotFlow({
                   const has = owner !== null && isSameBot(bot, owner)
                   const key = botRefKey(bot)
                   return (
-                    <RadioGroupItemSlot key={key} value={key} disabled={has}>
+                    <RadioGroupItemSlot key={key} value={key} disabled={busy}>
                       <BotPickRow
                         picture={<BotPickAvatar bot={bot} className="size-7 rounded-lg text-sm" />}
                         name={bot.name}
@@ -257,11 +269,16 @@ export function HandToBotFlow({
                         on={key === pickedKey}
                         pop={popped === key}
                         trailing={
-                          has ? (
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {t('bots.handToBot.hasIt', 'Has it now')}
-                            </span>
-                          ) : null
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            {has ? (
+                              <span className="text-xs text-muted-foreground">
+                                {t('bots.handToBot.hasIt', 'Has it now')}
+                              </span>
+                            ) : null}
+                            <Badge variant="compactSubtle">
+                              {t('bots.handToBot.mainChat', 'main')}
+                            </Badge>
+                          </span>
                         }
                       />
                     </RadioGroupItemSlot>
@@ -286,7 +303,7 @@ export function HandToBotFlow({
               onChange={(event) => setGoal(event.target.value)}
             />
           </div>
-          {owner && picked ? (
+          {owner && picked && pickedMoves ? (
             <p className="flex items-start gap-2 text-xs leading-[18px] text-muted-foreground">
               <BotAvatar bot={owner} className="mt-px size-4 shrink-0 rounded text-[9px]" />
               <span>
@@ -294,6 +311,17 @@ export function HandToBotFlow({
                   'bots.handToBot.moveNote',
                   '{{owner}} has this workspace now. Handing it over moves it, and its agents, to {{bot}}.',
                   { owner: owner.name, bot: picked.name }
+                )}
+              </span>
+            </p>
+          ) : picked && !pickedMoves ? (
+            <p className="flex items-start gap-2 text-xs leading-[18px] text-muted-foreground">
+              <BotAvatar bot={picked} className="mt-px size-4 shrink-0 rounded text-[9px]" />
+              <span>
+                {t(
+                  'bots.handToBot.mainNote',
+                  "Hands this off to {{bot}}'s main chat; the workspace stays where it is.",
+                  { bot: picked.name }
                 )}
               </span>
             </p>
@@ -305,9 +333,11 @@ export function HandToBotFlow({
           ) : null}
           <div className="flex justify-end">
             <BotCreateButton type="submit" busy={busy} disabled={!picked || busy}>
-              {owner && picked
-                ? t('bots.handToBot.moveTo', 'Move to {{bot}}', { bot: picked.name })
-                : t('bots.handToBot.handOver', 'Hand over')}
+              {picked && !pickedMoves
+                ? t('bots.handToBot.handOffToMain', 'Hand off to main')
+                : owner && picked
+                  ? t('bots.handToBot.moveTo', 'Move to {{bot}}', { bot: picked.name })
+                  : t('bots.handToBot.handOver', 'Hand over')}
             </BotCreateButton>
           </div>
         </form>

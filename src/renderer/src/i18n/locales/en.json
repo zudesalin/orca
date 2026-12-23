@@ -25908,12 +25908,12 @@
       "handOffTo": "Hand off to",
       "handOffAgent": "Agent",
       "handOffBot": "Bot",
-      "bot": "Bot",
       "workspaceUnavailable": "This workspace is no longer available.",
       "noBots": "No bots are available for this workspace host.",
       "handingOff": "Handing off…",
       "handOffToBot": "Hand off to bot",
-      "handOffMoveFailed": "Could not hand {{name}} over to {{bot}}: {{reason}}"
+      "handOffMoveFailed": "Could not hand {{name}} over to {{bot}}: {{reason}}",
+      "botMainChat": "Bot main chat"
     },
     "status": {
       "bar": {
@@ -33871,7 +33871,12 @@
       "moveTo": "Move to {{bot}}",
       "handOver": "Hand over",
       "menu": "Hand to bot…",
-      "workerAction": "Hand {{name}} to a bot"
+      "workerAction": "Hand {{name}} to a bot",
+      "mainChat": "main",
+      "handOffToMain": "Hand off to main",
+      "mainNote": "Hands this off to {{bot}}'s main chat; the workspace stays where it is.",
+      "mainUnsupported": "{{bot}} can't take a hand-off into its main chat from here. Update Orca on its computer and try again.",
+      "newBotOriginMain": "From {{name}}. When you create it, the hand-off lands in the new bot's main chat."
     },
     "palette": {
       "section": "Bots",

@@ -14,6 +14,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { getWorktreeRowIdentity } from '../../worktree/row-presentation/worktree-host-row-identity'
+import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import type { ListedHostBots } from '../../bots/host-bot-listing'
@@ -44,6 +45,7 @@ export function WorkspaceHandToBotSheet({
   listing,
   client,
   pairedHostId,
+  supportsMainChat,
   seed,
   onBusy,
   onNewBot,
@@ -55,6 +57,7 @@ export function WorkspaceHandToBotSheet({
   listing: ListedHostBots
   client: RpcClient
   pairedHostId: string | undefined
+  supportsMainChat: boolean
   seed: HandToBotSeed | null
   onBusy: (busy: boolean) => void
   onNewBot: (goal: string) => void
@@ -81,6 +84,9 @@ export function WorkspaceHandToBotSheet({
   const picked = bots.find((bot) => bot.id === pickedId) ?? null
   const name = handToBotName(row)
   const count = row.agents?.length ?? 0
+  const isFolder = folderIdOfSelector(current.worktreeId) !== undefined
+  const pickedMoves = picked !== null && !isFolder && owner?.id !== picked.id
+  const pickedMain = picked !== null && !pickedMoves
 
   const handOver = async () => {
     if (!picked || busy) {
@@ -89,7 +95,14 @@ export function WorkspaceHandToBotSheet({
     setBusy(true)
     onBusy(true)
     setFailure(null)
-    const outcome = await handWorkspaceToBot({ client, row: current, bot: picked, goal })
+    const outcome = await handWorkspaceToBot({
+      client,
+      row: current,
+      bot: picked,
+      goal,
+      mode: pickedMoves ? 'move' : 'main',
+      hostSupportsMainChat: supportsMainChat
+    })
     setBusy(false)
     onBusy(false)
     if (outcome.ok) {
@@ -130,6 +143,7 @@ export function WorkspaceHandToBotSheet({
           />
           {bots.map((bot) => {
             const has = owner?.id === bot.id
+            const main = t('bots.handToBot.mainChat', 'main')
             return (
               <ListRow
                 key={bot.id}
@@ -137,10 +151,10 @@ export function WorkspaceHandToBotSheet({
                 subtitle={purposes.get(bot.id)}
                 subtitleLines={1}
                 leading={<MobileBotAvatar avatar={mobileBotAvatarSource(bot)} size={28} />}
-                value={has ? t('bots.handToBot.hasIt', 'Has it now') : undefined}
+                value={has ? `${main} · ${t('bots.handToBot.hasIt', 'Has it now')}` : main}
                 selected={bot.id === pickedId}
                 accessibilityRole="radio"
-                disabled={has || busy}
+                disabled={busy}
                 onPress={() => setPickedId(bot.id)}
               />
             )
@@ -158,12 +172,20 @@ export function WorkspaceHandToBotSheet({
         placeholder={t('bots.handToBot.goalPlaceholder', 'e.g. get it merged by Friday')}
         editable={!busy}
       />
-      {owner && picked ? (
+      {owner && picked && pickedMoves ? (
         <Text style={styles.note}>
           {t(
             'bots.handToBot.moveNote',
             '{{owner}} has this workspace now. Handing it over moves it, and its agents, to {{bot}}.',
             { owner: owner.name, bot: picked.name }
+          )}
+        </Text>
+      ) : pickedMain ? (
+        <Text style={styles.note}>
+          {t(
+            'bots.handToBot.mainNote',
+            "Hands this off to {{bot}}'s main chat; the workspace stays where it is.",
+            { bot: picked.name }
           )}
         </Text>
       ) : null}
@@ -175,9 +197,11 @@ export function WorkspaceHandToBotSheet({
       <View style={styles.footer}>
         <SheetPrimaryButton
           label={
-            owner && picked
-              ? t('bots.handToBot.moveTo', 'Move to {{bot}}', { bot: picked.name })
-              : t('bots.handToBot.handOver', 'Hand over')
+            pickedMain
+              ? t('bots.handToBot.handOffToMain', 'Hand off to main')
+              : owner && picked
+                ? t('bots.handToBot.moveTo', 'Move to {{bot}}', { bot: picked.name })
+                : t('bots.handToBot.handOver', 'Hand over')
           }
           busy={busy}
           disabled={!picked}

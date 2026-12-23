@@ -27097,7 +27097,17 @@
       "modeLatestStatus": "Status mais recente (recomendado)",
       "modeFullTranscript": "Transcrição completa",
       "modeFullCost": "Mais lento e consome mais do seu plano ou créditos de API.",
-      "startSessionSentence": "Iniciar sessão"
+      "startSessionSentence": "Iniciar sessão",
+      "dialogTitleBot": "Passar para um bot",
+      "handOffTo": "Passar para",
+      "handOffAgent": "Agente",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "Este espaço de trabalho não está mais disponível.",
+      "noBots": "Nenhum bot está disponível para o host deste espaço de trabalho.",
+      "handingOff": "Passando adiante…",
+      "handOffToBot": "Passar para bot",
+      "handOffMoveFailed": "Não foi possível passar {{name}} para {{bot}}: {{reason}}",
+      "botMainChat": "Chat principal do bot"
     },
     "status": {
       "bar": {
@@ -34962,7 +34972,12 @@
       "moveTo": "Mover para {{bot}}",
       "handOver": "Passar adiante",
       "menu": "Passar para bot…",
-      "workerAction": "Passar {{name}} para um bot"
+      "workerAction": "Passar {{name}} para um bot",
+      "mainChat": "main",
+      "handOffToMain": "Passar para main",
+      "mainNote": "Passa isto para o chat principal de {{bot}}; o espaço de trabalho fica onde está.",
+      "mainUnsupported": "{{bot}} não pode receber uma passagem no chat principal daqui. Atualize o Orca no computador dele e tente novamente.",
+      "newBotOriginMain": "De {{name}}. Ao criá-lo, a passagem chega ao chat principal do novo bot."
     },
     "settingsPage": {
       "paused": "Pausado",

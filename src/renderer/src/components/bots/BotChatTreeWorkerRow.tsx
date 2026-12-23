@@ -17,7 +17,6 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { openWorkerHandToBot } from './hand-to-bot/hand-to-bot-open'
-import { projectGroupIdFromRepoId } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { openBotAutomation } from './bot-automation-open'
 import { useBotHostLabel } from './use-bot-host-label'
 import { WorkerActivityRow } from './WorkerActivityRow'
@@ -206,10 +205,7 @@ export function BotChatTreeWorkerRow({
       : openWorker
   const running = botChatTreeWorkerRunning(worker)
   const onHandToBot =
-    botsEnabled &&
-    handoffWorktree &&
-    dispatchId &&
-    projectGroupIdFromRepoId(handoffWorktree.repoId) === null
+    botsEnabled && handoffWorktree && dispatchId
       ? () =>
           openWorkerHandToBot(handoffWorktree, {
             dispatchId,

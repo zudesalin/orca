@@ -33,6 +33,27 @@ export function openWorkerHandToBot(worktree: Worktree, worker: HandToBotWorker)
   publish({ worktree, key: opened, worker })
 }
 
+/** The worker fields a row hands over; empty ones are left out so the schema stays clean. */
+export function handToBotWorkerDetails(input: {
+  dispatchId: string
+  title: string
+  agent?: string | null
+  state?: string | null
+  branch?: string | null
+  progress?: string | null
+  summary?: string | null
+}): HandToBotWorker {
+  return {
+    dispatchId: input.dispatchId,
+    title: input.title,
+    ...(input.agent ? { agent: input.agent } : {}),
+    ...(input.state ? { state: input.state } : {}),
+    ...(input.branch ? { branch: input.branch } : {}),
+    ...(input.progress ? { progress: input.progress } : {}),
+    ...(input.summary ? { summary: input.summary } : {})
+  }
+}
+
 export function closeHandToBot(): void {
   publish(null)
 }

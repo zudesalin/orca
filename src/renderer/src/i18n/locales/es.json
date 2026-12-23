@@ -25015,7 +25015,17 @@
       "modeLatestStatus": "Último estado (recomendado)",
       "modeFullTranscript": "Transcripción completa",
       "modeFullCost": "Más lento y consume más de tu plan o créditos de API.",
-      "startSessionSentence": "Iniciar sesión"
+      "startSessionSentence": "Iniciar sesión",
+      "dialogTitleBot": "Traspasar a un bot",
+      "handOffTo": "Traspasar a",
+      "handOffAgent": "Agente",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "Este espacio de trabajo ya no está disponible.",
+      "noBots": "No hay bots disponibles para el host de este espacio de trabajo.",
+      "handingOff": "Traspasando…",
+      "handOffToBot": "Traspasar a un bot",
+      "handOffMoveFailed": "No se pudo traspasar {{name}} a {{bot}}: {{reason}}",
+      "botMainChat": "Chat principal del bot"
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -32035,7 +32045,12 @@
       "moveTo": "Mover a {{bot}}",
       "handOver": "Traspasar",
       "menu": "Traspasar a un bot…",
-      "workerAction": "Traspasar {{name}} a un bot"
+      "workerAction": "Traspasar {{name}} a un bot",
+      "mainChat": "main",
+      "handOffToMain": "Traspasar a main",
+      "mainNote": "Esto se traspasa al chat principal de {{bot}}; el espacio de trabajo se queda donde está.",
+      "mainUnsupported": "{{bot}} no puede recibir un traspaso en su chat principal desde aquí. Actualiza Orca en su ordenador e inténtalo de nuevo.",
+      "newBotOriginMain": "De {{name}}. Al crearlo, el traspaso llega al chat principal del nuevo bot."
     },
     "palette": {
       "description": "Busca bots, chats, terminales, espacios de trabajo, tareas, ajustes y acciones",

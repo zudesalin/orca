@@ -25777,7 +25777,17 @@
       "modeLatestStatus": "Letzter Stand (empfohlen)",
       "modeFullTranscript": "Vollständiges Protokoll",
       "modeFullCost": "Langsamer und verbraucht mehr von deinem Plan oder API-Guthaben.",
-      "startSessionSentence": "Sitzung starten"
+      "startSessionSentence": "Sitzung starten",
+      "dialogTitleBot": "An einen Bot übergeben",
+      "handOffTo": "Übergeben an",
+      "handOffAgent": "Agent",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "Dieser Arbeitsbereich ist nicht mehr verfügbar.",
+      "noBots": "Für diesen Arbeitsbereich-Host sind keine Bots verfügbar.",
+      "handingOff": "Wird übergeben…",
+      "handOffToBot": "An Bot übergeben",
+      "handOffMoveFailed": "{{name}} konnte nicht an {{bot}} übergeben werden: {{reason}}",
+      "botMainChat": "Bot-Hauptchat"
     },
     "status": {
       "bar": {
@@ -31289,7 +31299,12 @@
       "moveTo": "Zu {{bot}} verschieben",
       "handOver": "Übergeben",
       "menu": "An Bot übergeben…",
-      "workerAction": "{{name}} an einen Bot übergeben"
+      "workerAction": "{{name}} an einen Bot übergeben",
+      "mainChat": "main",
+      "handOffToMain": "An main übergeben",
+      "mainNote": "Übergibt dies an den main-Chat von {{bot}}; der Arbeitsbereich bleibt, wo er ist.",
+      "mainUnsupported": "{{bot}} kann hier keine Übergabe in seinen main-Chat annehmen. Aktualisiere Orca auf seinem Computer und versuche es erneut.",
+      "newBotOriginMain": "Von {{name}}. Bei der Erstellung landet die Übergabe im main-Chat des neuen Bots."
     },
     "palette": {
       "description": "Bots, Chats, Terminals, Arbeitsbereiche, Aufgaben, Einstellungen und Aktionen suchen",

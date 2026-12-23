@@ -1,15 +1,20 @@
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotsEnabled } from '@/lib/bot-catalog'
 import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
 import { openOrchestrationWorker } from '@/lib/open-orchestration-worker'
 import { canStopOrchestrationWorker } from '@/lib/stop-orchestration-worker'
 import { sessionWorkerLook } from '@/lib/orchestration-session-worker-status'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { useAppStore } from '@/store'
 import {
   sessionWorkerIsRunning,
   sessionWorkerNeverStarted,
   type OrchestrationSessionWorker
 } from '../../../../shared/orchestration-session-workers'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { ActivitySection, workersHeading } from './ActivitySection'
 import { WorkerActivityRow } from './WorkerActivityRow'
+import { handToBotWorkerDetails, openWorkerHandToBot } from './hand-to-bot/hand-to-bot-open'
 
 /** The focused chat's workers: open ones (counted only while working), then those that ended; all under "Workers" once none is open. */
 export function ChatWorkersActivity(): React.JSX.Element | null {
@@ -23,23 +28,12 @@ export function ChatWorkersActivity(): React.JSX.Element | null {
   const running = workers.filter(sessionWorkerIsRunning)
   const ended = workers.filter((worker) => !sessionWorkerIsRunning(worker))
   const row = (worker: OrchestrationSessionWorker): React.JSX.Element => (
-    <WorkerActivityRow
+    <ChatWorkerRow
       key={worker.dispatchId}
-      dispatchId={worker.dispatchId}
-      title={worker.title}
-      dot={null}
-      running={sessionWorkerIsRunning(worker)}
-      origin={origin}
-      coordinator={chatName}
-      workspaceId={worker.worktreeId}
       worker={worker}
-      canStop={canStopOrchestrationWorker(target)}
       target={target}
-      onOpen={
-        sessionWorkerNeverStarted(worker)
-          ? undefined
-          : () => openOrchestrationWorker(worker, target)
-      }
+      origin={origin}
+      chatName={chatName}
     />
   )
   return (
@@ -63,5 +57,58 @@ export function ChatWorkersActivity(): React.JSX.Element | null {
         <ActivitySection title={workersHeading(0)}>{ended.map(row)}</ActivitySection>
       )}
     </div>
+  )
+}
+
+function ChatWorkerRow({
+  worker,
+  target,
+  origin,
+  chatName
+}: {
+  worker: OrchestrationSessionWorker
+  target: RuntimeClientTarget
+  origin: string
+  chatName: string
+}): React.JSX.Element {
+  const botsEnabled = useBotsEnabled()
+  const worktree = useAppStore((state) =>
+    worker.worktreeId ? (findWorktreeById(state, worker.worktreeId) ?? null) : null
+  )
+  const onHandToBot =
+    botsEnabled && worktree
+      ? () =>
+          openWorkerHandToBot(
+            worktree,
+            handToBotWorkerDetails({
+              dispatchId: worker.dispatchId,
+              title: worker.title,
+              agent: worker.agent,
+              state: worker.state,
+              branch: worktree.branch,
+              progress: worker.progressNote,
+              summary: worker.summary
+            })
+          )
+      : undefined
+  return (
+    <WorkerActivityRow
+      dispatchId={worker.dispatchId}
+      title={worker.title}
+      dot={null}
+      running={sessionWorkerIsRunning(worker)}
+      origin={origin}
+      coordinator={chatName}
+      workspaceId={worker.worktreeId}
+      worker={worker}
+      canStop={canStopOrchestrationWorker(target)}
+      target={target}
+      onHandToBot={onHandToBot}
+      onOpen={
+        sessionWorkerNeverStarted(worker)
+          ? undefined
+          : () => openOrchestrationWorker(worker, target)
+      }
+    />
   )
 }

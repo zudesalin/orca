@@ -9033,7 +9033,12 @@
       "newBotOrigin": "De {{name}}. Se encarga del espacio de trabajo cuando lo creas.",
       "putBack": "{{reason}} {{name}} se quedó donde estaba.",
       "movedSince": "{{reason}} {{name}} se queda donde lo moviste.",
-      "leftMoved": "{{reason}} {{name}} ahora está bajo {{bot}}; devuélvelo desde su menú."
+      "leftMoved": "{{reason}} {{name}} ahora está bajo {{bot}}; devuélvelo desde su menú.",
+      "mainChat": "main",
+      "handOffToMain": "Traspasar a main",
+      "mainNote": "Esto se traspasa al chat principal de {{bot}}; el espacio de trabajo se queda donde está.",
+      "mainUnsupported": "{{bot}} no puede recibir un traspaso en su chat principal desde aquí. Actualiza Orca en su ordenador e inténtalo de nuevo.",
+      "newBotOriginMain": "De {{name}}. Al crearlo, el traspaso llega al chat principal del nuevo bot."
     },
     "import": {
       "oldBot": "Bot antiguo",

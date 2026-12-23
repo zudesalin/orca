@@ -81,6 +81,51 @@ describe('bots.takeOver saved session context', () => {
   )
 })
 
+describe('bots.takeOver main-chat hand-off', () => {
+  it('delivers into the Home chat without stamping the workspace as handed over', async () => {
+    const sendToChat = vi.fn(async (..._args: unknown[]) => ({
+      sessionId: 'sess-main',
+      outcome: { kind: 'sent' },
+      fingerprint: 'fp-main'
+    }))
+    const runtime = {
+      bots: {
+        assertEnabled: () => {},
+        list: () => [makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })],
+        update: vi.fn(async () => {})
+      },
+      readStoreInstallationId: async () => 'inst-alpha',
+      updateManagedWorktreeMeta: vi.fn(async () => ({})),
+      getUIState: () => ({ workspaceStatuses: [] })
+    }
+    vi.spyOn(botChatSession, 'runtimeBotChats').mockReturnValue(
+      stub({ sendToChat, sendToSession: vi.fn() })
+    )
+
+    const result = await BOT_TAKE_OVER_METHOD.handler(
+      {
+        botId: 'bot-nova',
+        chat: 'home',
+        takeOver: {
+          workspace: { id: 'folder:home-nova::/Users/me/notes', name: 'notes' },
+          agents: [],
+          context: 'Continue from the saved session.',
+          handOffToMain: true
+        }
+      },
+      stub({ runtime, callerScope: { kind: 'owner' } })
+    )
+
+    expect(result).toEqual({ sessionId: 'sess-main' })
+    expect(sendToChat).toHaveBeenCalledTimes(1)
+    const text = sendToChat.mock.calls[0]?.[2]
+    expect(text).toContain('Saved session context:\n\nContinue from the saved session.')
+    expect(text).toContain('Orca left it where it is')
+    expect(runtime.updateManagedWorktreeMeta).not.toHaveBeenCalled()
+    expect(runtime.bots.update).not.toHaveBeenCalled()
+  })
+})
+
 describe('bots.takeOver worker hand-off', () => {
   function workerRuntime(sendToChat: ReturnType<typeof vi.fn>) {
     const db = {

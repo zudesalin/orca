@@ -8834,7 +8834,12 @@
       "newBotOrigin": "Von {{name}}. Er übernimmt den Arbeitsbereich, wenn du ihn erstellst.",
       "putBack": "{{reason}} {{name}} ist geblieben, wo es war.",
       "movedSince": "{{reason}} {{name}} bleibt, wo du es hingeschoben hast.",
-      "leftMoved": "{{reason}} {{name}} ist jetzt unter {{bot}}; verschiebe es über sein Menü zurück."
+      "leftMoved": "{{reason}} {{name}} ist jetzt unter {{bot}}; verschiebe es über sein Menü zurück.",
+      "mainChat": "main",
+      "handOffToMain": "An main übergeben",
+      "mainNote": "Übergibt dies an den main-Chat von {{bot}}; der Arbeitsbereich bleibt, wo er ist.",
+      "mainUnsupported": "{{bot}} kann hier keine Übergabe in seinen main-Chat annehmen. Aktualisiere Orca auf seinem Computer und versuche es erneut.",
+      "newBotOriginMain": "Von {{name}}. Bei der Erstellung landet die Übergabe im main-Chat des neuen Bots."
     },
     "import": {
       "oldBot": "Alter Bot",

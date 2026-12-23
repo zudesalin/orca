@@ -8,7 +8,10 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/h
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotsEnabled } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItemLinkView } from '../../../../../shared/bots/bot-items'
 import {
@@ -26,6 +29,7 @@ import {
   WorkerStateIcon
 } from '../BotChatTreeWorkerRow'
 import { useWorkerStop, WorkerActivityDetails } from '../WorkerActivityRow'
+import { handToBotWorkerDetails, openWorkerHandToBot } from '../hand-to-bot/hand-to-bot-open'
 import type { BotItemFileContext } from './bot-item-file-open'
 import { useBotItemFileContext } from './bot-item-link-context'
 import { useBotItemLinkOpened } from './bot-item-link-opened'
@@ -179,6 +183,25 @@ function WorkerChip({
       : openWorker
   const canStop = botChatTreeWorkerRunning(worker) && Boolean(worker.dispatchId)
   const { stopping, stop } = useWorkerStop(worker.dispatchId ?? '', botTarget(bot), worker.title)
+  const botsEnabled = useBotsEnabled()
+  const handoffWorktree = useAppStore((state) =>
+    worker.worktreeId ? (findWorktreeById(state, worker.worktreeId) ?? null) : null
+  )
+  const onHandToBot =
+    botsEnabled && handoffWorktree && worker.dispatchId
+      ? () =>
+          openWorkerHandToBot(
+            handoffWorktree,
+            handToBotWorkerDetails({
+              dispatchId: worker.dispatchId ?? '',
+              title: worker.title,
+              agent: worker.agent,
+              state: worker.state,
+              branch: worker.branch ?? handoffWorktree.branch,
+              summary: worker.summary
+            })
+          )
+      : undefined
   return (
     <HoverCard openDelay={400} closeDelay={100}>
       <div className="flex h-6 min-w-0 max-w-60 items-center rounded-md border border-border bg-background text-xs text-foreground">
@@ -221,6 +244,7 @@ function WorkerChip({
           summary={worker.summary}
           chat={chat}
           workspaceId={worker.worktreeId ?? null}
+          onHandToBot={onHandToBot}
         />
       </HoverCardContent>
     </HoverCard>

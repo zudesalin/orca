@@ -24687,7 +24687,17 @@
       "modeLatestStatus": "최신 상태(권장)",
       "modeFullTranscript": "전체 기록",
       "modeFullCost": "더 느리고 요금제나 API 크레딧을 더 많이 사용합니다.",
-      "startSessionSentence": "세션 시작"
+      "startSessionSentence": "세션 시작",
+      "dialogTitleBot": "봇에게 넘기기",
+      "handOffTo": "넘길 대상",
+      "handOffAgent": "에이전트",
+      "handOffBot": "봇",
+      "workspaceUnavailable": "이 워크스페이스는 더 이상 사용할 수 없습니다.",
+      "noBots": "이 워크스페이스 호스트에서 사용할 수 있는 봇이 없습니다.",
+      "handingOff": "넘기는 중…",
+      "handOffToBot": "봇에게 넘기기",
+      "handOffMoveFailed": "{{name}}을(를) {{bot}}에게 넘기지 못했습니다: {{reason}}",
+      "botMainChat": "봇 메인 채팅"
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -31428,7 +31438,12 @@
       "moveTo": "{{bot}}(으)로 이동",
       "handOver": "넘기기",
       "menu": "봇에게 넘기기…",
-      "workerAction": "{{name}}을(를) 봇에게 넘기기"
+      "workerAction": "{{name}}을(를) 봇에게 넘기기",
+      "mainChat": "main",
+      "handOffToMain": "main(으)로 넘기기",
+      "mainNote": "이 작업을 {{bot}}의 메인 채팅으로 넘깁니다. 워크스페이스는 그대로 남습니다.",
+      "mainUnsupported": "여기서는 {{bot}}이(가) 메인 채팅으로 인계받을 수 없습니다. 해당 컴퓨터의 Orca를 업데이트한 후 다시 시도하세요.",
+      "newBotOriginMain": "{{name}}에서 시작합니다. 만들면 인계 내용이 새 봇의 메인 채팅에 전달됩니다."
     },
     "palette": {
       "description": "봇, 채팅, 터미널, 워크스페이스, 작업, 설정 및 동작 검색",

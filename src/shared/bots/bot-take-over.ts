@@ -32,6 +32,8 @@ export const BotTakeOverSchema = lazyZodSchema(() =>
     goal: z.string().trim().min(1).max(BOT_TAKE_OVER_GOAL_MAX).optional(),
     /** Saved session context to continue the work from; absent, the bot starts from the goal. */
     context: z.string().trim().min(1).max(BOT_TAKE_OVER_CONTEXT_MAX).optional(),
+    /** Delivers the hand-off into the bot's Home chat (main) while the workspace stays where it is. */
+    handOffToMain: z.literal(true).optional(),
     /** A worker handed over with its workspace: what it was doing and where the work stands. */
     worker: z
       .object({
@@ -95,7 +97,8 @@ export function botTakeOverAskLine(takeOver: Pick<BotTakeOver, 'workspace' | 'ag
 /** Orca's turn to the bot: the hand-over as context, then what to do now. The chat draws it as a
  *  divider (and the goal as the owner's words), never as this text. */
 export function botTakeOverKickoff(takeOver: BotTakeOver): string {
-  const { workspace, agents, goal, context, worker } = takeOver
+  const { workspace, agents, goal, context, worker, handOffToMain } = takeOver
+  const moved = handOffToMain !== true
   const workspacePath = splitWorktreeIdForFilesystem(workspace.id)?.worktreePath
   const where = [
     `id:${workspace.id}`,
@@ -112,9 +115,14 @@ export function botTakeOverKickoff(takeOver: BotTakeOver): string {
   const team =
     agents.length === 0
       ? 'It has no agents open.'
-      : `Its agents keep running and now work for you: ${agents.join(', ')}. \`orca worktree ps --json\` gives each one's handle.`
+      : moved
+        ? `Its agents keep running and now work for you: ${agents.join(', ')}. \`orca worktree ps --json\` gives each one's handle.`
+        : `Its agents stay where they are: ${agents.join(', ')}. \`orca worktree ps --json\` gives each one's handle.`
+  const placement = moved
+    ? "Orca already moved it under your home, so don't move it."
+    : "Orca left it where it is, so don't move it."
   const lines = [
-    `${TOOK_OVER_TURN_PREFIX}${workspace.name} (${where}). Orca already moved it under your home, so don't move it. ${filePaths} ${team}]`
+    `${TOOK_OVER_TURN_PREFIX}${workspace.name} (${where}). ${placement} ${filePaths} ${team}]`
   ]
   if (worker) {
     lines.push(...botTakeOverWorkerLines(worker))

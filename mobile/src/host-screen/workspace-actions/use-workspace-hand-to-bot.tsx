@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
+import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../src/shared/bot-runtime-capabilities'
+import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import {
   suggestedBotAgent,
   suggestedBotName,
@@ -24,7 +26,10 @@ export function useWorkspaceHandToBot(args: {
   closeMenuThen: (then: () => void) => void
 }) {
   const { controller, closeMenuThen } = args
-  const { bots, client, state } = controller
+  const { bots, client, state, hostCapabilities } = controller
+  const supportsMainChat = hostCapabilities.includes(BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY)
+  const handoffMode = (row: Worktree): 'move' | 'main' =>
+    folderIdOfSelector(row.worktreeId) !== undefined ? 'main' : 'move'
   const t = useMobileTranslation()
   const [target, setTarget] = useState<Worktree | null>(null)
   const [seed, setSeed] = useState<HandToBotSeed | null>(null)
@@ -94,6 +99,7 @@ export function useWorkspaceHandToBot(args: {
 
   const newBotRow = newBotFor?.row
   const newBotName = newBotRow ? handToBotName(newBotRow) : ''
+  const newBotMain = newBotRow ? handoffMode(newBotRow) === 'main' : false
   const newBotSheet =
     handBots && client ? (
       <MobileNewBotSheet
@@ -115,11 +121,17 @@ export function useWorkspaceHandToBot(args: {
                   (newBotRow.agents ?? []).flatMap((agent) => agent.agentType ?? [])
                 ),
                 takingOver: true,
-                origin: t(
-                  'bots.handToBot.newBotOrigin',
-                  'From {{name}}. It takes the workspace over when you create it.',
-                  { name: newBotName }
-                )
+                origin: newBotMain
+                  ? t(
+                      'bots.handToBot.newBotOriginMain',
+                      "From {{name}}. When you create it, the hand-off lands in the new bot's main chat.",
+                      { name: newBotName }
+                    )
+                  : t(
+                      'bots.handToBot.newBotOrigin',
+                      'From {{name}}. It takes the workspace over when you create it.',
+                      { name: newBotName }
+                    )
               }
             : undefined
         }
@@ -152,7 +164,14 @@ export function useWorkspaceHandToBot(args: {
           controller.newBot.created(LOCAL_EXECUTION_HOST_ID)
           if (collapseEpochRef.current !== epoch) {
             // Complete the submitted handover without touching a newer sheet or navigating.
-            void handWorkspaceToBot({ client, row, bot, goal })
+            void handWorkspaceToBot({
+              client,
+              row,
+              bot,
+              goal,
+              mode: handoffMode(row),
+              hostSupportsMainChat: supportsMainChat
+            })
             return
           }
           setNewBotFor(null)
@@ -163,7 +182,14 @@ export function useWorkspaceHandToBot(args: {
             closed = true
             failed?.()
           }
-          void handWorkspaceToBot({ client, row, bot, goal }).then((outcome) => {
+          void handWorkspaceToBot({
+            client,
+            row,
+            bot,
+            goal,
+            mode: handoffMode(row),
+            hostSupportsMainChat: supportsMainChat
+          }).then((outcome) => {
             if (collapseEpochRef.current !== epoch) {
               return
             }
@@ -212,6 +238,7 @@ export function useWorkspaceHandToBot(args: {
           rows={state.worktrees}
           listing={handBots}
           client={client}
+          supportsMainChat={supportsMainChat}
           seed={seed}
           onBusy={(nextBusy) => {
             if (collapseEpochRef.current === epoch) {

@@ -17,7 +17,10 @@ import {
   handOffWorkspaceToBot,
   handOffWorkspaceToBotFailureMessage
 } from '@/components/bots/hand-to-bot/hand-off-workspace'
-import { BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY,
+  BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY
+} from '../../../../shared/bot-runtime-capabilities'
 import {
   buildAgentSessionContinuationPrompt,
   type AgentSessionContinuationContextMode,
@@ -81,9 +84,9 @@ export function useAgentSessionContinuationBot(args: {
 
   const botsEnabled = useBotsEnabled()
   const worktree = useWorktreeById(open && request ? request.worktreeId : null)
-  // Only a git worktree can move under a bot's home; a folder workspace stays agent-only.
-  const botEligible =
-    botsEnabled && worktree !== null && projectGroupIdFromRepoId(worktree.repoId) === null
+  // Every workspace can be handed into a bot's main chat; only a git worktree can also move under its home.
+  const botEligible = botsEnabled && worktree !== null
+  const folderWorkspace = worktree !== null && projectGroupIdFromRepoId(worktree.repoId) !== null
   const target: 'agent' | 'bot' =
     botEligible && targetPick?.request === request && targetPick.target === 'bot' ? 'bot' : 'agent'
   const botMode = target === 'bot'
@@ -105,6 +108,8 @@ export function useAgentSessionContinuationBot(args: {
   const poppedKey = botPick.request === request ? botPick.popped : null
   const pickedBot = bots.find((bot) => botRefKey(bot) === pickedKey) ?? null
   const pickedBotHasIt = pickedBot !== null && owner !== null && isSameBot(pickedBot, owner)
+  const pickedBotMoves =
+    pickedBot !== null && worktree !== null && !folderWorkspace && !pickedBotHasIt
   const shownBots = useMemo(
     () => (botMode ? filterByName(bots, botQuery, (bot) => bot.name) : NO_BOTS),
     [botMode, bots, botQuery]
@@ -123,7 +128,7 @@ export function useAgentSessionContinuationBot(args: {
 
   const start = async (): Promise<void> => {
     const preparing = request === null
-    if (!request || !worktree || !pickedBot || pickedBotHasIt || starting || preparing) {
+    if (!request || !worktree || !pickedBot || starting || preparing) {
       return
     }
     const prompt = buildAgentSessionContinuationPrompt(request.source, contextMode)
@@ -152,7 +157,12 @@ export function useAgentSessionContinuationBot(args: {
       bot: pickedBot,
       takeOver,
       context: prompt,
-      hostSupportsContext: botHostHas(pickedBot.hostId, BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY)
+      hostSupportsContext: botHostHas(pickedBot.hostId, BOTS_TAKE_OVER_CONTEXT_RUNTIME_CAPABILITY),
+      mode: pickedBotMoves ? 'move' : 'main',
+      hostSupportsMainChat: botHostHas(
+        pickedBot.hostId,
+        BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY
+      )
     })
     setStartingFor((current) => (current === startToken ? null : current))
     if (signal?.aborted) {
@@ -182,6 +192,7 @@ export function useAgentSessionContinuationBot(args: {
     owner,
     pickedBot,
     pickedBotHasIt,
+    pickedBotMoves,
     pickedKey,
     poppedKey,
     query: botQuery,

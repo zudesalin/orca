@@ -9275,7 +9275,12 @@
       "newBotOrigin": "{{name}} çalışma alanından. Oluşturduğunuzda çalışma alanını devralır.",
       "putBack": "{{reason}} {{name}} olduğu yerde kaldı.",
       "movedSince": "{{reason}} {{name}} taşıdığınız yerde kalır.",
-      "leftMoved": "{{reason}} {{name}} artık {{bot}} altında; menüsünden geri taşıyabilirsiniz."
+      "leftMoved": "{{reason}} {{name}} artık {{bot}} altında; menüsünden geri taşıyabilirsiniz.",
+      "mainChat": "main",
+      "handOffToMain": "main'e devret",
+      "mainNote": "Bunu {{bot}} botunun ana sohbetine devreder; çalışma alanı olduğu yerde kalır.",
+      "mainUnsupported": "{{bot}} buradan ana sohbetine devralma yapamaz. Bilgisayarındaki Orca'yı güncelleyip yeniden deneyin.",
+      "newBotOriginMain": "{{name}} çalışma alanından. Oluşturduğunuzda devir, yeni botun ana sohbetine ulaşır."
     },
     "import": {
       "oldBot": "Eski bot",

@@ -243,6 +243,7 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
           chat={props.chat}
           workspaceId={props.workspaceId}
           origin={props.origin}
+          onHandToBot={props.onHandToBot}
         />
       </HoverCardContent>
     </HoverCard>
@@ -277,7 +278,8 @@ export function WorkerActivityDetails({
   summary,
   chat,
   workspaceId,
-  origin
+  origin,
+  onHandToBot
 }: {
   title?: string
   agent?: string
@@ -286,6 +288,7 @@ export function WorkerActivityDetails({
   chat?: string
   workspaceId: string | null
   origin?: string
+  onHandToBot?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const workspace = useAppStore((state) =>
@@ -296,21 +299,37 @@ export function WorkerActivityDetails({
   )
   const agent = agentId && isTuiAgent(agentId) ? getAgentLabel(agentId) : null
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-      {title ? <dd className="col-span-2 break-words font-medium">{title}</dd> : null}
-      {agent ? <Detail label={t('bots.activity.agent', 'Agent')} value={agent} /> : null}
-      {progressNote ? (
-        <Detail label={t('bots.activity.progress', 'Progress')} value={progressNote} wrap />
+    <div className="grid gap-2">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {title ? <dd className="col-span-2 break-words font-medium">{title}</dd> : null}
+        {agent ? <Detail label={t('bots.activity.agent', 'Agent')} value={agent} /> : null}
+        {progressNote ? (
+          <Detail label={t('bots.activity.progress', 'Progress')} value={progressNote} wrap />
+        ) : null}
+        {summary ? <Detail label={t('bots.activity.result', 'Result')} value={summary} /> : null}
+        {chat ? <Detail label={t('bots.activity.chat', 'Chat')} value={chat} /> : null}
+        {workspace ? (
+          <Detail label={t('bots.activity.workspace', 'Workspace')} value={workspace} />
+        ) : null}
+        {branch ? <Detail label={t('bots.activity.branch', 'Branch')} value={branch} /> : null}
+        {origin && !chat ? (
+          <dd className="col-span-2 truncate text-muted-foreground">{origin}</dd>
+        ) : null}
+      </dl>
+      {onHandToBot ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="w-fit"
+          aria-label={t('bots.handToBot.workerAction', 'Hand {{name}} to a bot', {
+            name: title ?? t('bots.activity.worker', 'Worker')
+          })}
+          onClick={onHandToBot}
+        >
+          {t('bots.handToBot.menu', 'Hand to bot…')}
+        </Button>
       ) : null}
-      {summary ? <Detail label={t('bots.activity.result', 'Result')} value={summary} /> : null}
-      {chat ? <Detail label={t('bots.activity.chat', 'Chat')} value={chat} /> : null}
-      {workspace ? (
-        <Detail label={t('bots.activity.workspace', 'Workspace')} value={workspace} />
-      ) : null}
-      {branch ? <Detail label={t('bots.activity.branch', 'Branch')} value={branch} /> : null}
-      {origin && !chat ? (
-        <dd className="col-span-2 truncate text-muted-foreground">{origin}</dd>
-      ) : null}
-    </dl>
+    </div>
   )
 }

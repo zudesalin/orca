@@ -80,6 +80,28 @@ describe('botTakeOverKickoff', () => {
     expect(kickoff).toContain('What it last reported:\n\nFound the redirect loop.')
   })
 
+  it('does not claim the workspace moved when handing off into the main chat in place', () => {
+    const kickoff = botTakeOverKickoff({
+      workspace: { id: 'repo-1::/Users/alex/projects/demo-app', name: 'demo-app' },
+      agents: ['Claude', 'Codex'],
+      context: 'Continue the login redirect fix.',
+      handOffToMain: true
+    })
+
+    expect(kickoff).toContain("Orca left it where it is, so don't move it.")
+    expect(kickoff).not.toContain('Orca already moved it under your home')
+    expect(kickoff).toContain('Its agents stay where they are: Claude, Codex.')
+    expect(kickoff).not.toContain('now work for you')
+    expect(kickoff).toContain('Continue the login redirect fix.')
+    expect(() =>
+      BotTakeOverSchema.parse({
+        workspace: { id: 'repo-1::/tmp/demo', name: 'demo' },
+        agents: [],
+        handOffToMain: true
+      })
+    ).not.toThrow()
+  })
+
   it('rejects a handed-over worker without a dispatch id', () => {
     expect(() =>
       BotTakeOverSchema.parse({

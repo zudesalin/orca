@@ -8830,7 +8830,12 @@
       "newBotOrigin": "{{name}} から。作成するとワークスペースを引き継ぎます。",
       "putBack": "{{reason}} {{name}} は元の場所に残りました。",
       "movedSince": "{{reason}} {{name}} は移動した場所に残ります。",
-      "leftMoved": "{{reason}} {{name}} は現在 {{bot}} の下にあります。メニューから元に戻せます。"
+      "leftMoved": "{{reason}} {{name}} は現在 {{bot}} の下にあります。メニューから元に戻せます。",
+      "mainChat": "main",
+      "handOffToMain": "main に引き渡す",
+      "mainNote": "これを {{bot}} のメインチャットに引き渡します。ワークスペースはそのままの場所に残ります。",
+      "mainUnsupported": "ここからは {{bot}} のメインチャットへの引き渡しを受け取れません。そのコンピューターの Orca を更新してから、もう一度お試しください。",
+      "newBotOriginMain": "{{name}} から。作成すると、引き渡し内容は新しいボットのメインチャットに届きます。"
     },
     "import": {
       "oldBot": "古いボット",

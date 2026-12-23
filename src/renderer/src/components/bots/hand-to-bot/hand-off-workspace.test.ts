@@ -183,6 +183,101 @@ describe('handOffWorkspaceToBot', () => {
     )
   })
 
+  it('hands into the bot main chat in place without moving or restoring the workspace', async () => {
+    const workerTakeOver = {
+      ...takeOver,
+      worker: { dispatchId: 'dispatch-1', title: 'Fix login redirect', branch: 'fix/login' }
+    }
+    const outcome = await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      takeOver: workerTakeOver,
+      context: '  Continue from the saved session.  ',
+      hostSupportsContext: true,
+      mode: 'main',
+      hostSupportsMainChat: true
+    })
+
+    expect(outcome).toEqual({ ok: true, sessionId: 'sess-1' })
+    expect(mocks.botHomeParentFor).not.toHaveBeenCalled()
+    expect(mocks.placementOf).not.toHaveBeenCalled()
+    expect(mocks.moveUnderParent).not.toHaveBeenCalled()
+    expect(mocks.restorePlacement).not.toHaveBeenCalled()
+    expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(bot, {
+      chat: 'home',
+      takeOver: {
+        ...workerTakeOver,
+        context: 'Continue from the saved session.',
+        handOffToMain: true
+      }
+    })
+  })
+
+  it('refuses main-chat hand-off on a host without the capability', async () => {
+    const outcome = await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      takeOver,
+      hostSupportsContext: true,
+      mode: 'main',
+      hostSupportsMainChat: false
+    })
+
+    expect(outcome).toEqual({ ok: false, stage: 'unsupported' })
+    expect(mocks.takeOverWorkspace).not.toHaveBeenCalled()
+    expect(mocks.moveUnderParent).not.toHaveBeenCalled()
+    if (outcome.ok) {
+      throw new Error('expected a failed hand-over')
+    }
+    expect(handOffWorkspaceToBotFailureMessage(translate, outcome, 'fix-login', bot)).toContain(
+      "Builder can't take a hand-off into its main chat from here."
+    )
+  })
+
+  it('keeps the hand-off main flag when folding context into the goal for older hosts', async () => {
+    await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      takeOver: { ...takeOver, goal: 'Ship it today.' },
+      context: 'Continue from the saved session.',
+      hostSupportsContext: false,
+      mode: 'main',
+      hostSupportsMainChat: true
+    })
+
+    expect(mocks.takeOverWorkspace).toHaveBeenCalledWith(bot, {
+      chat: 'home',
+      takeOver: {
+        ...takeOver,
+        goal: 'Ship it today.\n\nContinue from the saved session.',
+        handOffToMain: true
+      }
+    })
+  })
+
+  it('says the workspace stayed put when the bot refuses a main-chat hand-off', async () => {
+    mocks.takeOverWorkspace.mockRejectedValue(new Error('Builder is busy with another takeover.'))
+
+    const outcome = await handOffWorkspaceToBot({
+      worktree,
+      bot,
+      takeOver,
+      context: 'Continue from the saved session.',
+      hostSupportsContext: true,
+      mode: 'main',
+      hostSupportsMainChat: true
+    })
+
+    expect(outcome).toMatchObject({ ok: false, stage: 'notify', placement: 'restored' })
+    expect(mocks.restorePlacement).not.toHaveBeenCalled()
+    if (outcome.ok) {
+      throw new Error('expected a failed hand-over')
+    }
+    expect(handOffWorkspaceToBotFailureMessage(translate, outcome, 'fix-login', bot)).toBe(
+      'Builder is busy with another takeover. fix-login stayed where it was.'
+    )
+  })
+
   it('reports a workspace left under the bot when it could not be put back', async () => {
     mocks.takeOverWorkspace.mockRejectedValue(new Error('Builder is busy with another takeover.'))
     mocks.restorePlacement.mockRejectedValue(new Error('Parent changed.'))

@@ -19,7 +19,10 @@ import {
   restorePlacement
 } from './hand-to-bot-workspace'
 
-export type HandOffWorkspaceToBotOutcome = HandOverOutcome | { ok: false; stage: 'cantMove' }
+export type HandOffWorkspaceToBotOutcome =
+  | HandOverOutcome
+  | { ok: false; stage: 'cantMove' }
+  | { ok: false; stage: 'unsupported' }
 
 export function handOffWorkspaceToBot(args: {
   worktree: Worktree
@@ -28,8 +31,30 @@ export function handOffWorkspaceToBot(args: {
   /** Saved session context to continue the work from, sent when the bot's host takes it. */
   context?: string | null
   hostSupportsContext: boolean
+  /** 'move' moves the workspace under the bot's home; 'main' hands it into the bot's main chat in place. */
+  mode?: 'move' | 'main'
+  /** Whether the bot's host takes `handOffToMain`; main mode is refused without it. */
+  hostSupportsMainChat?: boolean
 }): Promise<HandOffWorkspaceToBotOutcome> {
   const { worktree, bot, takeOver, context, hostSupportsContext } = args
+  if (args.mode === 'main') {
+    if (!args.hostSupportsMainChat) {
+      return Promise.resolve({ ok: false, stage: 'unsupported' })
+    }
+    return handOverWorkspace({
+      move: () => Promise.resolve(),
+      notify: () =>
+        takeOverWorkspace(bot, {
+          chat: 'home',
+          takeOver: withBotTakeOverContext(
+            { ...takeOver, handOffToMain: true },
+            context,
+            hostSupportsContext
+          )
+        }),
+      restore: () => Promise.resolve()
+    })
+  }
   const home = botHomeParentFor(worktree, bot)
   if (!home) {
     return Promise.resolve({ ok: false, stage: 'cantMove' })
@@ -73,6 +98,13 @@ export function handOffWorkspaceToBotFailureMessage(
       name: workspaceName,
       bot: bot.name
     })
+  }
+  if (outcome.stage === 'unsupported') {
+    return t(
+      'bots.handToBot.mainUnsupported',
+      "{{bot}} can't take a hand-off into its main chat from here. Update Orca on its computer and try again.",
+      { bot: bot.name }
+    )
   }
   const reason = handOffReason(outcome.error)
   if (outcome.stage === 'move') {

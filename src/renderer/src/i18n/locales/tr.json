@@ -25780,7 +25780,17 @@
       "modeLatestStatus": "Son durum (önerilen)",
       "modeFullTranscript": "Tam döküm",
       "modeFullCost": "Daha yavaştır ve planınızdan ya da API kredilerinizden daha fazla kullanır.",
-      "startSessionSentence": "Oturumu başlat"
+      "startSessionSentence": "Oturumu başlat",
+      "dialogTitleBot": "Bir bota devret",
+      "handOffTo": "Devredilecek hedef",
+      "handOffAgent": "Ajan",
+      "handOffBot": "Bot",
+      "workspaceUnavailable": "Bu çalışma alanı artık kullanılamıyor.",
+      "noBots": "Bu çalışma alanı ana makinesi için kullanılabilir bot yok.",
+      "handingOff": "Devrediliyor…",
+      "handOffToBot": "Bota devret",
+      "handOffMoveFailed": "{{name}} {{bot}} botuna devredilemedi: {{reason}}",
+      "botMainChat": "Bot ana sohbeti"
     },
     "status": {
       "bar": {
@@ -34180,7 +34190,12 @@
       "moveTo": "{{bot}} botuna taşı",
       "handOver": "Devret",
       "menu": "Bota devret…",
-      "workerAction": "{{name}} öğesini bir bota devret"
+      "workerAction": "{{name}} öğesini bir bota devret",
+      "mainChat": "main",
+      "handOffToMain": "main'e devret",
+      "mainNote": "Bunu {{bot}} botunun ana sohbetine devreder; çalışma alanı olduğu yerde kalır.",
+      "mainUnsupported": "{{bot}} buradan ana sohbetine devralma yapamaz. Bilgisayarındaki Orca'yı güncelleyip yeniden deneyin.",
+      "newBotOriginMain": "{{name}} çalışma alanından. Oluşturduğunuzda devir, yeni botun ana sohbetine ulaşır."
     },
     "settingsPage": {
       "paused": "Duraklatıldı",
