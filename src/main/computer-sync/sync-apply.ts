@@ -8,7 +8,7 @@ import type { ComputerSyncAdapter, SyncApplyResult } from './sync-adapter'
 
 export function pendingApplyRecords(state: ComputerSyncState): StoredSyncRecord[] {
   return Object.values(state.records)
-    .filter((record) => record.pendingApply)
+    .filter((record) => record.pendingApply || record.unmapped === true)
     .sort(
       (left, right) =>
         COMPUTER_SYNC_KIND_PRIORITY[left.kind] - COMPUTER_SYNC_KIND_PRIORITY[right.kind] ||
@@ -26,26 +26,26 @@ export function recordApplyResult(
   if (!stored) {
     return
   }
+  const before = `${stored.pendingApply}|${stored.localPresent}|${stored.unmapped === true}|${stored.deleted === true}`
   stored.pendingApply = false
-  stored.updatedAt = now
   if (result === 'applied') {
     stored.localPresent = stored.deleted !== true
     stored.unmapped = undefined
-    return
-  }
-  if (result === 'removed') {
+  } else if (result === 'removed') {
     stored.localPresent = false
     stored.unmapped = undefined
-    return
-  }
-  if (result === 'unmapped') {
+  } else if (result === 'unmapped') {
     stored.localPresent = false
     stored.unmapped = true
-    return
+  } else {
+    // 'skipped': this computer keeps its own value and never tombstones the remote record.
+    stored.localPresent = false
+    stored.unmapped = undefined
   }
-  // 'skipped': this computer keeps its own value and never tombstones the remote record.
-  stored.localPresent = false
-  stored.unmapped = undefined
+  const after = `${stored.pendingApply}|${stored.localPresent}|${stored.unmapped === true}|${stored.deleted === true}`
+  if (before !== after) {
+    stored.updatedAt = now
+  }
 }
 
 /** Writes every pending remote record, parents first. A failing adapter leaves the record pending. */

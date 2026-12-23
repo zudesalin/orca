@@ -118,13 +118,51 @@ and by the adapters in `src/main/computer-sync/`:
 | **Workspace/worktree metadata** (`worktree:<instanceId>`) | Display name, pinned-name flag, comment, linked issue/PR/Linear issue, suppressed PR, pin, sort order, manual order, board status — keyed by the immutable `instanceId`, never by absolute path.                                                                                                                                                                | Paths, archive/checkout state (`isArchived`, `archivedCheckout`), unread flags, activity timestamps, provenance, diff comments, sparse/base refs. A workspace without a local checkout with that `instanceId` is `unmapped`; its tombstone is skipped.                                                                                                                                                             |
 | **Settings** (`setting:<key>`)                            | An allowlist of appearance, editor, diff, terminal, native-chat, confirmation, source-control view and workspace-visibility preferences (~90 keys).                                                                                                                                                                                                             | Credentials, OAuth/cookies, accounts, proxies, local paths/directories, shells, environment variables, machine name, mobile pairing/emulator, pairing state, updates, telemetry, providers, plugins, runtime/session state and `crossComputerSyncEnabled` itself. A second-line denylist regex refuses any allowlisted key that names those concepts. Setting tombstones are skipped so a default is never forced. |
 | **Bot items** (`item:<uid>`)                              | Item rows (owner, chat id, source, title, description, done-means, status, close note, snooze, assignee, accounts, timestamps), the full item event log (comments, status changes, links, waits, reassignment) and links.                                                                                                                                       | Binary attachments referenced by comment events (only their descriptors inside event data travel); local chat runtime files. Imported events never send mail again. Without `bot-items.sqlite` the adapter reports `unmapped` and retries.                                                                                                                                                                         |
+| **Completed bot chats** (`session:<sessionId>:part:<n>`)  | A read-only archive snapshot of each completed bot chat (session record lease `released`, bot home folder workspace, visible journal items): title, bot id/name, agent/provider, timestamps, item count, and the visible transcript items (messages, reasoning, tool-call inputs/status, status notes, diffs, bot-item notes).                                  | Look around and Tidy-up background runs; active/running/uncertain sessions; the live agent-session journal as a whole; local paths, account homes, provider handle chains, leases, process identity, output blobs and binary attachments; individual item bodies over ~140 KB are truncated to a 4,000-character preview; chats needing more than 200 parts are skipped (previous snapshot kept).                  |
+
+#### Completed bot chat archives
+
+- A bot chat is a session whose record workspace is one of this computer's bot home folder
+  workspaces (`folder:<bot.folderWorkspaceId>`). The owner's current `chatSessionId` pointer,
+  provider continuation handles and live provider transcripts are not copied; the archive is the
+  **completed rendered transcript** already saved in the local journal.
+- **Completion and origin policy**: only a record whose lease `claimStatus` is `released` is
+  snapshotted. Look around and Tidy-up background runs (recorded in `bot-look-around.json`) are
+  maintenance work, never chats, and are excluded from archives. The record, chat head and visible
+  journal rows are read in one read-only SQLite transaction, so a session that starts while it is
+  being read cannot produce a torn snapshot. A session that becomes active keeps its last completed
+  archive frozen and is not updated until it is released again.
+- **Format and size**: the canonical transcript JSON is hashed into a `snapshotHash` and stored as
+  self-contained parts (`session:<sessionId>:part:<index>`), each a normal sync record below the
+  512 KiB record cap (packing budget 240 KB, max 200 parts, far under the cap per part). Every part
+  repeats the metadata and snapshot hash; every part is independently mergeable/tombstoned by the
+  existing HLC record rules. A receiver/viewer only shows a chat when all `0..totalParts-1` parts
+  with the same `snapshotHash` are present; while a new snapshot is arriving, the old complete
+  snapshot remains viewable where still present. Parts are written atomically (temp file + rename).
+- **Delete and conflicts**: deleting the source session record (e.g. deleting the chat) removes
+  the archive parts locally, which become tombstones and delete the archive on the other computer.
+  Deleting a bot keeps already-archived chat copies as history until their source sessions go.
+  Concurrent updates to the same part resolve by HLC LWW record rules; a newer snapshot has a new
+  `snapshotHash`, and old parts beyond the new part count are tombstoned.
+- **Viewing**: Settings → General → Cross-computer sync lists **Synced bot chats** (local and
+  received complete archives) with title, bot, agent, message count, source computer and update
+  time. Expanding a row loads the transcript read-only in place (`computerSync.sessions` /
+  `computerSync.session`). It is a historical snapshot: it does not resume the remote provider
+  session, and sending new messages in the original native chat stays on the computer where that
+  live session exists.
+- **Allowed size**: at most 200 parts per snapshot (about 45 MB of transcript text at the 240 KB
+  part budget). Normal bot chats in this profile are a few parts. Stores are under
+  `<profileDir>/computer-sync/sessions/<sessionId>/part-<n>.json`; native scan signatures are
+  cached in `.native-source.json` in that folder.
 
 **Explicitly out of scope for this MVP**
 
-- **Chat transcripts / agent sessions**: bot `chatSessionId` pointers, local agent-session databases
-  and runtime session files are huge, tied to this computer's harness processes and runtime
-  identity, and unsafe to copy while sessions are running. Bot items and bot definitions carry the
-  cross-computer working context. Session metadata such as `chatAgent` syncs with the bot record.
+- **Live chat runtime and provider continuation**: the agent-session journal database is not
+  copied wholesale. Completed bot chats travel as the read-only transcript archives above; live
+  sessions, leases, provider handle chains, agent CLI transcript files, running processes and
+  in-flight generation state stay local. Bot `chatSessionId` remains a local pointer; each
+  computer's current Home Chat is its own and remote completed chats are viewed in the synced chat
+  list.
 - **Automations and waits**: schedules, run history and item-wait records are tied to the host
   scheduler, local worktree paths and local dispatch ids. Syncing them could run a job twice and
   point waits at nonexistent local records; they stay local. The item event text mentioning an
@@ -132,8 +170,9 @@ and by the adapters in `src/main/computer-sync/`:
 - **Credentials, drivers, model caches, logs, lock files**: never read or sent. This includes bot
   tool secrets, connector tokens, Google accounts, OAuth files, cookies, proxy URLs with passwords,
   SQLite WAL/SHM files, `*.lock`/`*.tmp` files and app logs.
-- **Large or binary files**: wallet/attachments, bot home binaries, SQLite sessions; records are
-  capped at 512 KiB.
+- **Large or binary files**: wallet/attachments, bot home binaries, tool output blobs and binary
+  transcripts; sync records are capped at 512 KiB, chat archive parts at 240 KB, and session
+  snapshots at 200 parts.
 - **Machine-local runtime state**: running terminals, PTY bindings, process state, window/layout
   state, terminal scrollback, paired environment tables, update/plugin state.
 
@@ -148,7 +187,13 @@ and by the adapters in `src/main/computer-sync/`:
 - A computer with the switch off refuses both incoming exchanges and its own loop; both computers
   must turn **Cross-computer sync** on.
 - `state.json` holds synced values only, not local-only fields, credentials or pairing secrets.
-  Imported item events never trigger outgoing mail.
+  Imported item events never trigger outgoing mail. Chat archives contain only visible transcript
+  content, title and bot/agent metadata; they never include local account paths, provider handles,
+  process identity, credentials or raw binary output blobs.
+- Synced chat archives are read-only data. Applying a part writes only under
+  `<profileDir>/computer-sync/sessions/<sessionId>/part-<index>.json` with an atomic rename and
+  never opens or mutates the local agent-session journal database, so local live sessions cannot be
+  corrupted by an incoming remote chat snapshot.
 
 ## Settings UI and RPC
 
@@ -158,11 +203,16 @@ Settings → General → **Cross-computer sync** contains:
 - this computer's device name/id, last sync time, last inbound exchange time and peer name;
 - record count, pending writes and unmapped records (`waiting for local data`);
 - **Sync now** button;
-- per-peer status with last error, and a collapsible recent activity log.
+- per-peer status with last error, and a collapsible recent activity log;
+- **Synced bot chats** list with expandable read-only transcripts of completed bot chats from this
+  computer and from the other computer.
 
-Renderer calls use two local runtime RPC methods: `computerSync.status` (`workspace`) and
-`computerSync.syncNow` (`settings-write`). The synced settings allowlist deliberately excludes the
-switch itself.
+Renderer calls use four local runtime RPC methods: `computerSync.status` (`workspace`),
+`computerSync.syncNow` (`settings-write`), `computerSync.sessions` (`workspace`) and
+`computerSync.session` (`workspace`, `{ sessionId }`). The synced settings allowlist deliberately
+excludes the switch itself. Native per-session scan signatures are cached in
+`computer-sync/sessions/.native-source.json`. Completed bot chat archives themselves are written
+to `computer-sync/sessions/<sessionId>/part-<n>.json`.
 
 ## Risks and rollback
 
@@ -183,7 +233,14 @@ switch itself.
   computer that never acknowledged them (tombstones are only pruned after acknowledgement).
 - **Non-migratable data**: projects/workspaces not present on the receiving computer stay
   `unmapped` and are counted in Settings; no fake projects or worktrees are created.
-- **Do not** rely on this MVP for secrets, chat transcripts, automations or file snapshots.
+- **Chat archive growth**: synced chat parts are stored in the sync state and as archive files.
+  Large bot chats make `state.json` and the profile's `computer-sync/sessions/` folder grow; chat
+  archives are bounded per snapshot (200 parts) and can be reset together with sync state.
+- **Chat archive staleness**: archives are snapshots of completed sessions; an active session's
+  newest in-flight messages are not visible remotely until the session returns to `released`.
+  Archive viewer items are render-only and items over ~140 KB are truncated previews.
+- **Do not** rely on this MVP for secrets, live provider resumption, automations or binary file
+  snapshots.
 
 ## Enable and verify on two computers
 
@@ -213,6 +270,12 @@ server in the current setup).
      sync while each keeps its own path.
    - Delete a bot or item on one computer → disappears on the other; deleting a project, setting
      or workspace keeps the local record.
+   - Open **Synced bot chats** in the section: completed bot chats from both computers are listed;
+     expand a remote chat to read its transcript (messages, reasoning, tool calls). Active chats
+     appear only after the source chat finishes/returns to rest; modifying a completed chat and
+     finishing it again updates the snapshot on the other computer after the next sync; deleting
+     the source chat removes its archive on the other computer. The viewer is read-only and does
+     not change the native chats or start agents.
 5. Inspect state and logs if needed:
    - Windows: `<userData>\profiles\<profileId>\computer-sync\state.json`
      (typically `%APPDATA%\orca\profiles\local-default\computer-sync\state.json`);
@@ -248,6 +311,11 @@ ORCA_BACKGROUND_LAUNCH=1 pnpm test \
   flags), event union, number collision remap, tombstone delete, missing database.
 - `computer-sync-service.test.ts`: two services connected by a fake paired transport, bidirectional
   apply, status/log, setting/bot edit propagation, delete propagation, switch-off refusal.
+- `session-sync-adapter.test.ts`: real journal SQLite round trip for a completed bot chat with large
+  multi-part transcripts, active-session exclusion and frozen snapshot, update snapshot, source
+  deletion, oversized item truncation, corrupt archive tolerance, incomplete archive hidden.
+- `computer-sync-session-service.test.ts`: two services connected by a fake paired transport move
+  completed bot chats both ways, apply a later snapshot update and propagate chat deletion.
 
 Typecheck and lint:
 

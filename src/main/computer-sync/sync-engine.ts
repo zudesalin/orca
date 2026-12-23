@@ -21,7 +21,8 @@ export const COMPUTER_SYNC_KIND_PRIORITY: Record<ComputerSyncKind, number> = {
   project: 2,
   worktree: 3,
   setting: 4,
-  item: 5
+  item: 5,
+  session: 6
 }
 
 export function snapshotMap(records: readonly SnapshotRecord[]): Map<string, SnapshotEntry> {

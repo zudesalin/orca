@@ -55,6 +55,7 @@ import {
   DesktopBrowserBridgeSetUnroutedStatusParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import { ComputerSyncExchangeParams } from '../computer-sync/computer-sync-protocol'
+import { ComputerSyncSessionParams } from '../computer-sync/computer-sync-session'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -1839,6 +1840,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'computer.scroll': ScrollOfComputerSchemasParams,
   'computer.setValue': SetValue,
   'computer.typeText': TypeText,
+  'computerSync.session': ComputerSyncSessionParams,
+  'computerSync.sessions': null,
   'computerSync.status': null,
   'computerSync.syncNow': null,
   'connector.act': ConnectorAct,

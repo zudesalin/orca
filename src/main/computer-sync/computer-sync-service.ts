@@ -63,8 +63,10 @@ export class ComputerSyncService {
   }
 
   private adaptersMap(): Map<ComputerSyncKind, ComputerSyncAdapter> {
-    this.adapters ??= createComputerSyncAdapters(this.deps.store, this.deps.paths)
-    return this.adapters
+    return (this.adapters ??= createComputerSyncAdapters(this.deps.store, this.deps.paths, {
+      sessionStore: this.deps.sessionStore,
+      deviceName: () => this.deps.deviceName?.() ?? hostname().slice(0, 80)
+    }))
   }
 
   private async ensureLoaded(): Promise<void> {

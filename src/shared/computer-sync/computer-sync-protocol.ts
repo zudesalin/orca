@@ -19,7 +19,8 @@ export const COMPUTER_SYNC_KINDS = [
   'setting',
   'project',
   'worktree',
-  'item'
+  'item',
+  'session'
 ] as const
 export type ComputerSyncKind = (typeof COMPUTER_SYNC_KINDS)[number]
 
@@ -29,7 +30,8 @@ export const COMPUTER_SYNC_KEY_PREFIXES: Record<ComputerSyncKind, string> = {
   setting: 'setting:',
   project: 'project:',
   worktree: 'worktree:',
-  item: 'item:'
+  item: 'item:',
+  session: 'session:'
 }
 
 export function computerSyncKindForKey(key: string): ComputerSyncKind | null {

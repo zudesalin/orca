@@ -13,6 +13,7 @@ import type {
 } from '../runtime/orchestration/federation/environment-transport'
 import type { RuntimeRpcResponse } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { ComputerSyncService } from './computer-sync-service'
+import { SessionArchiveStore } from './session-archive-store'
 import { createTestSyncStore, makeTestBot, type TestSyncStore } from './computer-sync-test-fixture'
 
 function makeService(options: {
@@ -25,10 +26,12 @@ function makeService(options: {
   return new ComputerSyncService({
     store: options.store.store,
     transport: options.transport,
+    sessionStore: new SessionArchiveStore(join(options.directory, 'computer-sync', 'sessions')),
     paths: {
       profileDirectory: () => options.directory,
       botsRoot: () => join(options.directory, 'bots'),
-      botItemsFile: () => join(options.directory, 'bot-items.sqlite')
+      botItemsFile: () => join(options.directory, 'bot-items.sqlite'),
+      agentSessionDbFile: () => join(options.directory, 'agent-session-domain.db')
     },
     deviceName: () => options.name,
     now: options.now,

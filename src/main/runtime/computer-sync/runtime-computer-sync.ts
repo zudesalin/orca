@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { botsRootFolder } from '../../bots/bot-home'
 import { botItemsStoreFile } from '../../bots/bot-items-input'
@@ -6,11 +7,16 @@ import type { OrchestrationEnvironmentTransport } from '../orchestration/federat
 import { OrchestrationError } from '../orchestration/orchestration-error'
 import type { ComputerSyncService } from '../../computer-sync/computer-sync-service'
 import { isCrossComputerSyncEnabled } from '../../computer-sync/computer-sync-service-deps'
+import { SessionArchiveStore } from '../../computer-sync/session-archive-store'
 import type {
   ComputerSyncExchangeParams,
   ComputerSyncExchangeResult,
   ComputerSyncStatus
 } from '../../../shared/computer-sync/computer-sync-protocol'
+import type {
+  SessionArchive,
+  SessionArchiveSummary
+} from '../../../shared/computer-sync/computer-sync-session'
 
 export type RuntimeComputerSyncDeps = {
   getStore: () => RuntimeStore | null
@@ -24,8 +30,20 @@ export class RuntimeComputerSync {
   private service: ComputerSyncService | undefined
   private loadPromise: Promise<ComputerSyncService> | undefined
   private generation = 0
+  private sessionStore: SessionArchiveStore | undefined
 
   constructor(private readonly deps: RuntimeComputerSyncDeps) {}
+
+  private profileDirectory(): string {
+    return this.deps.getStore()?.getProfileStorageDirectory?.() ?? getProfileUserDataPath()
+  }
+
+  private sessionArchiveStore(): SessionArchiveStore {
+    this.sessionStore ??= new SessionArchiveStore(
+      join(this.profileDirectory(), 'computer-sync', 'sessions')
+    )
+    return this.sessionStore
+  }
 
   private settingsEnabled(): boolean {
     return isCrossComputerSyncEnabled(this.deps.getStore()?.getSettings?.())
@@ -41,11 +59,12 @@ export class RuntimeComputerSync {
         const service = new Service({
           store: this.deps.getStore(),
           transport: this.deps.getTransport,
+          sessionStore: this.sessionArchiveStore(),
           paths: {
-            profileDirectory: () =>
-              this.deps.getStore()?.getProfileStorageDirectory?.() ?? getProfileUserDataPath(),
+            profileDirectory: () => this.profileDirectory(),
             botsRoot: () => botsRootFolder(),
-            botItemsFile: () => botItemsStoreFile(getProfileUserDataPath())
+            botItemsFile: () => botItemsStoreFile(getProfileUserDataPath()),
+            agentSessionDbFile: () => join(getProfileUserDataPath(), 'agent-session-domain.db')
           }
         })
         if (this.generation === generation) {
@@ -77,6 +96,14 @@ export class RuntimeComputerSync {
       .catch((error: unknown) => {
         console.warn('[computer-sync] failed to load service:', error)
       })
+  }
+
+  async listSessions(): Promise<SessionArchiveSummary[]> {
+    return this.sessionArchiveStore().listSummaries()
+  }
+
+  async readSession(sessionId: string): Promise<SessionArchive | null> {
+    return this.sessionArchiveStore().readArchive(sessionId)
   }
 
   async getStatus(): Promise<ComputerSyncStatus> {
@@ -161,4 +188,15 @@ export function handleRuntimeComputerSyncExchange(
   params: ComputerSyncExchangeParams
 ): Promise<ComputerSyncExchangeResult> {
   return runtimeComputerSync(runtime).handleExchange(params)
+}
+
+export function listRuntimeComputerSyncSessions(runtime: object): Promise<SessionArchiveSummary[]> {
+  return runtimeComputerSync(runtime).listSessions()
+}
+
+export function readRuntimeComputerSyncSession(
+  runtime: object,
+  sessionId: string
+): Promise<SessionArchive | null> {
+  return runtimeComputerSync(runtime).readSession(sessionId)
 }

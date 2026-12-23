@@ -338,8 +338,7 @@ describe('computer sync engine', () => {
     reconcileLocal(b.state, new Map(), 2_500)
     expect(b.state.records['bot-home:bot-1:SOUL.md']?.deleted).toBeUndefined()
 
-    // Retry happens automatically on the next cycle.
-    b.state.records['bot-home:bot-1:SOUL.md']!.pendingApply = true
+    // Retry happens automatically on the next cycle without another remote exchange.
     await applyPending(b.state, new Map([[adapter.kind, adapter]]), 3_000)
     expect(b.state.records['bot-home:bot-1:SOUL.md']?.localPresent).toBe(true)
     expect(b.data.get('bot-home:bot-1:SOUL.md')).toEqual({ text: '# Soul' })

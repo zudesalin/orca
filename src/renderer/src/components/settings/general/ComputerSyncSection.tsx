@@ -13,6 +13,7 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getGeneralComputerSyncSearchEntries } from './general-computer-sync-search'
+import { ComputerSyncChatViewer } from './ComputerSyncChatViewer'
 
 const STATUS_POLL_MS = 3_000
 
@@ -235,6 +236,9 @@ export function ComputerSyncSection({
           ) : null}
         </div>
       ) : null}
+      <ComputerSyncChatViewer
+        refreshKey={`${status?.recordCount ?? 0}:${status?.lastSyncAt ?? 0}`}
+      />
     </SettingsGroup>
   )
 }

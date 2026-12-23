@@ -8,7 +8,7 @@ export const getGeneralComputerSyncSearchEntries = createLocalizedCatalog(() => 
     title: translate('settings.general.computerSync.title', 'Cross-computer sync'),
     description: translate(
       'settings.general.computerSync.description',
-      'Bidirectional sync of bots, projects, workspaces, settings and items between paired Orca computers.'
+      'Bidirectional sync of bots, projects, workspaces, settings, items and completed bot chats between paired Orca computers.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.computerSync.keywordSync', 'sync'),
