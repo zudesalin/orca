@@ -139,6 +139,8 @@ export class RuntimeClientSettingsController {
             )
           }),
       worktreeVisibilityDefaults: settings.worktreeVisibilityDefaults ?? { external: 'hide' },
+      crossComputerSyncEnabled:
+        'crossComputerSyncEnabled' in settings && settings.crossComputerSyncEnabled === true,
       workspaceCleanupPolicy: settings.workspaceCleanupPolicy ?? getDefaultWorkspaceCleanupRules(),
       machineName: settings.machineName ?? '',
       // A paired browser dictates through this host, which refuses unless these allow it.

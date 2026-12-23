@@ -197,6 +197,7 @@ export function buildDefaultSettings(args: {
     diffShowWhitespace: false,
     diffCollapseUnchangedRegions: false,
     combinedDiffFileTreeVisibleByDefault: false,
+    crossComputerSyncEnabled: false,
     prBotAuthorOverrides: [],
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,
