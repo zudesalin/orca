@@ -483,7 +483,7 @@
     "hostStatus": {
       "continuedOutside": "Разговор продолжен вне этого чата.",
       "continuedOutsideRewound": "Разговор продолжен вне этого чата. Предыдущие ответы выше больше не входят в его историю.",
-      "continuedInNewHome": "Разговор продолжен в новом главном чате.",
+      "continuedInNewHome": "Разговор продолжен в новом main.",
       "antigravityOutdated": "Версия Antigravity CLI ниже 1.5.15. Фоновый субагент может быть остановлен, когда этот чат простаивает, а завершённая фоновая команда может не отображаться до вашего следующего сообщения. Выполните \"agy update\" и начните новый чат.",
       "antigravityUpdated": "Antigravity CLI обновлён. Начните новый чат, чтобы использовать новую версию.",
       "historyItemTooLarge": "Эта часть чата слишком велика для отображения.",
@@ -7717,11 +7717,11 @@
       "tidyEveryWeekLine": "Каждые 7 дней после {{time}}"
     },
     "newHomeChat": {
-      "action": "Новый главный чат",
+      "action": "Новый main",
       "hint": "начинает заново",
-      "title": "Начать новый главный чат?",
+      "title": "Начать новый main?",
       "description": "{{name}} сохранит душу и память, но не этот разговор.",
-      "sheetLabel": "Главный чат"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "Побочные чаты с {{name}}",
     "newAgentChat": "Новый чат {{agent}}",
@@ -8483,7 +8483,7 @@
       "needYouCount_other": "{{count}} элемента ждут вас",
       "needYouCount_few": "{{count}} элемента ждут вас",
       "needYouCount_many": "{{count}} элементов ждут вас",
-      "homeChat": "Главный чат",
+      "homeChat": "main",
       "chatFallback": "Чат",
       "field": {
         "doneMeansLower": "критерий готовности",
@@ -8569,7 +8569,7 @@
         "filtered": "Нет подходящих элементов.",
         "allClear": "Ничто не требует вашего внимания",
         "work": "Здесь появятся задачи и вопросы бота {{bot}}.",
-        "openHome": "Открыть главный чат"
+        "openHome": "Открыть main"
       },
       "toast": {
         "markedDone": "«{{title}}» отмечен выполненным",
@@ -8876,10 +8876,10 @@
       "title": "Переключить {{name}} на {{agent}}?",
       "action": "Переключить на {{agent}}",
       "changesHeading": "Изменится",
-      "homeChatContinuesOn": "Главный чат продолжится в {{agent}}",
+      "homeChatContinuesOn": "main продолжится в {{agent}}",
       "newChatsUse": "Новые чаты и автоматизации будут использовать {{agent}}",
       "staysSameHeading": "Останется без изменений",
-      "keptItems": "История главного чата, память, навыки и инструменты",
+      "keptItems": "История main, память, навыки и инструменты",
       "otherChatsKeep": "Другие чаты сохранят своего агента"
     },
     "tools": {
@@ -9068,7 +9068,7 @@
       "fromClosedChat": "Из закрытого чата",
       "automationTerminal": "Запуск автоматизации · терминал",
       "untitledWorker": "Исполнитель",
-      "home": "Главный чат",
+      "home": "main",
       "untitled": "Новый чат",
       "fold": "Свернуть {{name}}",
       "unfold": "Развернуть {{name}}",
@@ -9741,7 +9741,7 @@
       "whatTheyCanDo": "Что сможет делать {{person}}"
     },
     "tabs": {
-      "homeTitle": "Главная"
+      "homeTitle": "main"
     },
     "slack": {
       "setup": {
@@ -10389,7 +10389,7 @@
       "descriptionHost": "Он будет навсегда удалён с {{host}}. Это действие нельзя отменить.",
       "failed": "Не удалось удалить чат",
       "groupRoom": "Чат групповой комнаты удалить нельзя",
-      "home": "Домашний чат управляемого агента удалить нельзя",
+      "home": "main управляемого агента удалить нельзя",
       "workerOwed": "Оркестрация ещё ждёт этот чат"
     }
   },

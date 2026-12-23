@@ -10,13 +10,14 @@ import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-a
 import type { RuntimeClientEvent } from '../../../../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AppState } from '../../../store/types'
 import { hostWorktreeTarget } from '../../../../../shared/worktree/host-qualified-identity'
+import * as botWorkerTabs from '@/lib/workspace/activation/bot-worker-created-tabs'
 import type { WorktreeSortOrderUpdate } from '../../../../../shared/worktree/metadata/sort-order-update'
 import {
   hasHostRowsForSortOrders,
   patchWorktreeSortOrderBatch
 } from '../../../store/slices/worktrees/listing/worktree-sort-order-patch'
 import { createWorktreeSortOrderPublicationBatch } from './worktree-sort-order-publication-batch'
-import { buildRuntimeClientEventEnvironmentKey } from '../runtime-events/runtime-environment-subscription-selection'
+import { runtimeSortOrderFence } from '../runtime-events/runtime-environment-subscription-selection'
 import { useAppStore } from '../../../store/index'
 import {
   captureWorkspaceSelection,
@@ -37,11 +38,6 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 
 const WORKTREE_RENAME_PURGE_GRACE_MS = 20_000
-
-// Why the subscription key: it changes on reconnect, re-pair and event-stream replay invalidation.
-function runtimeSortOrderFence(environmentId: string): string {
-  return buildRuntimeClientEventEnvironmentKey([environmentId])
-}
 
 function getAuthoritativeDetectedWorktreeIds(state: AppState, repoId: string): Set<string> | null {
   const detected = selectDetectedWorktreesByRepo(state)[repoId]
@@ -159,6 +155,7 @@ export function createWorktreeEventRuntime(
     }
     // Diff around refetch to purge externally deleted worktree state and prevent zombie PTY entries.
     const state = useAppStore.getState()
+    const botTabsBefore = botWorkerTabs.captureBotWorkerTabBaseline(repoId)
     const before =
       getAuthoritativeDetectedWorktreeIds(state, repoId) ??
       getVisibleWorktreeIdsForRepo(state, repoId)
@@ -207,6 +204,8 @@ export function createWorktreeEventRuntime(
         recentlyRenamedWorktreeIdExpiry.delete(id)
       }
     }
+    // Bot-created workers have no activation event; their Home tab follows the catalog refresh.
+    botWorkerTabs.openBotWorkerTabsAfterRefresh(botTabsBefore, renamed, options?.executionHostId)
     // Forced-local scans cannot prove runtime absence; fetch still purges local host rows, while space entries await local-only rescan.
     if (
       options?.forceLocalOwner &&

@@ -155,7 +155,7 @@ describe('Mobile Home chat tab mark', () => {
       'codex'
     )
 
-    expect(summary.title).toBe('Home')
+    expect(summary.title).toBe('main')
     expect(summary.botAvatar).toEqual({ kind: 'mascot', id: 'A1', color: '#3b82f6' })
 
     const root = renderMark(summary)

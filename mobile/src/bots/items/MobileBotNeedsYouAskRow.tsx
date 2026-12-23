@@ -30,7 +30,7 @@ const NEED_GLYPH = { size: 17, strokeWidth: 2.1 } as const
 /** The row's title: Home Chat as the Chats tab names it, else the chat's, worker's or item's own. */
 function askRowTitle(ask: PhoneAsk, t: Translate): string {
   return ask.open && 'chat' in ask.open && ask.open.chat.origin === 'home'
-    ? t('bots.chats.home', 'Home Chat')
+    ? t('bots.chats.home', 'main')
     : ask.title
 }
 

@@ -89,7 +89,7 @@ export function botRowLimit(
     return null
   }
   return {
-    place: stop.sessionId === chatSessionId ? t('bots.chats.home', 'Home Chat') : stop.name,
+    place: stop.sessionId === chatSessionId ? t('bots.chats.home', 'main') : stop.name,
     stop
   }
 }

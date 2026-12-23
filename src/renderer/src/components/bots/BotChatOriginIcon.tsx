@@ -29,12 +29,12 @@ type ChatKind = Pick<BotChatTreeChat, 'origin' | 'homeOf'>
 function useChatKindLabel({ origin, homeOf }: ChatKind): string {
   const t = useTranslate()
   if (homeOf) {
-    return t('bots.chats.personHome', '{{name}}’s Home', { name: homeOf })
+    return t('bots.chats.personHome', '{{name}}’s main', { name: homeOf })
   }
   const kind = knownOrigin(origin)
   switch (kind) {
     case 'home':
-      return t('bots.chats.home', 'Home Chat')
+      return t('bots.chats.home', 'main')
     case 'slack':
       return t('bots.chats.kindSlack', 'Slack thread')
     case 'linear':

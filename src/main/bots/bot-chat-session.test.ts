@@ -260,7 +260,7 @@ describe('a Home Chat for each person', () => {
     }
   }
 
-  it('resets only that person’s Home, leaving the owner’s and other teammates’ pointers as they were', async () => {
+  it('resets only that person’s main, leaving the owner’s and other teammates’ pointers as they were', async () => {
     const { chats, created, showTab, bot } = await setup()
     const before = JSON.stringify({ owner: bot().chatSessionId, bo: botHome(bot(), BO) })
     const next = await chats.reset('bot-1', ALICE)
@@ -272,8 +272,8 @@ describe('a Home Chat for each person', () => {
     expect(showTab).not.toHaveBeenCalled()
     // The new Home is stored unnamed and read as hers; the one it replaced is an ordinary chat.
     expect(raw(next)?.conversationName).toBeUndefined()
-    expect(rig!.store.getConversation(next)?.conversationName).toBe('Alice’s Home')
-    expect(rig!.store.getConversation(ALICE_HOME)?.conversationName).not.toBe('Alice’s Home')
+    expect(rig!.store.getConversation(next)?.conversationName).toBe('Alice’s main')
+    expect(rig!.store.getConversation(ALICE_HOME)?.conversationName).not.toBe('Alice’s main')
   })
 
   // The record as stored, not as reads title it.
@@ -396,10 +396,10 @@ describe('a Home Chat for each person', () => {
     const { bot, bots } = await setup('alice@example.com’s Home')
     await unnamed(bots)
     // Searching "alice" finds no unnamed teammate's Home: it is named by no email.
-    expect(await shown(bot)).toEqual({ ...everywhere('Teammate’s Home'), search: undefined })
+    expect(await shown(bot)).toEqual({ ...everywhere('Teammate’s main'), search: undefined })
     const stored = raw(ALICE_HOME)
     await nameArrives(bots, 'Alice Lee')
-    expect(await shown(bot)).toEqual(everywhere('Alice Lee’s Home'))
+    expect(await shown(bot)).toEqual(everywhere('Alice Lee’s main'))
     // The same stored row, untouched: nothing was written, so a quit mid-update loses nothing.
     expect(raw(ALICE_HOME)).toBe(stored)
   })
@@ -429,31 +429,31 @@ describe('a Home Chat for each person', () => {
     }
 
     const unnamedSection = recentSection()
-    expect(unnamedSection?.text).toContain('Teammate’s Home')
+    expect(unnamedSection?.text).toContain('Teammate’s main')
     expect(unnamedSection?.text).not.toContain('alice@example.com')
 
     await nameArrives(bots, 'Alice Lee')
     const namedSection = recentSection()
-    expect(namedSection?.text).toContain('Alice Lee’s Home')
+    expect(namedSection?.text).toContain('Alice Lee’s main')
     expect(namedSection?.text).not.toContain('alice@example.com')
   })
 
   it('shows a rename from Alice to Alice Lee everywhere, with the chat host closed or open', async () => {
     const { bot, bots, host, retitled } = await setup()
-    expect(await shown(bot)).toEqual(everywhere('Alice’s Home'))
+    expect(await shown(bot)).toEqual(everywhere('Alice’s main'))
     // Closed: nothing to tell; the next read, cached tree included, is already right.
     await nameArrives(bots, 'Alice Lee')
-    expect(await shown(bot)).toEqual(everywhere('Alice Lee’s Home'))
+    expect(await shown(bot)).toEqual(everywhere('Alice Lee’s main'))
     // Open: what holds the title in memory hears of it, from the one share-names signal.
     setStructuredAgentSessionHost(host)
     const published = vi.spyOn(host, 'publishConversationName').mockImplementation(() => {})
     await nameArrives(bots, 'Alice Kim')
     expect(published).toHaveBeenCalledWith(ALICE_HOME)
     expect(retitled).toHaveBeenCalledWith('folder:home', ALICE_HOME)
-    expect(await shown(bot)).toEqual(everywhere('Alice Kim’s Home'))
+    expect(await shown(bot)).toEqual(everywhere('Alice Kim’s main'))
     // Bot Items' chat title reads the installed host's records.
     expect(readAgentSessionRecordStore()?.getRecord(ALICE_HOME)?.conversationName).toBe(
-      'Alice Kim’s Home'
+      'Alice Kim’s main'
     )
     expect(raw(ALICE_HOME)?.conversationName).toBeUndefined()
   })
@@ -462,18 +462,18 @@ describe('a Home Chat for each person', () => {
     const { bot, host, retitled, load } = await setup(null, false)
     setStructuredAgentSessionHost(host)
     const published = vi.spyOn(host, 'publishConversationName').mockImplementation(() => {})
-    expect(rig!.store.getConversation(ALICE_HOME)?.conversationName).not.toBe('Alice’s Home')
+    expect(rig!.store.getConversation(ALICE_HOME)?.conversationName).not.toBe('Alice’s main')
     load()
     expect(published).toHaveBeenCalledWith(ALICE_HOME)
     expect(retitled).toHaveBeenCalledWith('folder:home', ALICE_HOME)
-    expect(await shown(bot)).toEqual(everywhere('Alice’s Home'))
+    expect(await shown(bot)).toEqual(everywhere('Alice’s main'))
   })
 
   it.each(['removed', 'declined'] as const)(
     'drops the title everywhere once the share is %s, telling an open host',
     async (end) => {
       const { bot, bots, host, retitled, remove } = await setup()
-      expect(await shown(bot)).toEqual(everywhere('Alice’s Home'))
+      expect(await shown(bot)).toEqual(everywhere('Alice’s main'))
       setStructuredAgentSessionHost(host)
       const published = vi.spyOn(host, 'publishConversationName').mockImplementation(() => {})
       if (end === 'removed') {
@@ -499,7 +499,7 @@ describe('a Home Chat for each person', () => {
       const after = await shown(bot)
       expect(after.record).toBeUndefined()
       expect(after.feed ?? null).toBeNull()
-      expect(after.tree).not.toBe('Alice’s Home')
+      expect(after.tree).not.toBe('Alice’s main')
     }
   )
 
@@ -521,11 +521,11 @@ describe('a Home Chat for each person', () => {
     const { chats, bots } = await setup('alice@example.com’s Home')
     await nameArrives(bots, 'Alice Lee')
     const next = await chats.reset('bot-1', ALICE)
-    expect(rig!.store.getConversation(next)?.conversationName).toBe('Alice Lee’s Home')
+    expect(rig!.store.getConversation(next)?.conversationName).toBe('Alice Lee’s main')
     expect(raw(ALICE_HOME)?.conversationName).toBeUndefined()
   })
 
-  it('opens a teammate’s Home as it is, with no tab shown, and the owner’s with its tab', async () => {
+  it('opens a teammate’s main as it is, with no tab shown, and the owner’s with its tab', async () => {
     const { chats, showTab } = await setup()
     expect(await chats.ensure('bot-1', ALICE)).toBe(ALICE_HOME)
     expect(await chats.withChat('bot-1', ALICE, (sessionId) => sessionId)).toBe(ALICE_HOME)
@@ -703,7 +703,7 @@ describe('whose Home New Home Chat resets', () => {
   it('the agent resets the Home it runs in, by /clear root, and refuses from any other chat', () => {
     expect(of({ caller: 'alice-home-2', callerBot: bot })).toEqual(ALICE)
     expect(of({ caller: 'owner-home', callerBot: bot })).toBe('owner')
-    expect(() => of({ caller: 'alice-side', callerBot: bot })).toThrow('own Home Chat')
+    expect(() => of({ caller: 'alice-side', callerBot: bot })).toThrow('own main')
     expect(of({})).toBe('owner')
   })
 })

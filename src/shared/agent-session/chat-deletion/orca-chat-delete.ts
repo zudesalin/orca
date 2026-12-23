@@ -32,7 +32,7 @@ export function orcaChatDeleteRefusalText(
     return t('chats.delete.groupRoom', "A group room's chat can't be deleted")
   }
   if (reason === 'home') {
-    return t('chats.delete.home', "A managed agent's Home Chat can't be deleted")
+    return t('chats.delete.home', "A managed agent's main can't be deleted")
   }
   // A reason from a newer host falls back to the plain failure.
   return reason === 'workers'

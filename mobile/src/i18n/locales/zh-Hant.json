@@ -467,7 +467,7 @@
     "hostStatus": {
       "continuedOutside": "已在此聊天外繼續對話。",
       "continuedOutsideRewound": "已在此聊天外繼續對話。上方較早的回覆已不在此對話的歷史記錄中。",
-      "continuedInNewHome": "已在新的主聊天中繼續對話。",
+      "continuedInNewHome": "已在新的 main 中繼續對話。",
       "antigravityOutdated": "你的 Antigravity CLI 版本低於 1.5.15。當此對話進入閒置狀態時，背景子代理程式可能會被停止；已完成的背景命令可能要在你傳送下一則訊息後才會顯示。請執行「agy update」，然後開始新的對話。",
       "antigravityUpdated": "Antigravity CLI 已更新。開始新對話即可使用新版本。",
       "historyItemTooLarge": "聊天的這一部分過大，無法顯示。",
@@ -7444,11 +7444,11 @@
       "tidyEveryWeekLine": "每 7 天 {{time}} 之後"
     },
     "newHomeChat": {
-      "action": "新的主聊天",
+      "action": "新的 main",
       "hint": "重新開始",
-      "title": "要開始新的主聊天嗎？",
+      "title": "要開始新的 main 嗎？",
       "description": "{{name}} 會保留靈魂和記憶，但不會保留這段對話。",
-      "sheetLabel": "主聊天"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "與 {{name}} 的旁聊",
     "newAgentChat": "新的 {{agent}} 聊天",
@@ -8148,7 +8148,7 @@
         "waiting": "等待中"
       },
       "needYouCount_other": "{{count}} 個項目需要你",
-      "homeChat": "主聊天",
+      "homeChat": "main",
       "chatFallback": "聊天",
       "filter": {
         "needsYou": "只看需要你",
@@ -8294,7 +8294,7 @@
         "allClear": "暫無需要你的項目",
         "filtered": "沒有符合的項目。",
         "work": "{{bot}} 的任務和問題會顯示在這裡。",
-        "openHome": "開啟主聊天"
+        "openHome": "開啟 main"
       },
       "toast": {
         "markedDone": "已將 {{title}} 標為完成",
@@ -8474,7 +8474,7 @@
       "whatTheyCanDoMany": "他們可以做什麼"
     },
     "tabs": {
-      "homeTitle": "主聊天"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "每 4 小時一次，上午 8 點至晚上 8 點",
@@ -8755,10 +8755,10 @@
       "title": "要將 {{name}} 切換到 {{agent}} 嗎？",
       "action": "切換到 {{agent}}",
       "changesHeading": "變更內容",
-      "homeChatContinuesOn": "主聊天將繼續使用 {{agent}}",
+      "homeChatContinuesOn": "main 將繼續使用 {{agent}}",
       "newChatsUse": "新聊天和自動化將使用 {{agent}}",
       "staysSameHeading": "保持不變",
-      "keptItems": "主聊天紀錄、記憶、技能和工具",
+      "keptItems": "main 紀錄、記憶、技能和工具",
       "otherChatsKeep": "其他聊天保留各自原有的代理程式"
     },
     "tools": {
@@ -9096,7 +9096,7 @@
       "fromClosedChat": "來自已關閉的聊天",
       "automationTerminal": "自動化執行 · 終端機",
       "untitledWorker": "工作者",
-      "home": "主聊天",
+      "home": "main",
       "untitled": "新聊天",
       "fold": "收合 {{name}}",
       "unfold": "展開 {{name}}",
@@ -9969,7 +9969,7 @@
       "action": "刪除",
       "failed": "無法刪除聊天",
       "groupRoom": "無法刪除群組聊天室的聊天",
-      "home": "無法刪除受管代理程式的主聊天",
+      "home": "無法刪除受管代理程式的 main",
       "workerOwed": "仍有編排工作在等待此聊天"
     }
   },

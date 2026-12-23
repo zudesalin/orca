@@ -192,7 +192,7 @@ export class BotItemsHost {
     title: string | null
   ): BotItemSource {
     if (isHomeChat(bot, chatId, root)) {
-      return { kind: 'home', title: 'Home Chat' }
+      return { kind: 'home', title: 'main' }
     }
     const thread = this.deps.threadChats().find((entry) => root(entry.sessionId) === chatId)
     if (thread) {

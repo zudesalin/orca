@@ -467,7 +467,7 @@
     "hostStatus": {
       "continuedOutside": "このチャットの外で続けられました。",
       "continuedOutsideRewound": "このチャットの外で続けられました。上の以前の返信は、この会話の履歴にはもうありません。",
-      "continuedInNewHome": "新しいホームチャットで続けられました。",
+      "continuedInNewHome": "新しいmainで続けられました。",
       "antigravityOutdated": "Antigravity CLI が 1.5.15 より古いため、このチャットがアイドル状態になるとバックグラウンドのサブ Agentが停止される可能性があり、終了したバックグラウンドコマンドは次のメッセージを送るまで表示されないことがあります。\"agy update\" を実行してから、新規チャットを開始してください。",
       "antigravityUpdated": "Antigravity CLI を更新しました。新しいバージョンを使うには新規チャットを開始してください。",
       "historyItemTooLarge": "チャットのこの部分は大きすぎるため表示できません。",
@@ -7439,11 +7439,11 @@
       "tidyEveryWeekLine": "7 日ごと {{time}} 以降"
     },
     "newHomeChat": {
-      "action": "新規ホームチャット",
+      "action": "新規main",
       "hint": "新しく始まります",
-      "title": "新規ホームチャットを開始しますか？",
+      "title": "新規mainを開始しますか？",
       "description": "{{name}} はソウルとメモリーを保持しますが、この会話は保持しません。",
-      "sheetLabel": "ホームチャット"
+      "sheetLabel": "main"
     },
     "sideChatsWith": "{{name}} とのサイドチャット",
     "newAgentChat": "新規 {{agent}} チャット",
@@ -8109,7 +8109,7 @@
         "canceled": "キャンセル済み"
       },
       "needYouCount_other": "{{count}} 件の項目が対応待ち",
-      "homeChat": "ホームチャット",
+      "homeChat": "main",
       "chatFallback": "チャット",
       "filter": {
         "needsYou": "対応が必要なもののみ",
@@ -8300,7 +8300,7 @@
         "allClear": "対応が必要な項目はありません",
         "filtered": "一致する項目はありません。",
         "work": "{{bot}} のタスクや質問がここに表示されます。",
-        "openHome": "ホームチャットを開く"
+        "openHome": "mainを開く"
       },
       "toast": {
         "markedDone": "{{title}} を完了にしました",
@@ -8670,10 +8670,10 @@
       "title": "{{name}} を {{agent}} に切り替えますか？",
       "action": "{{agent}} に切り替える",
       "changesHeading": "変更される内容",
-      "homeChatContinuesOn": "ホームチャットは {{agent}} で続行されます",
+      "homeChatContinuesOn": "mainは {{agent}} で続行されます",
       "newChatsUse": "新しいチャットと自動化は {{agent}} を使用します",
       "staysSameHeading": "変わらない内容",
-      "keptItems": "ホームチャットの履歴、メモリ、スキル、ツール",
+      "keptItems": "mainの履歴、メモリ、スキル、ツール",
       "otherChatsKeep": "他のチャットは現在の Agent のまま維持されます"
     },
     "tools": {
@@ -8904,7 +8904,7 @@
       "fromClosedChat": "閉じたチャットから",
       "automationTerminal": "オートメーションの実行 · ターミナル",
       "untitledWorker": "ワーカー",
-      "home": "ホームチャット",
+      "home": "main",
       "untitled": "新規チャット",
       "fold": "{{name}} を折りたたむ",
       "unfold": "{{name}} を展開",
@@ -9419,7 +9419,7 @@
       "mentionChatsLoadFailed": "チャットを読み込めませんでした"
     },
     "tabs": {
-      "homeTitle": "ホーム"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "8:00〜20:00 の 4 時間ごと",
@@ -9969,7 +9969,7 @@
       "action": "削除",
       "failed": "チャットを削除できませんでした",
       "groupRoom": "グループルームのチャットは削除できません",
-      "home": "管理対象の Agent の Home Chat は削除できません",
+      "home": "管理対象の Agent の main は削除できません",
       "workerOwed": "オーケストレーションがまだこのチャットを待っています"
     }
   },

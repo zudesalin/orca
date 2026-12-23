@@ -244,7 +244,7 @@ function mailableChats(
       }
     }),
     ...unlisted.map((row): NativeChatMentionChat => {
-      const title = row.home ? t('bots.chats.home', 'Home Chat') : row.title || untitled
+      const title = row.home ? t('bots.chats.home', 'main') : row.title || untitled
       const line = row.lastSaid ?? row.lastAsked ?? ''
       return {
         id: row.id,
@@ -290,7 +290,7 @@ function chatPick(
     }
   }
   const chat = row.home
-    ? t('bots.chats.home', 'Home Chat')
+    ? t('bots.chats.home', 'main')
     : row.title || t('bots.chats.untitled', 'New chat')
   const values = { name: bot.name, chat }
   if (row.self) {

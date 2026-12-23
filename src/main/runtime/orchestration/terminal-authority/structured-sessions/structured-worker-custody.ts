@@ -2,7 +2,10 @@
  * Only released ends addressability; pending/unknown releases still route. Reclaimable workers owe no work and may rest. */
 
 import type { AgentSessionConversationView } from '../../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
-import { buildOrchestrationTaskDisplayMetadata } from '../../../../../shared/orchestration/orchestration-task-display'
+import {
+  buildOrchestrationTaskDisplayMetadata,
+  orchestrationWorkerFallbackTitle
+} from '../../../../../shared/orchestration/orchestration-task-display'
 import { isOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { canonicalOrcaSessionId } from '../../addressing/session-lineage/canonical-orca-session-id'
 import type { RunningStructuredSession } from '../../addressing/session-lineage/structured-session-lineage'
@@ -209,7 +212,7 @@ export function structuredWorkerOpenTaskTitle(
   }
   const row: unknown = db.db
     .prepare(
-      `SELECT task.task_title, task.spec FROM dispatch_contexts dispatch
+      `SELECT task.id, task.task_title, task.spec FROM dispatch_contexts dispatch
         JOIN tasks task ON task.id = dispatch.task_id
         WHERE dispatch.process_incarnation = ? AND dispatch.status IN ('pending', 'dispatched')
         ORDER BY dispatch.rowid LIMIT 1`
@@ -217,6 +220,8 @@ export function structuredWorkerOpenTaskTitle(
     .get(incarnation)
   return typeof row === 'object' &&
     row !== null &&
+    'id' in row &&
+    typeof row.id === 'string' &&
     'task_title' in row &&
     (typeof row.task_title === 'string' || row.task_title === null) &&
     'spec' in row &&
@@ -224,7 +229,8 @@ export function structuredWorkerOpenTaskTitle(
     ? {
         title: buildOrchestrationTaskDisplayMetadata({
           taskTitle: row.task_title,
-          spec: row.spec
+          spec: row.spec,
+          fallbackTitle: orchestrationWorkerFallbackTitle(row.id)
         }).taskTitle
       }
     : null

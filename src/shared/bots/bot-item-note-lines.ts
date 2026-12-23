@@ -160,7 +160,7 @@ function chatName(chat: BotItemNoteChat | 'other-agent' | null, t: Translate): s
     return t('bots.items.chat.anotherAgent', 'Another agent')
   }
   return chat?.home
-    ? t('bots.items.homeChat', 'Home Chat')
+    ? t('bots.items.homeChat', 'main')
     : chat?.title || t('bots.items.chat.anotherChat', 'Another chat')
 }
 

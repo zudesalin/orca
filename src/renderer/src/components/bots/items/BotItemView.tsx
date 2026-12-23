@@ -200,7 +200,7 @@ export function BotItemBody({
   )
   const chat = botItemChatTarget(bot, item)
   const chatTitle = chat.isHome
-    ? t('bots.items.homeChat', 'Home Chat')
+    ? t('bots.items.homeChat', 'main')
     : (item.chat.title ?? t('bots.items.chatFallback', 'Chat'))
   const notes = useBotItemStatusNotes(
     (_items, to, note) =>

@@ -1,6 +1,9 @@
 // A worker a paired server runs as its own (worker-start --on): known here only by this Orca's
 // record of it, as worker-show reads it, never by a call there.
-import { buildOrchestrationTaskDisplayMetadata } from '../../shared/orchestration/orchestration-task-display'
+import {
+  buildOrchestrationTaskDisplayMetadata,
+  orchestrationWorkerFallbackTitle
+} from '../../shared/orchestration/orchestration-task-display'
 import type { OrchestrationSessionWorkerState } from '../../shared/orchestration-session-workers'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -83,7 +86,8 @@ function projectServerOwnedWorker(
   const display = buildOrchestrationTaskDisplayMetadata({
     spec: record.spec,
     taskTitle: record.task_title,
-    displayName: record.display_name
+    displayName: record.display_name,
+    fallbackTitle: orchestrationWorkerFallbackTitle(record.task_id)
   })
   return {
     dispatchId: record.dispatch_id,

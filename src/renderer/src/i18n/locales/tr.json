@@ -2411,9 +2411,9 @@
       "fileChangedOnDisk": "{{file}} diskte değişti.",
       "pictureCurrent": "Mevcut görsel",
       "agent": "Ajan",
-      "agentModelDescription": "Bot sohbetleri ve otomasyonlar için geçerlidir. Mevcut Ana sohbetler bir sonraki mesajda güncellenir.",
+      "agentModelDescription": "Bot sohbetleri ve otomasyonlar için geçerlidir. Mevcut mainler bir sonraki mesajda güncellenir.",
       "permissions": "İzinler",
-      "permissionsDescription": "Yeni sohbetlere ve mevcut Ana sohbetlere uygulanır.",
+      "permissionsDescription": "Yeni sohbetlere ve mevcut mainlere uygulanır.",
       "active": "Etkin",
       "memoryFact": "Hafıza",
       "cancel": "İptal",
@@ -2646,7 +2646,7 @@
       "queueFollowUps": "Bot çalışırken takip mesajlarını sıraya al",
       "queueFollowUpsDescription": "Botun işini bitirmesini bekleyin. Kapalıyken takip mesajlarını bir sonraki adımda okur. Slack etkilenmez.",
       "askAgentSwitch": "Bir botun ajanını değiştirmeden önce sor",
-      "askAgentSwitchDescription": "Ana sohbette ajanı değiştirmek, botun varsayılan ajanını da değiştirir."
+      "askAgentSwitchDescription": "main ajanı değiştirmek, botun varsayılan ajanını da değiştirir."
     },
     "automaticUpdates": {
       "title": "Güncelleme davranışı",
@@ -23388,7 +23388,7 @@
         "historyItemTooLarge": "Sohbetin bu bölümü gösterilemeyecek kadar büyüktü.",
         "continuedOutside": "Bu sohbetin dışında devam edildi.",
         "continuedOutsideRewound": "Bu sohbetin dışında devam edildi. Yukarıdaki önceki yanıtlar artık bu sohbetin geçmişinde yer almıyor.",
-        "continuedInNewHome": "Yeni bir ana sohbette devam edildi.",
+        "continuedInNewHome": "Yeni bir main devam edildi.",
         "stoppedBeforeStart": "Elle durduruldu",
         "dismiss": "Kapat",
         "copyError": "Hatayı kopyala",
@@ -31884,7 +31884,7 @@
         "confirmWhy": "Bota gönderilen gerekçe: “{{reason}}”. Hiçbir şey silinmez.",
         "reason": "{{count}} gündür etkinlik yok."
       },
-      "tab": "Ana sayfa",
+      "tab": "main",
       "readMoreClosedFailed": "Daha fazla kapalı öğe okunamadı",
       "cancel": {
         "confirmMany": "{{count}} öğeyi iptal et",
@@ -31899,7 +31899,7 @@
         "title": "Henüz öğe yok",
         "short": "Henüz öğe yok. {{bot}} bir iş üstlendiğinde burada görünür.",
         "person": "{{name}} kişisinden öğe yok.",
-        "openHome": "Ana sohbeti aç"
+        "openHome": "main aç"
       },
       "field": {
         "chat": "Sohbet",
@@ -31915,7 +31915,7 @@
         "remove": "{{name}} filtresini kaldır",
         "owner": "Sahip"
       },
-      "homeChat": "Ana sohbet",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} bir klasör",
         "fileOutside": "{{path}} bu botun klasöründe değil",
@@ -31957,7 +31957,7 @@
         "confirm": "Bekliyor olarak işaretle",
         "title": "Bu öğe neyi bekliyor?"
       },
-      "chatDeletedFallback": "Orijinal sohbet silindi. Ana Sohbet açılır.",
+      "chatDeletedFallback": "Orijinal sohbet silindi. main açılır.",
       "assignee": {
         "you": "Siz",
         "pick": "Atanan: {{name}}",
@@ -31971,7 +31971,7 @@
       "signIn": "Oturum açmanız gerekiyor",
       "access": "Erişim istedi",
       "review": "İncele",
-      "openHome": "{{name}} için Home bölümünü aç",
+      "openHome": "{{name}} için main bölümünü aç",
       "needsYouHeading_one": "1 konu sizi bekliyor",
       "needsYouHeading_other": "Sizi bekleyen {{count}} konu",
       "moreAsks_one": "+{{count}} istek daha",
@@ -31980,12 +31980,12 @@
       "itemsNeedYou_other": "Sizin için işaretlediği {{count}} öğe"
     },
     "chats": {
-      "home": "Home Chat",
+      "home": "main",
       "untitled": "Yeni sohbet",
       "loading": "Sohbetler yükleniyor…",
       "readFailed": "Bu botun sohbetleri okunamadı.",
       "searchRetry": "Tekrar dene",
-      "personHome": "Home ({{name}})",
+      "personHome": "main ({{name}})",
       "replying": "Yanıtlanıyor…",
       "replyingState": "Yanıtlıyor",
       "kindSlack": "Slack konuşma dizisi",
@@ -32609,7 +32609,7 @@
       "project": "Proje",
       "standaloneBot": "Yok (bağımsız)",
       "secretGrantDetail": "Bot sahibinin onayladığı çalıştırmalarda bu botun bu proje gizli bilgisini kullanmasına izin verin.",
-      "backToItems": "Ana sayfaya dön",
+      "backToItems": "main sayfasına dön",
       "itemsStale": {
         "days": "{{days}} gün",
         "never": "Hiçbir zaman",
@@ -33645,7 +33645,7 @@
     "newChatWithAgent": "{{name}} ile yeni sohbet · {{agent}}",
     "agentSwitch": {
       "title": "{{name}}, {{agent}} ajanına geçirilsin mi?",
-      "description": "{{name}} botunun ana sohbeti {{agent}} ile baştan başlar. Mevcut sohbet geçmişte saklanır.",
+      "description": "{{name}} botunun main {{agent}} ile baştan başlar. Mevcut sohbet geçmişte saklanır.",
       "kept": "Korunanlar: ruh, bellek, otomasyonlar, bağlayıcılar",
       "notKept": "Korunmayan: mevcut konuşma",
       "threads": "Orca’da zaten bir sohbeti olan Slack yazışmaları aynı ajanı kullanmaya devam eder",
@@ -34175,7 +34175,8 @@
       "moveNote": "Bu çalışma alanı artık {{owner}} botunda. Devretmek, onu ajanlarıyla birlikte {{bot}} botuna taşır.",
       "moveTo": "{{bot}} botuna taşı",
       "handOver": "Devret",
-      "menu": "Bota devret…"
+      "menu": "Bota devret…",
+      "workerAction": "{{name}} öğesini bir bota devret"
     },
     "settingsPage": {
       "paused": "Duraklatıldı",
@@ -34199,12 +34200,12 @@
       "serverReconnect": "Yeniden bağlan"
     },
     "tabs": {
-      "homeDetail": "Ana sohbet: Botun temel sohbetidir. Belleği, otomasyonları ve başkalarından gelen istekler burada yer alır.",
+      "homeDetail": "main: Botun temel sohbetidir. Belleği, otomasyonları ve başkalarından gelen istekler burada yer alır.",
       "sideDetail": "Yan sohbet: Bu botla ayrı bir konuyu konuşabileceğiniz sohbet.",
-      "teammateHomeDetail": "Ana sohbet: Bu ajanla temel sohbetiniz. İstekleriniz ve ajanın size verdiği yanıtlar burada yer alır.",
-      "personHomeDetail": "Home ({{name}}): Bu ajanla kişinin temel sohbeti.",
+      "teammateHomeDetail": "main: Bu ajanla temel sohbetiniz. İstekleriniz ve ajanın size verdiği yanıtlar burada yer alır.",
+      "personHomeDetail": "main ({{name}}): Bu ajanla kişinin temel sohbeti.",
       "homeBanner": "{{name}} sayfasını aç",
-      "homeTitle": "Ana sayfa"
+      "homeTitle": "main"
     },
     "search": {
       "open": "Bots’ta ara",
@@ -34878,7 +34879,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "Yalnızca bu sohbet",
-      "defaultStays": "{{name}} için varsayılan ajan {{agent}} olarak kalır. Değiştirmek için Ana sohbette geçiş yapın."
+      "defaultStays": "{{name}} için varsayılan ajan {{agent}} olarak kalır. Değiştirmek için main geçiş yapın."
     }
   },
   "plugins": {
@@ -35313,7 +35314,7 @@
       "action": "Sil",
       "groupRoom": "Grup odasının sohbeti silinemez",
       "workerOwed": "Bir orkestrasyon hâlâ bu sohbeti bekliyor",
-      "home": "Yönetilen bir ajanın ana sohbeti silinemez"
+      "home": "Yönetilen bir ajanın main silinemez"
     }
   },
   "activityBar": {

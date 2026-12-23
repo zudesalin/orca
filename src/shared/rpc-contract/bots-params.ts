@@ -152,8 +152,8 @@ export const BotSessionStart = lazyZodSchema(() =>
   })
 )
 
-/** The owner handed the bot a workspace, already moved under its home: Orca tells the bot in its Home
- *  (a bot just made for it) or in a new chat. */
+/** The owner handed the bot a workspace, already moved under its home: Orca tells the bot in its
+ *  Home chat. `chat` stays for older clients; the host always uses Home and ignores it. */
 export const BotTakeOverParams = lazyZodSchema(() =>
   BotChat.extend({
     chat: z.enum(['home', 'new']),

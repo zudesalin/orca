@@ -378,9 +378,9 @@ export function useMobileSessionBot(
     const homeChatHint = t('bots.newHomeChat.hint', 'starts fresh')
     botNewTabActions = {
       homeChat: {
-        label: t('bots.newHomeChat.sheetLabel', 'Home chat'),
+        label: t('bots.newHomeChat.sheetLabel', 'main'),
         status: homeChatHint,
-        accessibilityLabel: `${t('bots.newHomeChat.action', 'New Home Chat')}, ${homeChatHint}`,
+        accessibilityLabel: `${t('bots.newHomeChat.action', 'New main')}, ${homeChatHint}`,
         renderIcon: () => <MobileBotAvatar avatar={routeBot.avatar} size={16} />,
         onPress: () => setConfirmingHomeChat(true)
       },

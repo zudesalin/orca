@@ -326,7 +326,7 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
     ).toBe(false)
   })
 
-  it('moves the workspace to the picked bot and opens its new chat with the saved context', async () => {
+  it('moves the workspace to the picked bot and delivers the saved context to its Home chat', async () => {
     const onOpenChange = vi.fn()
     const onStarted = vi.fn()
     renderDialog({ onOpenChange, onStarted })
@@ -340,7 +340,7 @@ describe('AgentSessionContinuationDialog bot hand-off', () => {
     const [bot, options] = mocks.takeOverWorkspace.mock.calls[0]!
     expect(bot.id).toBe('bot-reviewer')
     expect(options).toEqual({
-      chat: 'new',
+      chat: 'home',
       takeOver: {
         workspace: { id: worktree.id, name: 'fix-login', project: 'orca' },
         agents: ['Claude', 'Codex'],

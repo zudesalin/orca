@@ -100,7 +100,7 @@ export function NativeChatHarnessSwitchedRow({
     thisChatOnly && botScope
       ? t(
           'bots.chatAgentSwitch.defaultStays',
-          '{{name}}’s default stays {{agent}}. Switch in Home Chat to change it.',
+          '{{name}}’s default stays {{agent}}. Switch in main to change it.',
           { name: botScope.botName, agent: structuredAgentLabel(botScope.defaultAgent) }
         )
       : null

@@ -150,7 +150,7 @@ it('finds every chat for a teammate’s search, with Homes named as their tree n
   const search = async (deviceId: string) =>
     Object.fromEntries(
       Found.parse(
-        await r.call(deviceId, 'bots.chats.search', { botId: TEAMMATE.botId, query: 'Home' })
+        await r.call(deviceId, 'bots.chats.search', { botId: TEAMMATE.botId, query: 'main' })
       ).chats.map((chat) => [chat.chatId, chat.title])
     )
   // Each reader's own Home is their Home Chat, the owner's by the owner's name to a teammate; one

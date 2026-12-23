@@ -92,7 +92,7 @@ export const BOT_HANDLERS: Record<string, CommandHandler> = {
       ...callerChat(),
       ...(botId ? { botId } : {})
     })
-    printResult(result, json, () => 'Started a new Home Chat. The old one stays in history.')
+    printResult(result, json, () => 'Started a new main. The old one stays in history.')
   },
   'bot memory forget': async ({ flags, client, json }) => {
     const fact = getOptionalStringFlag(flags, 'fact')

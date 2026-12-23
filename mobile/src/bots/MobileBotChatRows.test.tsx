@@ -96,7 +96,7 @@ const HOME_WORKTREE: Worktree = {
 function makeHomeChat(runningCount: number, waitingCount = 0): BotChatTreeChat {
   return {
     chatId: 'chat-home',
-    title: 'Home Chat',
+    title: 'main',
     origin: 'home',
     live: 'idle',
     lastActiveAt: 1_700_000_000_000,
@@ -176,7 +176,7 @@ describe('MobileBotChatRow', () => {
     vi.clearAllMocks()
   })
 
-  it('unfolds running sessions without opening Home Chat when tapping the "N running" summary', () => {
+  it('unfolds running sessions without opening the main chat when tapping the "N running" summary', () => {
     const onOpen = vi.fn()
     const facts: MobileBotChatRowFacts = {
       hostKey: 'host-1',
@@ -205,8 +205,8 @@ describe('MobileBotChatRow', () => {
     expect(setBotChatFold).toHaveBeenCalledWith('host-1', 'bot-1', 'chat-home', 'open')
     expect(onOpen).not.toHaveBeenCalled()
 
-    // Tapping the Home Chat title still opens Home Chat without toggling the fold.
-    const titlePressable = pressableAncestor(findTextNode(renderer, 'Home Chat'))
+    // Tapping the main chat title still opens main without toggling the fold.
+    const titlePressable = pressableAncestor(findTextNode(renderer, 'main'))
     expect(titlePressable).not.toBeNull()
     expect(titlePressable).not.toBe(summaryPressable)
 
@@ -272,7 +272,7 @@ describe('MobileBotChatRow', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('reveals waiting-on-user workers first once tapping "1 needs you · 1 running" unfolds Home Chat', () => {
+  it('reveals waiting-on-user workers first once tapping "1 needs you · 1 running" unfolds the main chat', () => {
     const onOpen = vi.fn()
     const homeChat = makeHomeChat(1, 1)
     const workerRow = (worktreeId: string, displayName: string): Worktree => ({

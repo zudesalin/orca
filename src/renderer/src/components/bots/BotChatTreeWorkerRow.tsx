@@ -15,6 +15,9 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { useBotsEnabled } from '@/lib/bot-catalog'
+import { openWorkerHandToBot } from './hand-to-bot/hand-to-bot-open'
+import { projectGroupIdFromRepoId } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { openBotAutomation } from './bot-automation-open'
 import { useBotHostLabel } from './use-bot-host-label'
 import { WorkerActivityRow } from './WorkerActivityRow'
@@ -175,9 +178,11 @@ export function BotChatTreeWorkerRow({
   const parsedHost = parseExecutionHostId(worker.hostId)
   const hostId = parsedHost?.kind === 'runtime' ? parsedHost.id : undefined
   const host = useBotHostLabel(hostId ?? LOCAL_EXECUTION_HOST_ID)
-  const worktreeBranch = useAppStore((state) =>
-    worker.worktreeId ? (findWorktreeById(state, worker.worktreeId)?.branch ?? null) : null
+  const botsEnabled = useBotsEnabled()
+  const handoffWorktree = useAppStore((state) =>
+    worker.worktreeId ? (findWorktreeById(state, worker.worktreeId) ?? null) : null
   )
+  const worktreeBranch = handoffWorktree?.branch ?? null
   // The chat, a note or host comes first, so it survives truncation.
   const line2 = [
     showChat ? chat : null,
@@ -200,6 +205,23 @@ export function BotChatTreeWorkerRow({
         }
       : openWorker
   const running = botChatTreeWorkerRunning(worker)
+  const onHandToBot =
+    botsEnabled &&
+    handoffWorktree &&
+    dispatchId &&
+    projectGroupIdFromRepoId(handoffWorktree.repoId) === null
+      ? () =>
+          openWorkerHandToBot(handoffWorktree, {
+            dispatchId,
+            title: worker.title,
+            state: worker.state,
+            ...(worker.agent ? { agent: worker.agent } : {}),
+            ...((worker.branch ?? worktreeBranch)
+              ? { branch: worker.branch ?? worktreeBranch ?? undefined }
+              : {}),
+            ...(worker.summary ? { summary: worker.summary } : {})
+          })
+      : undefined
   return (
     <WorkerActivityRow
       dispatchId={dispatchId ?? ''}
@@ -212,6 +234,7 @@ export function BotChatTreeWorkerRow({
       worker={null}
       canStop={running && Boolean(dispatchId)}
       target={botTarget(bot)}
+      onHandToBot={onHandToBot}
       agent={worker.agent}
       summary={worker.summary}
       nested={{ settled: !running }}

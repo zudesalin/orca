@@ -251,11 +251,9 @@ function AgentSwitchDetails({ agent }: { agent: BotAgent }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
   const label = botAgentLabel(agent)
-  const [before, after] = t(
-    'bots.agentSwitch.homeChatContinuesOn',
-    'Home Chat continues on {{agent}}',
-    { agent: AGENT_SLOT }
-  ).split(AGENT_SLOT)
+  const [before, after] = t('bots.agentSwitch.homeChatContinuesOn', 'main continues on {{agent}}', {
+    agent: AGENT_SLOT
+  }).split(AGENT_SLOT)
   const bullet = (content: ReactNode) => (
     <View style={styles.item}>
       <View style={styles.dot} />
@@ -285,7 +283,7 @@ function AgentSwitchDetails({ agent }: { agent: BotAgent }) {
       </View>
       <View>
         <Text style={styles.label}>{t('bots.agentSwitch.staysSameHeading', 'Stays the same')}</Text>
-        {bullet(t('bots.agentSwitch.keptItems', 'Home Chat history, memory, skills and tools'))}
+        {bullet(t('bots.agentSwitch.keptItems', 'main history, memory, skills and tools'))}
         {bullet(t('bots.agentSwitch.otherChatsKeep', 'Other chats keep their agent'))}
       </View>
     </View>

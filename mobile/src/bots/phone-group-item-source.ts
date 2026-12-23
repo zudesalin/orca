@@ -112,7 +112,7 @@ export function useMobileGroupSources(
       return { itemSourceOf: empty, askSourceOf: empty }
     }
     const labels = {
-      home: t('bots.items.homeChat', 'Home Chat'),
+      home: t('bots.items.homeChat', 'main'),
       chatFallback: t('bots.items.chatFallback', 'Chat'),
       botSettings: t('bots.groups.items.sourceBotSettings', 'Bot settings')
     }

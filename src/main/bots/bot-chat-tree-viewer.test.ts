@@ -55,9 +55,9 @@ function trees(aliceHomeMade: boolean, page = false) {
   const chats = [
     chat('owner-home', { origin: 'home', title: HOME_CHAT_TITLE, whoseHome: 'owner' }),
     ...(aliceHomeMade
-      ? [chat('alice-home', { title: 'Alice’s Home', whoseHome: { accountId: ALICE } })]
+      ? [chat('alice-home', { title: 'Alice’s main', whoseHome: { accountId: ALICE } })]
       : []),
-    chat('alice2-home', { title: 'Alice’s Home', whoseHome: { accountId: ALICE_TOO } }),
+    chat('alice2-home', { title: 'Alice’s main', whoseHome: { accountId: ALICE_TOO } }),
     chat('alice-side', { closed: true }),
     chat('owner-side')
   ]
@@ -120,7 +120,7 @@ describe.each([true, false])('chats tree per viewer (Alice’s Home made: %s)', 
     expect(alice.chats.find((entry) => entry.chatId === 'owner-home')).toMatchObject({
       origin: 'side',
       homeOf: 'Jin',
-      title: 'Jin’s Home'
+      title: 'Jin’s main'
     })
     expect(alice.workspaceChats).toMatchObject({
       'wt-alice': home.chatId,
@@ -145,7 +145,7 @@ describe.each([true, false])('chats tree per viewer (Alice’s Home made: %s)', 
     const aliceRow = owner.chats.find((entry) =>
       entry.running.some((w) => w.key === 'worker:d-alice')
     )
-    expect(aliceRow).toMatchObject({ homeOf: 'Alice', title: 'Alice’s Home', origin: 'side' })
+    expect(aliceRow).toMatchObject({ homeOf: 'Alice', title: 'Alice’s main', origin: 'side' })
   })
 
   it('a page read adds no row', () => {
@@ -177,7 +177,7 @@ describe('a teammate’s chats on their own sidebar', () => {
     // As the host builds it: the chats Alice started have no tab there; the owner's has one.
     const chats = [
       chat('owner-home', { origin: 'home', title: HOME_CHAT_TITLE, whoseHome: 'owner', tab: true }),
-      chat('alice-home', { title: 'Alice’s Home', whoseHome: { accountId: ALICE }, tab: false }),
+      chat('alice-home', { title: 'Alice’s main', whoseHome: { accountId: ALICE }, tab: false }),
       chat('alice-new', { tab: false })
     ]
     const host = buildBotChatTree({
@@ -218,7 +218,7 @@ describe.each([true, false])('the owner’s Home not made yet (Alice’s made: %
   function unmadeOwnerHome(ownerWork: boolean) {
     const chats = [
       ...(made
-        ? [chat('alice-home', { title: 'Alice’s Home', whoseHome: { accountId: ALICE } })]
+        ? [chat('alice-home', { title: 'Alice’s main', whoseHome: { accountId: ALICE } })]
         : []),
       chat('alice-side', { closed: true })
     ]
@@ -263,7 +263,7 @@ describe.each([true, false])('the owner’s Home not made yet (Alice’s made: %
         expect(alice.workspaceChats['wt-handed']).toBeUndefined()
         continue
       }
-      expect(owners).toMatchObject({ origin: 'side', homeOf: 'Jin', title: 'Jin’s Home' })
+      expect(owners).toMatchObject({ origin: 'side', homeOf: 'Jin', title: 'Jin’s main' })
       expect(alice.workspaceChats['wt-handed']).toBe(OWNER_UNMADE_HOME_ID)
     }
   })

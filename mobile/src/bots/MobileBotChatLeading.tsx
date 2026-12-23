@@ -111,7 +111,7 @@ export function useMobileBotChatLabel(chat: LeadingChat, title: string): string 
   const t = useMobileTranslation()
   const kind =
     chat.origin === 'home'
-      ? t('bots.chats.home', 'Home Chat')
+      ? t('bots.chats.home', 'main')
       : chat.origin === 'slack'
         ? t('bots.chats.kindSlack', 'Slack thread')
         : chat.origin === 'linear'

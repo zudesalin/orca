@@ -101,7 +101,7 @@ export function BotHoverDetails({
   const completed = unread && !down && !bot.paused && liveStatus === 'active' && working === 0
   const homeLabel = windowKey
     ? t('sidebar.windowMenu.showWindow', 'Show Window')
-    : t('bots.hover.openHome', 'Open {{name}}’s Home', { name: bot.name })
+    : t('bots.hover.openHome', 'Open {{name}}’s main', { name: bot.name })
   const state = down
     ? botHostDownText(t, down)
     : bot.paused

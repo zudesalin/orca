@@ -18,8 +18,8 @@ export type BotHomePointer = { sessionId: string; agent: BotAgent }
 
 type HomeBot = Pick<Bot, 'chatSessionId' | 'shares'> & Partial<Pick<Bot, 'shareViewer'>>
 
-/** The home chat title Orca gives an agent's Chat; the owner's Home keeps it. */
-export const BOT_HOME_NAME = 'Home'
+/** The home chat title Orca gives an agent's Chat; the owner's Home keeps it. Older builds saved "Home". */
+export const BOT_HOME_NAME = 'main'
 
 function usableAccountShare(bot: Pick<Bot, 'shares'>, accountId: string): BotAccountShare | null {
   const share = bot.shares?.find(
@@ -279,7 +279,7 @@ export function ownerHomeName(ownerName: string | null | undefined): string {
   return personHomeName(ownerName?.trim() || BOT_OWNER_FALLBACK_NAME)
 }
 
-/** "Home" for the owner's; "<Name>’s Home" for a teammate's (display name only, never email,
+/** "main" for the owner's; "<Name>’s main" for a teammate's (display name only, never email,
  *  because chat record titles reach agent prompts and chat lists). */
 export function botHomeName(bot: Pick<Bot, 'shares'>, of: BotHomeOf): string {
   return of === 'owner' ? BOT_HOME_NAME : personHomeName(botShareGivenName(bot, of.accountId))
@@ -298,11 +298,11 @@ export function legacyTeammateHomeNames(
   const people = [share?.name, share?.email, of.accountId].filter((name): name is string =>
     Boolean(name)
   )
-  return [...new Set(people)].map(personHomeName)
+  return [...new Set(people)].map((person) => `${person}’s Home`)
 }
 
-/** Whether this chat is the viewer's own Home slot (the owner's Home on their computer, a teammate's on
- *  theirs), shown as "Home" whatever the host named it. A teammate's Home on the owner's computer is
+/** Whether this chat is the viewer's own main slot (the owner's main on their computer, a teammate's on
+ *  theirs), shown as "main" whatever the host named it. A teammate's main on the owner's computer is
  *  titled by the host's chat records (agent-session-record-home-names.ts), never here. */
 export function isOwnBotHome(bot: Pick<Bot, 'chatSessionId'> | null, sessionId: string): boolean {
   return bot !== null && bot.chatSessionId === sessionId

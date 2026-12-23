@@ -19,7 +19,7 @@ export function bearsBotHomeName(conversation: {
   conversationNameSource?: 'user'
 }): boolean {
   return (
-    conversation.conversationName === BOT_HOME_NAME &&
+    (conversation.conversationName === BOT_HOME_NAME || conversation.conversationName === 'Home') &&
     conversation.conversationNameSource === 'user'
   )
 }
@@ -101,7 +101,11 @@ export async function releaseReplacedHomes(host: BotHomeHost, bot: Bot): Promise
       bearsBotHomeName(conversation) &&
       !current.has(rootOf(conversation.sessionId))
     ) {
-      await releaseName(host, conversation.sessionId, BOT_HOME_NAME)
+      await releaseName(
+        host,
+        conversation.sessionId,
+        conversation.conversationName ?? BOT_HOME_NAME
+      )
     }
   }
 }

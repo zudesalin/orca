@@ -1104,9 +1104,9 @@
       "fileChangedOnDisk": "{{file}} cambió en el disco.",
       "pictureCurrent": "Imagen actual",
       "agent": "Agente",
-      "agentModelDescription": "Se aplica a chats de bots y automatizaciones. Los Home Chats existentes se actualizan con el próximo mensaje.",
+      "agentModelDescription": "Se aplica a chats de bots y automatizaciones. Los main existentes se actualizan con el próximo mensaje.",
       "permissions": "Permisos",
-      "permissionsDescription": "Se aplica a chats nuevos y a los Home Chats existentes.",
+      "permissionsDescription": "Se aplica a chats nuevos y a los main existentes.",
       "active": "Activo",
       "memoryFact": "Memoria",
       "cancel": "Cancelar",
@@ -1450,7 +1450,7 @@
       "queueFollowUps": "Poner los mensajes en cola mientras el bot trabaja",
       "queueFollowUpsDescription": "Espera a que el bot termine. Si se desactiva, lee los mensajes de seguimiento en su próximo paso. No afecta a Slack.",
       "askAgentSwitch": "Preguntar antes de cambiar el agente de un bot",
-      "askAgentSwitchDescription": "Cambiar de agente en Home Chat también cambia el agente predeterminado del bot."
+      "askAgentSwitchDescription": "Cambiar de agente en main también cambia el agente predeterminado del bot."
     },
     "windowMaterial": {
       "description": "Lo que se ve detrás de los terminales translúcidos. Requiere reiniciar.",
@@ -23286,7 +23286,7 @@
         "historyItemTooLarge": "Esta parte del chat era demasiado grande para mostrarla.",
         "continuedOutside": "Continuado fuera de este chat.",
         "continuedOutsideRewound": "Continuado fuera de este chat. Las respuestas anteriores ya no están en el historial de esta conversación.",
-        "continuedInNewHome": "Continuado en un nuevo Home Chat.",
+        "continuedInNewHome": "Continuado en un nuevo main.",
         "stoppedBeforeStart": "Detenido manualmente",
         "dismiss": "Descartar",
         "copyError": "Copiar error",
@@ -31634,7 +31634,7 @@
       "itemNotOwner": "El seguimiento de este trabajo se hace en el Orca de su propietario. Solo el propietario del agente puede abrirlo."
     },
     "chatOpen": {
-      "homeDidNotLoad": "No se cargó el Inicio del bot."
+      "homeDidNotLoad": "No se cargó el main del bot."
     },
     "activity": {
       "title": "Actividad",
@@ -31745,7 +31745,7 @@
     "newChatWithAgent": "Nuevo chat con {{name}} · {{agent}}",
     "agentSwitch": {
       "title": "¿Cambiar {{name}} a {{agent}}?",
-      "description": "El chat principal de {{name}} empieza de cero con {{agent}}. La conversación actual se queda en el historial.",
+      "description": "El main de {{name}} empieza de cero con {{agent}}. La conversación actual se queda en el historial.",
       "kept": "Se conserva: alma, memoria, automatizaciones, conectores",
       "notKept": "El nuevo chat no incluye la conversación actual",
       "threads": "Los hilos de Slack con un chat de Orca existente conservan el agente de ese chat",
@@ -32055,7 +32055,8 @@
       "moveNote": "{{owner}} tiene ahora este espacio de trabajo. Traspasarlo lo mueve, junto con sus agentes, a {{bot}}.",
       "moveTo": "Mover a {{bot}}",
       "handOver": "Traspasar",
-      "menu": "Traspasar a un bot…"
+      "menu": "Traspasar a un bot…",
+      "workerAction": "Traspasar {{name}} a un bot"
     },
     "palette": {
       "description": "Busca bots, chats, terminales, espacios de trabajo, tareas, ajustes y acciones",
@@ -33143,7 +33144,7 @@
         "title": "Aún no hay elementos",
         "short": "Aún no hay elementos. Cuando {{bot}} se encargue de algo, aparecerá aquí.",
         "person": "No hay elementos de {{name}}.",
-        "openHome": "Abrir Home Chat"
+        "openHome": "Abrir main"
       },
       "field": {
         "chat": "Chat",
@@ -33166,7 +33167,7 @@
         "stale": "Inactivos",
         "snoozed": "Pospuestos"
       },
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "link": {
         "fileIsFolder": "{{path}} es una carpeta",
         "fileOutside": "{{path}} no está en la carpeta de este bot",
@@ -33237,7 +33238,7 @@
         "working": "En curso",
         "waiting": "En espera"
       },
-      "tab": "Inicio",
+      "tab": "main",
       "loading": "Cargando elementos…",
       "readFailed": "No se pudieron leer los elementos.",
       "readFailedStale": "No se pudieron actualizar los elementos. Se muestra la última lectura.",
@@ -33294,7 +33295,7 @@
         "confirm": "Marcar como «En espera»",
         "title": "¿A qué está esperando este elemento?"
       },
-      "chatDeletedFallback": "El chat original se eliminó. Se abre el chat de inicio.",
+      "chatDeletedFallback": "El chat original se eliminó. Se abre el main.",
       "assignee": {
         "you": "Tú",
         "pick": "Asignado: {{name}}",
@@ -33327,7 +33328,7 @@
       "signIn": "Necesita que inicies sesión",
       "access": "Ha solicitado acceso",
       "review": "Revisar",
-      "openHome": "Abrir Home de {{name}}",
+      "openHome": "Abrir main de {{name}}",
       "needsYouHeading_one": "{{count}} asunto te necesita",
       "needsYouHeading_other": "{{count}} asuntos te necesitan",
       "needsYouHeading_many": "{{count}} asuntos te necesitan",
@@ -33349,7 +33350,7 @@
       "waiting": "Esperándote",
       "closedOn": "cerrado el {{date}}",
       "sayHi": "Saluda a {{name}}",
-      "home": "Home Chat",
+      "home": "main",
       "handedOverInline": "traspasado",
       "fromClosedChatInline": "de un chat cerrado",
       "newTag": "Nuevo",
@@ -33390,7 +33391,7 @@
       "moreMatches_many": "{{count}} coincidencias más. Escribe más letras del nombre para acotar la búsqueda.",
       "searchFailed": "No se pudieron buscar los chats de este bot.",
       "hideOlder": "Ocultar anteriores",
-      "personHome": "Home de {{name}}",
+      "personHome": "main de {{name}}",
       "noMessages": "Aún no hay mensajes",
       "searchPerson": "Buscar en los chats de {{name}}",
       "searchOwn": "Buscar en tus chats",
@@ -34669,12 +34670,12 @@
       "discord": "Discord se conecta a través de Orca Cloud. Inicia sesión en Orca para continuar."
     },
     "tabs": {
-      "homeDetail": "Inicio: el chat principal del bot. Su memoria, automatizaciones y solicitudes de otras personas llegan aquí.",
+      "homeDetail": "main: el main del bot. Su memoria, automatizaciones y solicitudes de otras personas llegan aquí.",
       "sideDetail": "Chat lateral: un tema aparte con este bot.",
       "homeBanner": "Abrir la página de {{name}}",
-      "homeTitle": "Inicio",
-      "teammateHomeDetail": "Inicio: tu chat principal con este agente. Tus solicitudes y sus respuestas para ti llegan aquí.",
-      "personHomeDetail": "Inicio de {{name}}: su chat principal con este agente."
+      "homeTitle": "main",
+      "teammateHomeDetail": "main: tu main con este agente. Tus solicitudes y sus respuestas para ti llegan aquí.",
+      "personHomeDetail": "main de {{name}}: su main con este agente."
     },
     "settingsView": {
       "project": "Proyecto",
@@ -34699,7 +34700,7 @@
       "deleteBot": "Eliminar bot…",
       "openAsFile": "Abrir como archivo",
       "backToSettings": "Volver a Ajustes",
-      "backToItems": "Volver a Inicio",
+      "backToItems": "Volver a main",
       "backToBots": "Volver a Bots",
       "crumb": "Ajustes del bot",
       "sharing": "Uso compartido",
@@ -35743,7 +35744,7 @@
     },
     "chatAgentSwitch": {
       "thisChatOnly": "Solo este chat",
-      "defaultStays": "El agente predeterminado de {{name}} sigue siendo {{agent}}. Cámbialo en el Home Chat para modificarlo."
+      "defaultStays": "El agente predeterminado de {{name}} sigue siendo {{agent}}. Cámbialo en el main para modificarlo."
     }
   },
   "plugins": {
@@ -36189,7 +36190,7 @@
       "action": "Eliminar",
       "groupRoom": "El chat de una sala de grupo no se puede eliminar",
       "workerOwed": "Una orquestación aún espera a este chat",
-      "home": "El chat de inicio de un agente gestionado no se puede eliminar"
+      "home": "El main de un agente gestionado no se puede eliminar"
     }
   },
   "activityBar": {

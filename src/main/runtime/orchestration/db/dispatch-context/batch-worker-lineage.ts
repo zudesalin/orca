@@ -20,7 +20,10 @@ import {
 import type { WorkerLineage } from './worker-follow-up-lineage'
 import { resolveWorkerLineageFacts } from './worker-follow-up-plan'
 import { DISPATCH_WORKER_RESULT_SQL, ownsTurnFailure } from './dispatch-worker-result'
-import { buildOrchestrationTaskDisplayMetadata } from '../../../../../shared/orchestration/orchestration-task-display'
+import {
+  buildOrchestrationTaskDisplayMetadata,
+  orchestrationWorkerFallbackTitle
+} from '../../../../../shared/orchestration/orchestration-task-display'
 import { workerResultSummary } from '../../../../../shared/orchestration-session-workers'
 
 const TASK_COLUMN_LIST = selectColumns(TASK_COLUMNS)
@@ -250,7 +253,8 @@ export function batchReadDispatchWorkerRows(
         const display = buildOrchestrationTaskDisplayMetadata({
           spec: row.spec,
           taskTitle: row.task_title,
-          displayName: row.display_name
+          displayName: row.display_name,
+          fallbackTitle: orchestrationWorkerFallbackTitle(row.id)
         })
         taskTitles!.set(row.id, display.taskTitle || display.displayName || null)
         if (taskSummaries && row.result !== null && !ownsTurnFailure(row.result)) {

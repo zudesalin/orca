@@ -68,8 +68,8 @@ describe('a teammate’s Home titled at the record store’s reads', () => {
         ]
       }
     ])
-    expect(store.getRecord(NEXT)?.conversationName).toBe('Alice’s Home')
-    expect(store.getConversation(NEXT)?.conversationName).toBe('Alice’s Home')
+    expect(store.getRecord(NEXT)?.conversationName).toBe('Alice’s main')
+    expect(store.getConversation(NEXT)?.conversationName).toBe('Alice’s main')
     // Automatic naming never sticks a title on it.
     expect(await store.compareAndSetConversationName(NEXT, 'Fix the build', null)).toBeNull()
     // A fork reads its source as the writable record; its title still comes through the store.
@@ -77,6 +77,6 @@ describe('a teammate’s Home titled at the record store’s reads', () => {
     expect(selected.kind).toBe('writable')
     const writable = selected.kind === 'writable' ? selected.record : null
     expect(writable?.conversationName).toBeUndefined()
-    expect(agentSessionRecordShownName(store, writable!)).toBe('Alice’s Home')
+    expect(agentSessionRecordShownName(store, writable!)).toBe('Alice’s main')
   })
 })

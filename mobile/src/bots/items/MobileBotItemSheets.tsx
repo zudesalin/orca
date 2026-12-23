@@ -47,7 +47,7 @@ export type BotItemSheet =
 
 export function botItemChatName(item: BotItem, t: Translate): string {
   return item.chat.kind === 'home' || item.chat.gone === true
-    ? t('bots.items.homeChat', 'Home Chat')
+    ? t('bots.items.homeChat', 'main')
     : (item.chat.title ?? t('bots.items.chatFallback', 'Chat'))
 }
 

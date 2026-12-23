@@ -20,4 +20,34 @@ describe('buildOrchestrationTaskDisplayMetadata', () => {
       buildOrchestrationTaskDisplayMetadata({ spec: '# x', taskTitle: '# Kept' }).taskTitle
     ).toBe('# Kept')
   })
+
+  it('gives a blank spec a distinct readable fallback title', () => {
+    expect(
+      buildOrchestrationTaskDisplayMetadata({
+        spec: '   ',
+        fallbackTitle: 'Worker task_abc123'
+      })
+    ).toEqual({ taskTitle: 'Worker task_abc123', displayName: 'Worker task_abc123' })
+  })
+
+  it('uses an explicit display name when the spec has no title of its own', () => {
+    expect(
+      buildOrchestrationTaskDisplayMetadata({
+        spec: '   ',
+        displayName: 'Nightly cleanup',
+        fallbackTitle: 'Worker task_abc123'
+      })
+    ).toEqual({ taskTitle: 'Nightly cleanup', displayName: 'Nightly cleanup' })
+  })
+
+  it('keeps an explicit title over the display name and fallback', () => {
+    expect(
+      buildOrchestrationTaskDisplayMetadata({
+        spec: 'Fix **login**',
+        taskTitle: 'Login fix',
+        displayName: 'Nightly cleanup',
+        fallbackTitle: 'Worker task_abc123'
+      })
+    ).toEqual({ taskTitle: 'Login fix', displayName: 'Nightly cleanup' })
+  })
 })

@@ -151,7 +151,7 @@ describe("switching the agent in a bot's side chat or Slack thread", () => {
     await user.tab()
     expect(
       await screen.findByRole('tooltip', {
-        name: /Bot Builder’s default stays .+\. Switch in Home Chat to change it\./
+        name: /Bot Builder’s default stays .+\. Switch in main to change it\./
       })
     ).toBeTruthy()
   })

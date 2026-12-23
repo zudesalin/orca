@@ -12,7 +12,7 @@ import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structu
 import type { AppState } from '@/store/types'
 import type { DashboardAgentRow } from './dashboard-agent-row'
 import { useBotForChatTab } from '@/components/bots/bot-workspace'
-import { isOwnBotHome } from '../../../../../shared/bots/bot-home-of'
+import { BOT_HOME_NAME, isOwnBotHome } from '../../../../../shared/bots/bot-home-of'
 
 type WorktreeTabs = NonNullable<AppState['tabsByWorktree'][string]>
 
@@ -66,9 +66,9 @@ export function useAgentRowConversationNaming(agent: DashboardAgentRow): {
     structuredTab ? agent.tab.worktreeId : null,
     structuredTab?.executionHostId
   )
-  // The viewer's own Home is "Home"; every other chat, a teammate's Home too, by the host's name.
+  // The viewer's own main is "main"; every other chat, a teammate's main too, by the host's name.
   const conversationName =
-    structuredTab && isOwnBotHome(homeBot, structuredTab.entityId) ? 'Home' : chatNaming.name
+    structuredTab && isOwnBotHome(homeBot, structuredTab.entityId) ? BOT_HOME_NAME : chatNaming.name
   // Parse once per render; selectors run on every store write and must stay allocation-free.
   const ownLeafId = cannotOwnTabName ? null : parsePaneKey(agent.paneKey)?.leafId
   const baselinePaneTitles = useAppStateValue((s) =>

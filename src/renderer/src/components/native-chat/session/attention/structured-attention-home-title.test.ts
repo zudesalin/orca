@@ -85,7 +85,7 @@ async function notifiedTitle(tab: StructuredTab): Promise<unknown> {
   return mocks.delivered.mock.calls.at(-1)?.[0]?.terminalTitle
 }
 
-it('titles a teammate’s Home notification by the host’s name, and the viewer’s own as Home', async () => {
+it('titles a teammate’s main notification by the host’s name, and the viewer’s own as main', async () => {
   mocks.bots = [
     {
       id: 'bot-1',
@@ -97,17 +97,17 @@ it('titles a teammate’s Home notification by the host’s name, and the viewer
   ]
   const tabs = [homeTab(OWN_HOME), homeTab(ALICE_HOME)]
   useAppStore.setState({ unifiedTabsByWorktree: { [WORKSPACE]: tabs } })
-  // The host names Alice's Home, as its record store titles it.
+  // The host names Alice’s main, as its record store titles it.
   getStructuredAgentSessionStatusFeed(structuredAgentSessionTargetForHost('local')!).activate()
   await vi.waitFor(() => expect(mocks.emit).not.toBeNull())
   mocks.emit!({
     type: 'snapshot',
     sessions: [],
     conversationNames: [
-      { sessionId: ALICE_HOME, conversationName: 'Alice’s Home' },
+      { sessionId: ALICE_HOME, conversationName: 'Alice’s main' },
       { sessionId: OWN_HOME, conversationName: 'Fix the build' }
     ]
   })
-  expect(await notifiedTitle(tabs[1])).toBe('Alice’s Home')
-  expect(await notifiedTitle(tabs[0])).toBe('Home')
+  expect(await notifiedTitle(tabs[1])).toBe('Alice’s main')
+  expect(await notifiedTitle(tabs[0])).toBe('main')
 })

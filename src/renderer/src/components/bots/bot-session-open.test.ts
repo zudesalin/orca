@@ -207,7 +207,7 @@ describe('openBotChatTab', () => {
     expect(mocks.unavailable).toHaveBeenCalledTimes(1)
     const { retry, message, detail } = mocks.unavailable.mock.calls[0][0]
     // One plain body line; there is no raw output, so no details disclosure.
-    expect(message).toBe("Bot's Home didn't load.")
+    expect(message).toBe("Bot's main didn't load.")
     expect(detail).toBeUndefined()
 
     mocks.fetchFolderWorkspaces.mockImplementationOnce(async () => {

@@ -38,7 +38,7 @@ export function botItemChatName(
   t: Translate
 ): string {
   return chat.kind === 'home'
-    ? t('bots.items.homeChat', 'Home Chat')
+    ? t('bots.items.homeChat', 'main')
     : (chat.title ?? t('bots.items.chatFallback', 'Chat'))
 }
 

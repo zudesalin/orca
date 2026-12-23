@@ -8,6 +8,8 @@ import { splitWorktreeIdForFilesystem } from '../worktree/id'
 export const BOT_TAKE_OVER_GOAL_MAX = 4_000
 export const BOT_TAKE_OVER_CONTEXT_MAX = 40_000
 export const BOT_TAKE_OVER_CONTEXT_HEADING = 'Saved session context:\n\n'
+export const BOT_TAKE_OVER_WORKER_SPEC_MAX = 8_000
+export const BOT_TAKE_OVER_WORKER_NOTE_MAX = 4_000
 
 const CONTEXT_ELLIPSIS = '\n\n\u2026(truncated)\u2026\n\n'
 
@@ -29,7 +31,20 @@ export const BotTakeOverSchema = lazyZodSchema(() =>
     /** What the owner wants done with it, in their words; absent, the bot asks. */
     goal: z.string().trim().min(1).max(BOT_TAKE_OVER_GOAL_MAX).optional(),
     /** Saved session context to continue the work from; absent, the bot starts from the goal. */
-    context: z.string().trim().min(1).max(BOT_TAKE_OVER_CONTEXT_MAX).optional()
+    context: z.string().trim().min(1).max(BOT_TAKE_OVER_CONTEXT_MAX).optional(),
+    /** A worker handed over with its workspace: what it was doing and where the work stands. */
+    worker: z
+      .object({
+        dispatchId: z.string().min(1).max(200),
+        title: Name,
+        agent: Name.optional(),
+        state: z.string().max(40).optional(),
+        branch: Name.optional(),
+        spec: z.string().trim().min(1).max(BOT_TAKE_OVER_WORKER_SPEC_MAX).optional(),
+        progress: z.string().trim().min(1).max(BOT_TAKE_OVER_WORKER_NOTE_MAX).optional(),
+        summary: z.string().trim().min(1).max(BOT_TAKE_OVER_WORKER_NOTE_MAX).optional()
+      })
+      .optional()
   })
 )
 
@@ -80,7 +95,7 @@ export function botTakeOverAskLine(takeOver: Pick<BotTakeOver, 'workspace' | 'ag
 /** Orca's turn to the bot: the hand-over as context, then what to do now. The chat draws it as a
  *  divider (and the goal as the owner's words), never as this text. */
 export function botTakeOverKickoff(takeOver: BotTakeOver): string {
-  const { workspace, agents, goal, context } = takeOver
+  const { workspace, agents, goal, context, worker } = takeOver
   const workspacePath = splitWorktreeIdForFilesystem(workspace.id)?.worktreePath
   const where = [
     `id:${workspace.id}`,
@@ -101,6 +116,9 @@ export function botTakeOverKickoff(takeOver: BotTakeOver): string {
   const lines = [
     `${TOOK_OVER_TURN_PREFIX}${workspace.name} (${where}). Orca already moved it under your home, so don't move it. ${filePaths} ${team}]`
   ]
+  if (worker) {
+    lines.push(...botTakeOverWorkerLines(worker))
+  }
   if (context) {
     lines.push(
       'Your owner handed it over with the saved session context below. Use it to continue the work without asking what to do first.',
@@ -125,4 +143,26 @@ export function botTakeOverKickoff(takeOver: BotTakeOver): string {
     `${TOOK_OVER_GOAL_HEADING}${goal}`
   )
   return lines.join('\n\n')
+}
+
+/** What the target bot needs to pick up a worker handed over with its workspace. */
+export type BotTakeOverWorker = NonNullable<BotTakeOver['worker']>
+
+function botTakeOverWorkerLines(worker: BotTakeOverWorker): string[] {
+  const details = [worker.agent, worker.state ? `state: ${worker.state}` : ''].filter(Boolean)
+  const who = details.length ? ` (${details.join(', ')})` : ''
+  const lines = [`Its worker "${worker.title}"${who} was handed over with it.`]
+  if (worker.branch) {
+    lines.push(`Its branch is ${worker.branch}.`)
+  }
+  if (worker.progress) {
+    lines.push(`Its latest progress note: ${worker.progress}`)
+  }
+  if (worker.spec) {
+    lines.push(`What it was asked to do:\n\n${worker.spec}`)
+  }
+  if (worker.summary) {
+    lines.push(`What it last reported:\n\n${worker.summary}`)
+  }
+  return lines
 }

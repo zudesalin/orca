@@ -21,7 +21,7 @@ describe('automation results-to guidance', () => {
     [
       { runsIn: 'new', resultsTo: 'chat', home: 'acct-teammate' },
       undefined,
-      'results to: the Home Chat of the teammate it is for'
+      'results to: the main of the teammate it is for'
     ],
     [
       { runsIn: 'new', resultsTo: 'thread' },
@@ -59,7 +59,7 @@ describe('automation results-to guidance', () => {
     [
       { runsIn: 'chat', chat: threadChat, resultsTo: 'chat', home: 'acct-teammate' },
       'chat-2',
-      'results to: the conversation this chat is replying in; if this chat is closed, the Home Chat of the teammate it is for'
+      'results to: the conversation this chat is replying in; if this chat is closed, the main of the teammate it is for'
     ],
     [
       { runsIn: 'chat', chat: namedChat, resultsTo: { linearIssue: 'ENG-1' } },

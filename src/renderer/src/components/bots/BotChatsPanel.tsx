@@ -373,9 +373,7 @@ export function BotChatsTab({
                     onClick={() => openBotSession(bot, home)}
                   >
                     <MessageSquare />
-                    <span className="truncate">
-                      {t('bots.items.empty.openHome', 'Open Home Chat')}
-                    </span>
+                    <span className="truncate">{t('bots.items.empty.openHome', 'Open main')}</span>
                   </Button>
                 ) : null}
               </div>

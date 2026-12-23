@@ -28,7 +28,7 @@ export function useMobileSessionTabSummaries(
     MobileSessionController,
     'visibleTabs' | 'terminals' | 'activeSessionTabId' | 'activeSessionTab' | 'client'
   >,
-  /** The route's agent, whose own Home tab is titled Home (`isOwnBotHome`) and marked with its avatar. */
+  /** The route's agent, whose own main tab is titled main (`isOwnBotHome`) and marked with its avatar. */
   homeBot: HomeTabBot | null,
   /** The caller's one minute clock, so each owner wakes once a minute. */
   now: number,
@@ -43,12 +43,12 @@ export function useMobileSessionTabSummaries(
         activeIndex = index
       }
       const built = buildMobileSessionTabSummary(tab, terminals, now, t)
-      // A teammate's Home comes titled from the host's records; only the viewer's own is "Home".
+      // A teammate's main comes titled from the host's records; only the viewer's own is "main".
       const summary =
         homeBot && tab.type === 'agent-session' && isOwnBotHome(homeBot, tab.sessionId)
           ? {
               ...built,
-              title: t('bots.tabs.homeTitle', 'Home'),
+              title: t('bots.tabs.homeTitle', 'main'),
               botAvatar: mobileBotAvatarSource(homeBot)
             }
           : built

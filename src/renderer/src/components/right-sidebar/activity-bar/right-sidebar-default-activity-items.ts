@@ -51,7 +51,7 @@ export function getDefaultRightSidebarActivityItems({
     {
       id: 'bot-activity',
       icon: showsHomeTab ? House : Activity,
-      title: showsHomeTab ? t('bots.items.tab', 'Home') : t('bots.activity.title', 'Activity'),
+      title: showsHomeTab ? t('bots.items.tab', 'main') : t('bots.activity.title', 'Activity'),
       shortcut: '',
       botOnly: true,
       labeledTab: showsHomeTab,

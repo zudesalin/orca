@@ -24,7 +24,7 @@ function placeText(place: ResultsPlace | 'owner'): string {
 
 /** The Home Chat its "chat" runs and results use: a teammate's when Orca saved one for them. */
 function homeChat(target: ResultsTarget): string {
-  return target.home ? 'the Home Chat of the teammate it is for' : "the bot's Chat"
+  return target.home ? 'the main of the teammate it is for' : "the bot's Chat"
 }
 
 /** What a closed chat changes: Orca runs one it chose in the Home Chat, where a named place still

@@ -26,7 +26,7 @@ import { noteWorktreeAgentActivity } from '@/store/slices/worktrees/session/work
 import { readBots } from '@/lib/bot-catalog'
 import { readStructuredChatTabName } from '@/runtime/native-chat/naming/structured-chat-tab-name'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
-import { isOwnBotHome } from '../../../../../../shared/bots/bot-home-of'
+import { BOT_HOME_NAME, isOwnBotHome } from '../../../../../../shared/bots/bot-home-of'
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { isBotAttentionSilenced } from '../../../../../../shared/bot-notifications'
 import { isQuietBotResult, quietBotResultText } from '../../../../../../shared/bot-quiet-result'
@@ -187,12 +187,12 @@ function dispatchStructuredAttention(
     }
     return
   }
-  // The viewer's own Home is "Home"; every other chat, a teammate's Home too, by the host's name.
+  // The viewer's own main is "main"; every other chat, a teammate's main too, by the host's name.
   const tabLabel = isOwnBotHome(
     findBotByWorkspace(bots, tab.worktreeId, tab.executionHostId),
     tab.entityId
   )
-    ? 'Home'
+    ? BOT_HOME_NAME
     : readStructuredChatTabName(tab, state)
   const sound = readAgentAttentionNotificationSound(state.settings ?? {})
   applyAgentAttention(decision, {

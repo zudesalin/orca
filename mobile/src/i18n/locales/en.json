@@ -4408,7 +4408,7 @@
       "historyItemTooLarge": "This part of the chat was too large to show.",
       "continuedOutside": "Continued outside this chat.",
       "continuedOutsideRewound": "Continued outside this chat. Earlier replies above are no longer in this conversation's history.",
-      "continuedInNewHome": "Continued in a new Home Chat.",
+      "continuedInNewHome": "Continued in a new main.",
       "antigravityOutdated": "Your Antigravity CLI is older than 1.5.15. A background subagent can be stopped when this chat goes idle, and a finished background command may not show until your next message. Run \"agy update\", then start a new chat.",
       "antigravityUpdated": "Antigravity CLI updated. Start a new chat to use the new version."
     },
@@ -6878,10 +6878,10 @@
     },
     "chatStartFailed": "Couldn’t start the chat",
     "newHomeChat": {
-      "action": "New Home Chat",
-      "sheetLabel": "Home chat",
+      "action": "New main",
+      "sheetLabel": "main",
       "hint": "starts fresh",
-      "title": "Start a new Home Chat?",
+      "title": "Start a new main?",
       "description": "{{name}} keeps its soul and memory, but not this conversation."
     },
     "sideChatsWith": "Side chats with {{name}}",
@@ -7580,7 +7580,7 @@
       "fromClosedChat": "From closed chat",
       "automationTerminal": "Automation run · terminal",
       "untitledWorker": "Worker",
-      "home": "Home Chat",
+      "home": "main",
       "untitled": "New chat",
       "fold": "Fold {{name}}",
       "unfold": "Unfold {{name}}",
@@ -7705,7 +7705,7 @@
       },
       "needYouCount_one": "{{count}} item needs you",
       "needYouCount_other": "{{count}} items need you",
-      "homeChat": "Home Chat",
+      "homeChat": "main",
       "chatFallback": "Chat",
       "filter": {
         "needsYou": "Needs you only",
@@ -7863,7 +7863,7 @@
         "allClear": "Nothing needs you",
         "filtered": "No items match.",
         "work": "{{bot}}’s tasks and questions will appear here.",
-        "openHome": "Open Home Chat"
+        "openHome": "Open main"
       },
       "toast": {
         "markedDone": "Marked {{title}} done",
@@ -8030,7 +8030,7 @@
       "whatTheyCanDoMany": "What they can do"
     },
     "tabs": {
-      "homeTitle": "Home"
+      "homeTitle": "main"
     },
     "lookAroundEvery": {
       "every4h": "Every 4 hours, 8 AM to 8 PM",
@@ -8311,10 +8311,10 @@
       "title": "Switch {{name}} to {{agent}}?",
       "action": "Switch to {{agent}}",
       "changesHeading": "Changes",
-      "homeChatContinuesOn": "Home Chat continues on {{agent}}",
+      "homeChatContinuesOn": "main continues on {{agent}}",
       "newChatsUse": "New chats and automations use {{agent}}",
       "staysSameHeading": "Stays the same",
-      "keptItems": "Home Chat history, memory, skills and tools",
+      "keptItems": "main history, memory, skills and tools",
       "otherChatsKeep": "Other chats keep their agent"
     },
     "tools": {
@@ -9994,7 +9994,7 @@
       "action": "Delete",
       "failed": "Couldn't delete the chat",
       "groupRoom": "A group room's chat can't be deleted",
-      "home": "A managed agent's Home Chat can't be deleted",
+      "home": "A managed agent's main can't be deleted",
       "workerOwed": "An orchestration still waits on this chat"
     }
   },
