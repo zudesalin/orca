@@ -1,4 +1,4 @@
-import { openBotChat, openBotHomeTab, openBotWorkspace } from '@/lib/bot-catalog'
+import { openBotChat, openBotHomeTab } from '@/lib/bot-catalog'
 import { openBotAutomation } from './bot-automation-open'
 import { openBotGroupRoom } from '@/lib/bot-group-catalog'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
@@ -56,7 +56,7 @@ async function openPanel(bot: Bot, signal: AbortSignal, uid?: string) {
   return deliver(bot, uid ? { kind: 'item', uid } : { kind: 'needsYou' }, signal, async () => {
     if (
       isSharedBotPlaceholder(bot) ||
-      !(await openBotWorkspace(bot, { current: () => !signal.aborted })) ||
+      !(await openBotHomeTab(bot, { current: () => !signal.aborted })) ||
       signal.aborted
     ) {
       return false

@@ -15,7 +15,7 @@ import {
   type PaletteDocument
 } from '../../../../shared/palette-match/palette-document'
 import { preparePaletteQuery } from '../../../../shared/palette-match/palette-query'
-import { openBotWorkspace, useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { openBotHomeTab, useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { readBotWaits, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { openBotGroup, roomTab, roomTabIsElsewhere } from '@/lib/bot-group-catalog'
 import { useAppStore } from '@/store'
@@ -42,12 +42,7 @@ import {
   BotPaletteUpNext,
   readOfflineHostKey
 } from './bot-palette-line'
-import {
-  activeTabOf,
-  readListedBot,
-  readListedGroup,
-  requestOpenedChatFocus
-} from './bot-palette-open-focus'
+import { readListedBot, readListedGroup, requestOpenedChatFocus } from './bot-palette-open-focus'
 import { useBotHostLabels } from './use-bot-host-label'
 import { PaletteHostBadgeChip } from '@/components/worktree-jump/rows/worktree-jump-palette-row-content'
 import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
@@ -55,6 +50,7 @@ import {
   getWorkspaceMarkerWindowKey,
   useWindowOwnershipIndex
 } from '@/lib/workspace/ownership/window-ownership-index'
+import { isTabOwnedByThisWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { botErrorMessage } from './bot-presentation'
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { useBotPurposes } from './use-bot-purposes'
@@ -294,7 +290,7 @@ function botRow(
     ),
     onSelect: () => {
       const generation = currentBotPaletteGeneration()
-      openBotWorkspace(bot)
+      openBotHomeTab(bot)
         .then((opened) => {
           if (!opened) {
             toast.error(botErrorMessage(undefined))
@@ -308,10 +304,15 @@ function botRow(
           if (generation !== currentBotPaletteGeneration()) {
             return
           }
-          const tabId =
-            activeTabOf(folderWorkspaceKey(home.id)) ??
-            (bot.chatSessionId ? structuredAgentSessionTabId(bot.chatSessionId) : null)
-          if (!tabId) {
+          const homeKey = folderWorkspaceKey(home.id)
+          const listed = readListedBot(bot)
+          const chatSessionId = listed?.chatSessionId ?? bot.chatSessionId
+          const tabId = chatSessionId ? structuredAgentSessionTabId(chatSessionId) : null
+          if (
+            !tabId ||
+            !isTabOwnedByThisWindow(homeKey, tabId, bot.hostId) ||
+            !useAppStore.getState().unifiedTabsByWorktree[homeKey]?.some((tab) => tab.id === tabId)
+          ) {
             return
           }
           // Ask for the opened chat's composer outright, so the reveal waits on a focus that is coming.

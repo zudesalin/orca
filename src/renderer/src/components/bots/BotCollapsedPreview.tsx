@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { HoverCardContent } from '@/components/ui/hover-card'
 import { ActivityThreadHoverCardRoot } from '@/components/activity/thread-preview/activity-thread-hover-card-root'
-import { openBotWorkspace } from '@/lib/bot-catalog'
+import { openBotHomeTab } from '@/lib/bot-catalog'
 import { readBotHostDown, type BotHostDown } from '@/lib/bot-host-views'
 import {
   readBotHostState,
@@ -245,7 +245,7 @@ export function BotCollapsedPreview({
   }
   const openChat = (bot: Bot): void => {
     setOpenCardKey(null)
-    void openBotWorkspace(bot)
+    void openBotHomeTab(bot)
       .then((opened) => {
         if (opened) {
           onOpenBot()

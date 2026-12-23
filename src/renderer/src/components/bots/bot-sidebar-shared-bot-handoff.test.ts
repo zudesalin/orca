@@ -22,13 +22,13 @@ import { installBotHostListing } from '@/lib/bot-host-listing'
 import { endSharedBotPendingOpen, readSharedBotPendingOpen } from '@/lib/shared-bot-pending-open'
 
 const mocks = vi.hoisted(() => {
-  const openBotWorkspacePromises: Promise<boolean>[] = []
+  const openBotHomeTabPromises: Promise<boolean>[] = []
   return {
     rpc: vi.fn<(host: unknown, method: string, params?: unknown) => Promise<unknown>>(),
     error: vi.fn(),
     revealHome: vi.fn(),
     openSharedBotChat: vi.fn(),
-    openBotWorkspacePromises
+    openBotHomeTabPromises
   }
 })
 
@@ -36,9 +36,9 @@ vi.mock('@/lib/bot-home-open', async (importOriginal) => {
   const actual = await importOriginal<typeof BotHomeOpenModule>()
   return {
     ...actual,
-    openBotWorkspace: (...args: Parameters<typeof actual.openBotWorkspace>) => {
-      const opening = actual.openBotWorkspace(...args)
-      mocks.openBotWorkspacePromises.push(opening)
+    openBotHomeTab: (...args: Parameters<typeof actual.openBotHomeTab>) => {
+      const opening = actual.openBotHomeTab(...args)
+      mocks.openBotHomeTabPromises.push(opening)
       return opening
     }
   }
@@ -118,7 +118,7 @@ beforeEach(() => {
   mocks.revealHome.mockReset()
   setWindowOwnershipSnapshot({ claims: [], ownerByWorkspace: {} })
   mocks.openSharedBotChat.mockReset()
-  mocks.openBotWorkspacePromises.length = 0
+  mocks.openBotHomeTabPromises.length = 0
   clearRuntimeCompatibilityCache()
   useAppStore.setState(useAppStore.getInitialState(), true)
   seedHomeWorkspace()
@@ -345,7 +345,7 @@ describe('connecting shared bot placeholder hand-off', () => {
         { botId: 'shared-bot-1' }
       )
     )
-    const opening = mocks.openBotWorkspacePromises.at(-1)
+    const opening = mocks.openBotHomeTabPromises.at(-1)
     expect(opening).toBeDefined()
     expect(useAppStore.getState().activeWorktreeId).toBe(SHARED_HOME_KEY)
     expect(readSharedBotPendingOpen()).toBeNull()
@@ -386,7 +386,7 @@ describe('connecting shared bot placeholder hand-off', () => {
         { botId: 'shared-bot-1' }
       )
     )
-    const opening = mocks.openBotWorkspacePromises.at(-1)
+    const opening = mocks.openBotHomeTabPromises.at(-1)
     expect(opening).toBeDefined()
 
     // User clicks connecting bot B while bot A's hand-off is in flight.

@@ -6,9 +6,8 @@ import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/dr
 import { appendNativeChatDraftCache } from '@/components/native-chat/drafts/native-chat-draft-views'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store'
-import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
-import { cancelPendingChatOpen, watchChatOpenIntent } from './agent-session/open/chat-open-intent'
+import { watchChatOpenIntent } from './agent-session/open/chat-open-intent'
 import { watchChatOpenPickFence } from './agent-session/open/chat-open-still-wanted'
 import { loadChunkWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { sharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
@@ -28,10 +27,6 @@ import {
 } from './shared-bot-pending-open'
 import { isSharedBotPlaceholder } from './shared-bot-placeholder'
 import { activateAndRevealFolderWorkspace } from './workspace/activation/worktree-activation'
-import {
-  isTabOwnedByThisWindow,
-  routeWorkspaceSelectionToOwner
-} from './workspace/ownership/window-ownership-client'
 import {
   isBotHomeTabOwnedLocally,
   isFromOwnerRouting,
@@ -67,85 +62,6 @@ export const openBotHome = (bot: Bot): boolean => {
   return opened
 }
 
-function selectLocalActiveTabForWorktree(
-  state: ReturnType<typeof useAppStore.getState>,
-  worktreeId: string,
-  hostId: Bot['hostId']
-) {
-  const activeTab = selectActiveTabForWorktree(state, worktreeId)
-  if (activeTab && isTabOwnedByThisWindow(worktreeId, activeTab.id, hostId)) {
-    return activeTab
-  }
-  const tabs = state.unifiedTabsByWorktree[worktreeId] ?? []
-  for (const group of state.groupsByWorktree[worktreeId] ?? []) {
-    if (!group.activeTabId) {
-      continue
-    }
-    const candidate = tabs.find((tab) => tab.id === group.activeTabId)
-    if (candidate && isTabOwnedByThisWindow(worktreeId, candidate.id, hostId)) {
-      return candidate
-    }
-  }
-  return null
-}
-
-/**
- * Opens the bot's workspace on its last active tab, falling back to Home only when the workspace
- * isn't in the catalog yet or has no live active tab.
- */
-export async function openBotWorkspace(
-  bot: Bot,
-  options?: Omit<BotHomeOpenOptions, 'draft'>
-): Promise<boolean> {
-  // A shared agent its host hasn't listed yet has no home to open: it opens once listed.
-  if (isSharedBotPlaceholder(bot)) {
-    return rememberSharedBotOpen(bot, (listed, current) =>
-      openBotWorkspace(listed, { ...options, current })
-    )
-  }
-  cancelPendingBotThreadOpen()
-  cancelPendingChatOpen()
-  if (options?.current?.() === false) {
-    return false
-  }
-  const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
-  // Route popped-out bots via workspace selection so the owning window keeps its active chat instead of forcing Home.
-  if (!isFromOwnerRouting() && routeWorkspaceSelectionToOwner(worktreeId, bot.hostId)) {
-    return true
-  }
-  const hadPending = readSharedBotPendingOpen() !== null
-  const opened =
-    Boolean(useAppStore.getState().getKnownWorktreeById(worktreeId, bot.hostId)) && openBotHome(bot)
-  const activeTab = opened
-    ? selectLocalActiveTabForWorktree(useAppStore.getState(), worktreeId, bot.hostId)
-    : null
-  if (activeTab) {
-    const currentState = useAppStore.getState()
-    if (currentState.activeGroupIdByWorktree[worktreeId] !== activeTab.groupId) {
-      currentState.focusGroup(worktreeId, activeTab.groupId)
-    }
-    if (activeTab.contentType === 'agent-session') {
-      requestNativeChatComposerFocus(activeTab.id)
-    }
-    return true
-  }
-  // Our own openBotHome clears the remembered click via onWorkspaceActivation; preserve hand-off.
-  const handedOff =
-    opened && hadPending && readSharedBotPendingOpen() === null && options?.current?.() === false
-  const handoffRevision = readSharedBotPendingOpenRevision()
-  return openBotHomeTab(
-    bot,
-    handedOff
-      ? {
-          ...options,
-          current: () =>
-            readSharedBotPendingOpen() === null &&
-            readSharedBotPendingOpenRevision() === handoffRevision
-        }
-      : options
-  )
-}
-
 /**
  * The bot's page on its Home tab, whatever tab was last open there. False when its home can't open yet.
  * `draft` is added to Home's unsent message, never sent, and its composer takes focus.
@@ -177,15 +93,28 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
   const intent = watchChatOpenIntent()
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
   let callerCurrentActive = true
+  let handoffRevision: number | null = null
   const callerCurrent = (): boolean =>
-    callerCurrentActive ? options?.current?.() !== false : readSharedBotPendingOpen() === null
+    callerCurrentActive
+      ? options?.current?.() !== false
+      : readSharedBotPendingOpen() === null &&
+        (handoffRevision === null || readSharedBotPendingOpenRevision() === handoffRevision)
   const openHomeNow = (): boolean => {
     const before = callerCurrent()
+    const pendingBefore = readSharedBotPendingOpen()
+    const revisionBefore = readSharedBotPendingOpenRevision()
     const opened = intent.navigate(() => openBotHome(bot))
     // Opening a pending shared agent's real Home ends its remembered-click state via
     // onWorkspaceActivation; that hand-off itself is not a superseding navigation.
-    if (opened && before && !callerCurrent()) {
+    if (
+      opened &&
+      before &&
+      pendingBefore !== null &&
+      readSharedBotPendingOpen() === null &&
+      !callerCurrent()
+    ) {
       callerCurrentActive = false
+      handoffRevision = revisionBefore
     }
     return opened
   }

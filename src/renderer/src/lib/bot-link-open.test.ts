@@ -72,8 +72,7 @@ vi.mock('./bot-home-open', () => ({
   openBotHome: mocks.openBotHome,
   openBotHomeTab: mocks.openBotHomeTab,
   openBotChat: vi.fn(),
-  openBotHomeTabById: vi.fn(),
-  openBotWorkspace: vi.fn()
+  openBotHomeTabById: vi.fn()
 }))
 
 import { hasPendingBotItemOpenRequest } from '@/components/bots/items/bot-item-open'

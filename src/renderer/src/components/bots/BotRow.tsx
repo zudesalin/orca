@@ -1,11 +1,9 @@
 import React, { useEffect } from 'react'
 import { Server } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { openBotWorkspace, updateBot } from '@/lib/bot-catalog'
-import {
-  focusWindowByKey,
-  routeWorkspaceSelectionToOwner
-} from '@/lib/workspace/ownership/window-ownership-client'
+import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
+import { focusWindowByKey } from '@/lib/workspace/ownership/window-ownership-client'
+import { isBotHomeTabOwnedLocally } from '@/lib/workspace/ownership/route-bot-open'
 import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
 import {
   endSharedBotPendingOpen,
@@ -262,7 +260,7 @@ export function BotRow({
 let rowOpenClick = 0
 
 function startSidebarBotOpen(bot: Bot, onOpened: () => void, current?: () => boolean): void {
-  void openBotWorkspace(bot, current ? { current } : undefined)
+  void openBotHomeTab(bot, current ? { current } : undefined)
     .then((opened) => {
       if (opened) {
         onOpened()
@@ -273,12 +271,15 @@ function startSidebarBotOpen(bot: Bot, onOpened: () => void, current?: () => boo
     })
 }
 
-/** Opens the bot's workspace on its last active tab (falling back to Home if none); `onOpened` runs once opened. */
+/** Opens the bot's main Home tab; `onOpened` runs once opened. False when routed to another window. */
 export function openBotFromSidebar(bot: Bot, onOpened: () => void): boolean {
   endSharedBotPendingOpen()
   rowOpenClick += 1
   const home = folderWorkspaceKey(bot.folderWorkspaceId)
-  if (routeWorkspaceSelectionToOwner(home, bot.hostId)) {
+  if (!isBotHomeTabOwnedLocally(bot)) {
+    void openBotHomeTab(bot).catch((error: unknown) => {
+      toast.error(botErrorMessage(error))
+    })
     return false
   }
   const active = useAppStore.getState().activeWorktreeId
@@ -291,7 +292,7 @@ export function openBotFromSidebar(bot: Bot, onOpened: () => void): boolean {
     return true
   }
   // A shared agent its host hasn't listed has no home to open yet: it opens once listed.
-  if (rememberSharedBotOpen(bot, (listed, current) => openBotWorkspace(listed, { current }))) {
+  if (rememberSharedBotOpen(bot, (listed, current) => openBotHomeTab(listed, { current }))) {
     onOpened()
     return true
   }

@@ -1,5 +1,3 @@
-import { useAppStore } from '@/store'
-import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
@@ -9,11 +7,6 @@ import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 // Cmd+K asks the opened destination's composer for focus outright; the sidebar reveal waits on that focus.
-
-/** The workspace's active unified tab, so Cmd+J focuses and reveals whichever tab opened. */
-export function activeTabOf(workspaceId: string): string | null {
-  return selectActiveTabForWorktree(useAppStore.getState(), workspaceId)?.id ?? null
-}
 
 /** A tab with no chat composer ignores the request; one that mounts later takes it when it does. */
 export function requestOpenedChatFocus(tabId: string | null): void {
@@ -28,6 +21,7 @@ export function readListedBot(bot: Pick<Bot, 'hostId' | 'id'>): {
   paused: boolean
   hostId: ExecutionHostId
   homeWorkspaceKey: string
+  chatSessionId: string | null
 } | null {
   const live = readHostBots(bot.hostId).find((candidate) => candidate.id === bot.id)
   return live
@@ -35,7 +29,8 @@ export function readListedBot(bot: Pick<Bot, 'hostId' | 'id'>): {
         kind: 'bot',
         paused: live.paused,
         hostId: bot.hostId,
-        homeWorkspaceKey: folderWorkspaceKey(live.folderWorkspaceId)
+        homeWorkspaceKey: folderWorkspaceKey(live.folderWorkspaceId),
+        chatSessionId: live.chatSessionId
       }
     : null
 }

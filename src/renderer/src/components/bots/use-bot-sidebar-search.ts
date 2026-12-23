@@ -173,21 +173,15 @@ export function useBotSidebarSearch({
     (entry: BotSearchEntry): void => {
       const session = endSession()
       if (entry.kind === 'bot') {
-        if (
-          routeWorkspaceSelectionToOwner(
-            folderWorkspaceKey(entry.bot.folderWorkspaceId),
-            entry.bot.hostId
-          )
-        ) {
-          complete(entry.id)
-          return
-        }
-        openBotFromSidebar(entry.bot, () => {
+        const opened = openBotFromSidebar(entry.bot, () => {
           if (session === generation.current) {
             onOpenBot()
             complete(entry.id)
           }
         })
+        if (!opened) {
+          complete(entry.id)
+        }
         return
       }
       if (
