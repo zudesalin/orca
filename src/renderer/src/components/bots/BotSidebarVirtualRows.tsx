@@ -95,9 +95,7 @@ function VirtualEntry<Entry>({
   )
 }
 
-export function BotSidebarVirtualRows<
-  Entry extends { id: string; kind?: 'bot' | 'group' | 'folder' }
->({
+export function BotSidebarVirtualRows<Entry extends { id: string; kind?: string }>({
   entries,
   getPendingEntry,
   draggingId,

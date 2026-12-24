@@ -35662,6 +35662,13 @@
     "chatAgentSwitch": {
       "thisChatOnly": "Somente este chat",
       "defaultStays": "O padrão de {{name}} continua sendo {{agent}}. Troque no main para alterá-lo."
+    },
+    "hosts": {
+      "toggle": "Alternar {{host}}",
+      "count_one": "{{count}} bot",
+      "count_other": "{{count}} bots",
+      "count_many": "{{count}} bots",
+      "mixedFolder": "Bots em vários hosts"
     }
   },
   "speechModelUpdate": {
@@ -36791,5 +36798,11 @@
     "noticeSettingsLink": "Configurações › Agentes",
     "turnOff": "Desativar",
     "gotIt": "Entendi"
+  },
+  "hostGroups": {
+    "all": "Todos",
+    "filterByHost": "Filtrar por host",
+    "unknownHost": "Outros hosts",
+    "unknownHostDetail": "Sem informações do host"
   }
 }

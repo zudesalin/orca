@@ -34884,6 +34884,12 @@
     "chatAgentSwitch": {
       "thisChatOnly": "Yalnızca bu sohbet",
       "defaultStays": "{{name}} için varsayılan ajan {{agent}} olarak kalır. Değiştirmek için main geçiş yapın."
+    },
+    "hosts": {
+      "toggle": "{{host}} aç/kapat",
+      "count_one": "{{count}} bot",
+      "count_other": "{{count}} bot",
+      "mixedFolder": "Birden fazla hosttaki botlar"
     }
   },
   "plugins": {
@@ -36121,5 +36127,11 @@
     "noticeSettingsLink": "Ayarlar › Ajanlar",
     "turnOff": "Kapat",
     "gotIt": "Anladım"
+  },
+  "hostGroups": {
+    "all": "Tümü",
+    "filterByHost": "Hosta göre filtrele",
+    "unknownHost": "Diğer hostlar",
+    "unknownHostDetail": "Host bilgisi yok"
   }
 }

@@ -77,4 +77,6 @@ export type SectionRowsArgs = {
   visibleWorkspaceHostIds: readonly ExecutionHostId[] | null
   workspaceHostScope: AppState['workspaceHostScope']
   ignoreHiddenProjects?: boolean
+  /** Project/workspace windows keep their own single-workspace layout without host sections. */
+  projectWindowScope?: ProjectWindowScope
 }

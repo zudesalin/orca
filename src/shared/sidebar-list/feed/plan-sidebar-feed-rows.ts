@@ -1,5 +1,4 @@
 import {
-  ALL_EXECUTION_HOSTS_SCOPE,
   normalizeExecutionHostOrder,
   type ExecutionHostId,
   type ExecutionHostScope
@@ -297,10 +296,7 @@ export function planSidebarFeedRows(
       hostOptions,
       normalizeExecutionHostOrder(view.workspaceHostOrder ?? domains.desktop?.workspaceHostOrder)
     ),
-    hostScoped: projectWindowScope
-      ? false
-      : view.workspaceHostScope !== ALL_EXECUTION_HOSTS_SCOPE ||
-        view.visibleWorkspaceHostIds !== null,
+    hostScoped: !projectWindowScope,
     ...(projectWindowScope ? { projectWindowScope } : {})
   }
 }

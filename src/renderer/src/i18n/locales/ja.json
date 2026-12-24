@@ -35162,6 +35162,12 @@
     "chatAgentSwitch": {
       "thisChatOnly": "このチャットのみ",
       "defaultStays": "{{name}} のデフォルトは {{agent}} のままです。変更するにはmainで切り替えてください。"
+    },
+    "hosts": {
+      "toggle": "{{host}} を切り替え",
+      "count_one": "{{count}} 件のボット",
+      "count_other": "{{count}} 件のボット",
+      "mixedFolder": "複数のホストのボット"
     }
   },
   "speechModelUpdate": {
@@ -36107,5 +36113,11 @@
     "noticeSettingsLink": "設定 › Agent",
     "turnOff": "オフにする",
     "gotIt": "了解"
+  },
+  "hostGroups": {
+    "all": "すべて",
+    "filterByHost": "ホストで絞り込み",
+    "unknownHost": "その他のホスト",
+    "unknownHostDetail": "ホスト情報なし"
   }
 }

@@ -35023,6 +35023,12 @@
     "chatAgentSwitch": {
       "thisChatOnly": "仅限此聊天",
       "defaultStays": "{{name}} 的默认智能体仍为 {{agent}}。如需更改，请在 main 中切换。"
+    },
+    "hosts": {
+      "toggle": "折叠或展开 {{host}}",
+      "count_one": "{{count}} 个 Bot",
+      "count_other": "{{count}} 个 Bot",
+      "mixedFolder": "包含多个主机的 Bot"
     }
   },
   "speechModelUpdate": {
@@ -36122,5 +36128,11 @@
     "noticeSettingsLink": "设置 › 智能体",
     "turnOff": "关闭",
     "gotIt": "知道了"
+  },
+  "hostGroups": {
+    "all": "全部",
+    "filterByHost": "按主机筛选",
+    "unknownHost": "其他主机",
+    "unknownHostDetail": "无主机信息"
   }
 }

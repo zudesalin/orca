@@ -35083,6 +35083,12 @@
     "chatAgentSwitch": {
       "thisChatOnly": "僅限此聊天",
       "defaultStays": "{{name}} 的預設代理程式仍為 {{agent}}。若要變更，請在 main 中切換。"
+    },
+    "hosts": {
+      "toggle": "折疊或展開 {{host}}",
+      "count_one": "{{count}} 個 Bot",
+      "count_other": "{{count}} 個 Bot",
+      "mixedFolder": "包含多個主機的 Bot"
     }
   },
   "plugins": {
@@ -36221,5 +36227,11 @@
     "noticeSettingsLink": "設定 › 代理程式",
     "turnOff": "關閉",
     "gotIt": "知道了"
+  },
+  "hostGroups": {
+    "all": "全部",
+    "filterByHost": "依主機篩選",
+    "unknownHost": "其他主機",
+    "unknownHostDetail": "無主機資訊"
   }
 }
