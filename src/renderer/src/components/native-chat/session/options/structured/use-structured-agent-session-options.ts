@@ -172,7 +172,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     },
     [launch?.explicitOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
   )
-  const { demandModelCatalog } = hostCatalog
+  const { demandModelCatalog, refreshModelCatalog, refreshingModelCatalog } = hostCatalog
   // The updated CLI lists the models it was too old for.
   const cliUpdate = useNativeChatCliUpdate(target, agent, demandModelCatalog)
   // Opening the model picker refreshes this agent's CLI update & 5-min model list on demand.
@@ -188,6 +188,8 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     () => ({
       getSnapshot: () => optionSnapshot,
       demandModelCatalog,
+      ...(refreshModelCatalog ? { refreshModelCatalog } : {}),
+      refreshingModelCatalog: refreshingModelCatalog === true,
       checkCliUpdate,
       ...(surfaceCliUpdate ? { cliUpdate: surfaceCliUpdate } : {}),
       admits: writer.admits,
@@ -195,7 +197,16 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
       invokeAction: async () => ({ snapshot: optionSnapshot }),
       subscribe: () => () => {}
     }),
-    [setOption, optionSnapshot, demandModelCatalog, checkCliUpdate, writer, surfaceCliUpdate]
+    [
+      setOption,
+      optionSnapshot,
+      demandModelCatalog,
+      refreshModelCatalog,
+      refreshingModelCatalog,
+      checkCliUpdate,
+      writer,
+      surfaceCliUpdate
+    ]
   )
 
   const steerInterrupts =

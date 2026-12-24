@@ -86,6 +86,7 @@ function withPendingValue(
 
 function SessionOptionPopover(props: {
   demandModelCatalog?: () => void
+  refresh?: Pick<SessionOptionsSurface, 'refreshModelCatalog' | 'refreshingModelCatalog'>
   checkCliUpdate?: () => void
   cliUpdate?: SessionOptionsCliUpdate
   model: SessionOptionDescriptor
@@ -322,6 +323,8 @@ function SessionOptionPopover(props: {
                 busy={pendingIds.has(model.id)}
                 onSelect={(value) => set(model, value)}
                 cliUpdate={props.cliUpdate}
+                onRefresh={props.refresh?.refreshModelCatalog}
+                refreshing={props.refresh?.refreshingModelCatalog === true}
               />
             ) : (
               <NativeChatSessionOptionWriteGroup
@@ -394,6 +397,7 @@ function NativeChatSessionOptionPickersInner({
     <div className="flex min-w-0 items-center text-chat-foreground-faint">
       <SessionOptionPopover
         demandModelCatalog={surface.demandModelCatalog}
+        refresh={surface}
         checkCliUpdate={surface.checkCliUpdate}
         cliUpdate={surface.cliUpdate}
         model={model}

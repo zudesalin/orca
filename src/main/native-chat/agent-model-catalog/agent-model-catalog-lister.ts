@@ -84,6 +84,18 @@ export function retireAgentModelCatalogListing(
   listingWaiters.notify(fingerprint)
 }
 
+export function retireAgentModelCatalogListings(
+  refreshes: Map<string, InFlightListing>,
+  listingWaiters: AgentModelCatalogListingWaiters,
+  agent: string
+): void {
+  for (const [fingerprint, flight] of refreshes) {
+    if (flight.agent === agent) {
+      retireAgentModelCatalogListing(refreshes, listingWaiters, fingerprint, flight)
+    }
+  }
+}
+
 export function refreshAgentModelCatalogListing(input: {
   fingerprint: string
   agent: string

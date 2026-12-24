@@ -9,6 +9,7 @@ import type {
   AgentModelCatalogProbe
 } from './agent-model-catalog-store'
 import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 import type {
   AgentModelCatalogWorkspaceDeps,
   AgentModelCatalogRecord
@@ -63,6 +64,13 @@ export type AgentModelCatalogService = {
   stop: () => void | Promise<void>
   /** A chat under this record's account proved its start: a held reason is re-checked sooner. */
   providerStarted: (record: AgentSessionRecord, source?: () => boolean) => void
+  /** A provider refused this model for a send: remember it and re-list in the background. */
+  markModelUnavailable: (params: {
+    agent: string
+    modelId: string
+    unavailable: AgentModelUnavailable
+    sessionId?: string
+  }) => void
 }
 
 export type AgentModelCatalogReadParams = {

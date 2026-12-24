@@ -4,6 +4,10 @@ import {
   providerDiagnostic,
   type SubmissionRejectionFact
 } from '../../../shared/agent-session/failures/agent-session-failure'
+import {
+  classifyAgentModelUnavailable,
+  type AgentModelUnavailable
+} from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 
 import type { AcpDialect, AcpTurnEnding } from '../acp-dialects/acp-dialect'
 
@@ -59,16 +63,43 @@ export function acpSignInRequiredFailure(
   })
 }
 
+/** A provider refusal that names a model it cannot serve; a later opaque id keeps the earlier reason. */
+export function acpModelUnavailable(
+  refusal: string | undefined,
+  remembered?: AgentModelUnavailable
+): AgentModelUnavailable | undefined {
+  const classified = classifyAgentModelUnavailable(refusal)
+  if (!classified) {
+    return undefined
+  }
+  return classified.cause === 'modelNotFound' &&
+    !classified.detail &&
+    remembered?.cause === 'providerOff'
+    ? remembered
+    : classified
+}
+
+export function acpModelUnavailableFact(
+  unavailable: AgentModelUnavailable
+): SubmissionRejectionFact {
+  const detail = unavailable.detail ? providerDiagnostic(unavailable.detail, 'person') : undefined
+  return agentSessionFailureFact('modelUnavailable', detail ? { detail } : {})
+}
+
 /** Why the agent refused a prompt, as the person is told; a missing model outranks its sign-in wording. */
 export function acpPromptRejection(
   refusal: string,
   signedOut: boolean,
   noModel: SubmissionRejectionFact | undefined,
   account: AgentSessionAccountKind | undefined,
-  predictionPermissionDenied = false
+  predictionPermissionDenied = false,
+  unavailable?: AgentModelUnavailable
 ): SubmissionRejectionFact {
   if (noModel) {
     return noModel
+  }
+  if (unavailable) {
+    return acpModelUnavailableFact(unavailable)
   }
   const detail = providerDiagnostic(refusal, 'person')
   return agentSessionFailureFact(signedOut ? 'notSignedIn' : 'providerRejected', {

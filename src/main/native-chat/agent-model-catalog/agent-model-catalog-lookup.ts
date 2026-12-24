@@ -56,6 +56,7 @@ export function createAgentModelCatalogLookup(
       const refresh = refreshes.join(found.key, found.launch)
       if (params.relist && !params.savedOnly) {
         refresh.relist()
+        deps.store.clearModelUnavailable(params.agent)
       }
       refresh.hold(operation)
       refresh.want(

@@ -1,4 +1,5 @@
 import type { AgentChoiceCliForm } from '../../../agent-launch/choices/agent-launch-choices'
+import type { AgentModelUnavailable } from '../model-catalog/agent-model-unavailable'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import type {
   SessionOptionDescriptor,
@@ -59,6 +60,8 @@ export type CatalogModel = {
   contextWindowTokens?: number
   /** The listing says the model runs Approve for me; absent is unknown, which offers it nowhere. */
   supportsAutoMode?: boolean
+  /** The provider refused this model recently; offered only as an unavailable row. */
+  unavailable?: AgentModelUnavailable
   options: CatalogOption[]
 }
 

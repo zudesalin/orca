@@ -1,5 +1,5 @@
 import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-markers'
-import { freshCatalogListsModel } from '../model-catalog/fresh-model-listing'
+import { freshCatalogListsModel, recordAcpUnavailable } from '../model-catalog/fresh-model-listing'
 import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
@@ -260,6 +260,7 @@ function createAcpAdapter(
           sessionId,
           model
         }),
+      onModelUnavailable: recordAcpUnavailable(context.host, spec.agent),
       hasActiveWorkerDispatch: deps.hasActiveWorkerDispatch,
       ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
       onDispatchSettledLate: followUps.onDispatchSettledLate,

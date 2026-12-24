@@ -17,7 +17,9 @@ import type {
 
 import type { AcpDialect, AcpDialectNotification, AcpTurnEnding } from '../acp-dialects/acp-dialect'
 import type { SessionUpdate } from '../generated/acp-protocol.generated'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 import { ACP_SUBSTANTIVE_UPDATES } from './acp-session-update'
+import { acpModelUnavailable, acpModelUnavailableFact } from '../turns/acp-prompt-failure'
 import {
   AcpProvisionalFailureNotices,
   type PendingAcpFailureNotice
@@ -30,6 +32,24 @@ import {
   mergeAcpTurnFailureEvidence
 } from '../turns/acp-turn-failure-evidence'
 
+export function createAcpTurnFailures(
+  sessionId: string,
+  dialect: AcpDialect,
+  activeTurn: () => string | undefined,
+  model: {
+    agentName?: string
+    onModelUnavailable?: (unavailable: AgentModelUnavailable) => void
+  }
+): AcpTurnFailures {
+  return new AcpTurnFailures(
+    sessionId,
+    dialect,
+    model.agentName,
+    activeTurn,
+    model.onModelUnavailable
+  )
+}
+
 /** Deduplicate failure rows by turn, accepting later reasons when earlier reports lacked one. */
 export class AcpTurnFailures {
   private readonly rows = new BoundedMap<string, AcpTurnFailureEvidence>({
@@ -39,14 +59,21 @@ export class AcpTurnFailures {
   private retryRun?: { item: string; turn: string | undefined; attempt: number }
   private retryRuns = 0
   private lost?: Error
+  private lastUnavailable?: AgentModelUnavailable
 
   constructor(
     private readonly sessionId: string,
     private readonly dialect: AcpDialect,
     private readonly agentName: string | undefined,
-    private readonly activeTurn: () => string | undefined
+    private readonly activeTurn: () => string | undefined,
+    private readonly onModelUnavailable?: (unavailable: AgentModelUnavailable) => void
   ) {
     this.provisional = new AcpProvisionalFailureNotices(dialect)
+  }
+
+  /** The provider's latest reason a listed model could not serve, for its later opaque refusal. */
+  lastModelUnavailable(): AgentModelUnavailable | undefined {
+    return this.lastUnavailable
   }
 
   has(turn: string): boolean {
@@ -204,6 +231,14 @@ export class AcpTurnFailures {
       return []
     }
     this.rows.set(turn, evidence)
+    const unavailable =
+      authenticationRequired || evidence.modelNotSelected || usageLimited
+        ? undefined
+        : acpModelUnavailable(evidence.text, this.lastUnavailable)
+    if (unavailable) {
+      this.lastUnavailable = unavailable
+      this.onModelUnavailable?.(unavailable)
+    }
     const failure = authenticationRequired
       ? agentSessionFailureFact('notSignedIn', {
           detail: diagnostic,
@@ -216,7 +251,9 @@ export class AcpTurnFailures {
               detail: diagnostic,
               usageLimit: limit
             })
-          : null
+          : unavailable
+            ? acpModelUnavailableFact(unavailable)
+            : null
     return [
       {
         type: 'item.update',

@@ -1,4 +1,5 @@
 import type { SubmissionRejectionFact } from '../../../shared/agent-session/failures/agent-session-failure'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 import type { AgentJournalDispatchRejection } from '../../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalItemIdentity } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
@@ -63,4 +64,6 @@ export type AcpStructuredTurnsDeps = {
   onQueueBoundary?: () => void
   /** The agent had no model for the prompt, which it may word like a sign-in failure. */
   modelRefusal?: (error: AcpAgentError) => SubmissionRejectionFact | undefined
+  /** The provider refused the chat's model: mark it unavailable and relist the catalog. */
+  onModelUnavailable?: (unavailable: AgentModelUnavailable) => void
 }

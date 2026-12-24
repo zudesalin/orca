@@ -2,10 +2,27 @@ import type { AcpStructuredChild } from '../children/acp-structured-child'
 import { acpProcessEnvironment } from '../../launch/acp-launch-invocation'
 import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
 import { askAcpContextReport } from '../../turns/acp-context-report'
+import { acpNoModelSelected } from '../../turns/acp-model-command'
 import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
+import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
+import type { AcpStructuredOptions } from '../../options/acp-structured-options'
 
 /** The spec's dialect, how its turns compact (a slash command, or the spec's own side channel) and
  *  what follows its last prompt. */
+/** Ties the turn's model refusal and refusal callback to this chat's options and host. */
+export function acpTurnsModelDeps(
+  launch: AcpStructuredLaunch,
+  options: AcpStructuredOptions,
+  sessionId: string,
+  deps: Pick<AcpStructuredSessionAdapterDeps, 'onModelUnavailable'>
+): Pick<AcpStructuredTurnsDeps, 'modelRefusal' | 'onModelUnavailable'> {
+  return {
+    modelRefusal: (error) => acpNoModelSelected(launch.spec.dialect, options, error),
+    onModelUnavailable: (unavailable) =>
+      deps.onModelUnavailable?.(sessionId, options.currentModel(), unavailable)
+  }
+}
+
 export function acpTurnsDialectDeps(
   launch: AcpStructuredLaunch,
   child: AcpStructuredChild,

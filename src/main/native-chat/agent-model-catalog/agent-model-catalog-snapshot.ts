@@ -224,6 +224,18 @@ export function projectAgentModelCatalogSnapshot(
         !independent || verified
       )
     : null
+  const marked = result
+    ? {
+        ...result,
+        models: result.models.map((model) => {
+          if (model.unavailable) {
+            return model
+          }
+          const unavailable = deps.store.modelUnavailableFor(params.agent, model.id)
+          return unavailable ? { ...model, unavailable } : model
+        })
+      }
+    : null
   const heldUnavailable = deps.store.failure(bound.fingerprint)?.unavailable
   // A running agent reports sign-in via its own start refusal and turn rows, not a folder probe.
   const unavailable =
@@ -231,12 +243,12 @@ export function projectAgentModelCatalogSnapshot(
       ? heldUnavailable
       : undefined
   return {
-    ...(result ?? { origin: 'unknown' }),
-    ...(result?.listingNamesConfiguredModel &&
+    ...(marked ?? { origin: 'unknown' }),
+    ...(marked?.listingNamesConfiguredModel &&
     deps.agentReadsProjectModelConfig?.(params.agent) === false
       ? { defaultHoldsInEveryWorkspace: true as const }
       : {}),
-    ...(result &&
+    ...(marked &&
     ((independent && !params.legacy) ||
       deps.listsInChatFolder?.has(params.agent) ||
       bound.folder !== undefined ||
