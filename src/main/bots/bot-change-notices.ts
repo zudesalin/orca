@@ -108,7 +108,7 @@ type AgentPhaseChange = { kind: string; paneKey: string; workspace: { worktreeId
 export type BotPaneFacts = {
   /** The bot whose home `worktreeId` is, or whose home a worktree sits under (its agents work for it). */
   botOfWorkspace: (worktreeId: string) => string | null
-  /** The bot whose chat, worker or run a pane is. */
+  /** The bot whose chat, worker or run a pane is: a Dispatch's starter wins over its workspace's owner. */
   botOfPane: (paneKey: string) => string | null
   /** The bot group room whose member the pane is, by group id; null when it is none's. */
   groupRoomOf: (sessionId: string) => string | null
@@ -129,7 +129,7 @@ export function botPhaseChangeScopes(
   const scopes: BotChangeScope[] = []
   const worktreeId = change.workspace?.worktreeId
   const find = (): string | null =>
-    (worktreeId ? facts.botOfWorkspace(worktreeId) : null) ?? facts.botOfPane(change.paneKey)
+    facts.botOfPane(change.paneKey) ?? (worktreeId ? facts.botOfWorkspace(worktreeId) : null)
   const worker = facts.workerPane(change.paneKey)
   const kinds: BotChangeKind[] = worker ? ['status', 'workers'] : ['status']
   // A worker no read bot claims may be a never-read bot's: read those once, then look again.
@@ -215,17 +215,17 @@ export function botIdsForAgentListPanes(
     if (!sessionId) {
       continue
     }
+    const indexedBotId = facts.botOfSession?.(sessionId) ?? null
+    if (indexedBotId) {
+      botIds.add(indexedBotId)
+      continue
+    }
     const workspaceId = facts.workspaceOfSession(sessionId) ?? facts.workspaceOfPane(paneKey)
     if (workspaceId) {
       const botId = facts.botOfHomeWorkspace(workspaceId)
       if (botId) {
         botIds.add(botId)
       }
-      continue
-    }
-    const indexedBotId = facts.botOfSession?.(sessionId) ?? null
-    if (indexedBotId) {
-      botIds.add(indexedBotId)
       continue
     }
     if (!facts.hasSessionRecords()) {

@@ -13,6 +13,10 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { getBotWorkerWorktrees } from '../../../../shared/bots/bot-homes'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { listBotWorkerHomeHints } from '@/lib/workspace/activation/bot-worker-home-hints'
+import { attributeBotWorkerWorkspaces } from '@/lib/workspace/activation/bot-worker-attribution'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { HostSectionRow } from '../../../../shared/sidebar-list/hosts/host-section-rows'
@@ -150,8 +154,15 @@ export function computeBotWindowUnmountedRows(
         installationId: selectBotStoreInstallationId(state, runtimeStatuses, claim.hostId)
       })
     )
+    const attributed = attributeBotWorkerWorkspaces(
+      home,
+      { childWorktrees, lineageChildrenByParentIdentity },
+      listBotWorkerHomeHints(),
+      homes,
+      getIndexedAllWorktrees(selectWorktreesByRepo(state))
+    )
     const ordered = rankWorktreesForSort({
-      worktrees: [...childWorktrees],
+      worktrees: [...attributed.childWorktrees],
       sortBy: 'smart',
       latched: false,
       repoMap,
@@ -163,7 +174,7 @@ export function computeBotWindowUnmountedRows(
       ? ordered.find(
           (worktree) =>
             isActiveSidebarWorkspace(worktree, active) ||
-            lineHoldsActive(worktree, lineageChildrenByParentIdentity, active)
+            lineHoldsActive(worktree, attributed.lineageChildrenByParentIdentity, active)
         )
       : undefined
 

@@ -15,12 +15,21 @@ import {
   isTabOwnedByThisWindow,
   isWorkspaceOwnedByThisWindow
 } from '../ownership/window-ownership-client'
-import { isEntityOpenPending } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
+import {
+  isEntityOpenPending,
+  isTabClosePending
+} from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './folder-workspace-activation'
 import { setBotWorkerHomeHints } from './bot-worker-home-hints'
 import { findHomeWorktreeTab, openBotWorkerHomeTargetInHome } from './bot-worker-home-tab'
 import { explicitBotWorkerHomeTarget } from './bot-worker-home-target'
-import { clearBotWorkerTabDismissedOutside, isBotWorkerTabDismissed } from './bot-worker-tab-ledger'
+import {
+  clearBotWorkerTabDismissedOutside,
+  findBotWorkerTabLocation,
+  forgetBotWorkerTabLocation,
+  isBotWorkerTabDismissed,
+  isBotWorkerTabReopened
+} from './bot-worker-tab-ledger'
 
 function discoveryTargets(state: AppState): RuntimeClientTarget[] {
   const targets: RuntimeClientTarget[] = [{ kind: 'local' }]
@@ -139,6 +148,37 @@ function ensureWorkerTabInHome(
   )
 }
 
+/** Closes auto-opened tabs this workspace has in other Homes, e.g. after a Dispatch's owner changed. */
+function closeMisplacedWorkerTabs(workspaceKey: string, homeKey: string): void {
+  const state = useAppStore.getState()
+  const folders = selectFolderWorkspaces(state)
+  for (const [tabHomeKey, tabs] of Object.entries(state.unifiedTabsByWorktree)) {
+    if (!tabs || tabs.length === 0 || tabHomeKey === homeKey) {
+      continue
+    }
+    for (const tab of tabs) {
+      if (tab.contentType !== 'worktree' || tab.entityId !== workspaceKey) {
+        continue
+      }
+      const location = findBotWorkerTabLocation(workspaceKey, tabHomeKey)
+      if (!location || isBotWorkerTabReopened(workspaceKey, tabHomeKey, tab.id)) {
+        continue
+      }
+      const folder = folders.find((row) => folderWorkspaceKey(row.id) === tabHomeKey)
+      const tabHostId = folder ? getRepoExecutionHostId(folder) : location.homeHostId
+      if (!isTabOwnedByThisWindow(tabHomeKey, tab.id, tabHostId) || isTabClosePending(tab.id)) {
+        continue
+      }
+      state.closeUnifiedTab(tab.id, {
+        preserveWorktreeSelection: true,
+        recordInteraction: false,
+        recordClose: 'cleanup'
+      })
+      forgetBotWorkerTabLocation(workspaceKey, tabHomeKey)
+    }
+  }
+}
+
 /** Opens or repairs Home tabs for every active worker a bot chat started, across reachable hosts. */
 export async function reconcileActiveBotWorkerTabs(isCancelled: () => boolean): Promise<void> {
   const discovered = await discoverWorkerHomes(
@@ -164,6 +204,7 @@ export async function reconcileActiveBotWorkerTabs(isCancelled: () => boolean): 
       if (isCancelled()) {
         return
       }
+      closeMisplacedWorkerTabs(workspaceKey, homeKey)
       ensureWorkerTabInHome(workspaceKey, homeKey, hostId)
     }
   }
