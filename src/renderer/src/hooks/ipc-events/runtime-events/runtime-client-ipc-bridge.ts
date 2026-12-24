@@ -51,6 +51,7 @@ import {
 } from './runtime-environment-subscription-selection'
 import type { WorktreeEventRuntime } from '../workspace-catalog/worktree-event-runtime'
 import { noteOrchestrationSessionWorkersChanged } from '@/lib/orchestration-session-workers'
+import { scheduleBotWorkerTabReconcile } from '@/lib/workspace/activation/bot-worker-tab-reconcile'
 import { readPublishedSortOrders } from '../../../store/slices/worktrees/listing/worktree-sort-order-patch'
 import {
   catchUpHostAfterGap,
@@ -137,6 +138,7 @@ export function registerRuntimeClientIpcBridge(
     }
     if (event.type === 'botsChanged') {
       emitPairedBotsChanged(environmentId, readBotChangeScopeWithItems(event))
+      scheduleBotWorkerTabReconcile()
       return
     }
     if (event.type === 'orchestrationSessionWorkersChanged') {

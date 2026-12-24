@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import {
   getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
@@ -21,6 +22,8 @@ import {
   type EmbeddedBotWorkerOptions
 } from './bot-worker-home-target'
 import { ensureEmbeddedWorkerSurface } from './bot-worker-home-surface'
+import { markBotWorkerTabReopened, rememberBotWorkerTabLocation } from './bot-worker-tab-ledger'
+import { scheduleBotWorkerTabReconcile } from './bot-worker-tab-reconcile'
 
 export { resolveBotWorkerHome } from './bot-worker-home-target'
 
@@ -45,10 +48,15 @@ function showHomeWorktreeTab(homeKey: string, tabId: string, homeHostId: Executi
   state.setActiveTabType('agent-session', homeKey)
 }
 
+export type OpenBotWorkerInHomeTabOptions = EmbeddedBotWorkerOptions & {
+  /** Opened by the worktree catalog refresh rather than by the user; reaped once its worker settles. */
+  autoOpened?: boolean
+}
+
 /** Opens a bot/group worker beside its Home chat when this window owns both; null keeps the normal page activation. */
 export function openBotWorkerInHomeTab(
   workspaceKey: string,
-  opts: EmbeddedBotWorkerOptions | undefined,
+  opts: OpenBotWorkerInHomeTabOptions | undefined,
   activateHome: ActivateHomeFolder
 ): WorkspaceActivationOutcome | null {
   const state = useAppStore.getState()
@@ -78,21 +86,40 @@ export function openBotWorkerInHomeTab(
     return homeOutcome.refused.reason === 'workspace-missing' ? null : homeOutcome
   }
 
+  const location = {
+    workspaceKey,
+    homeKey,
+    homeHostId,
+    targetHostId: target.targetHostId ?? LOCAL_EXECUTION_HOST_ID
+  }
+  rememberBotWorkerTabLocation(location)
+  const autoOpened = opts?.autoOpened === true
+  const rememberOpened = (tabId: string): void => {
+    if (!autoOpened) {
+      markBotWorkerTabReopened(location, tabId)
+    }
+  }
+
   const surface = ensureEmbeddedWorkerSurface(useAppStore.getState(), target, homeKey, opts)
   const postState = useAppStore.getState()
   const existing = findHomeWorktreeTab(postState, homeKey, workspaceKey)
   if (existing) {
+    rememberOpened(existing.id)
     showHomeWorktreeTab(homeKey, existing.id, homeHostId)
+    scheduleBotWorkerTabReconcile()
     return { opened: surface }
   }
 
-  const drawHere = (tabId?: string): string =>
-    postState.createUnifiedTab(homeKey, 'worktree', {
+  const drawHere = (tabId?: string): string => {
+    const id = postState.createUnifiedTab(homeKey, 'worktree', {
       ...(tabId ? { id: tabId } : {}),
       entityId: workspaceKey,
       executionHostId: homeHostId,
       label: target.label
     }).id
+    rememberOpened(id)
+    return id
+  }
   const groupId =
     postState.activeGroupIdByWorktree[homeKey] ?? postState.ensureWorktreeRootGroup(homeKey)
   if (groupId) {
@@ -108,13 +135,18 @@ export function openBotWorkerInHomeTab(
         ...newGroupSplitOf(postState, homeKey, groupId, tabId)
       },
       facts: { label: target.label },
-      shown: (shownId) => showHomeWorktreeTab(homeKey, shownId, homeHostId),
+      shown: (shownId) => {
+        rememberOpened(shownId)
+        showHomeWorktreeTab(homeKey, shownId, homeHostId)
+      },
       drawHere: () => drawHere(tabId)
     })
     if (sent) {
+      scheduleBotWorkerTabReconcile()
       return { opened: surface }
     }
   }
   showHomeWorktreeTab(homeKey, drawHere(), homeHostId)
+  scheduleBotWorkerTabReconcile()
   return { opened: surface }
 }

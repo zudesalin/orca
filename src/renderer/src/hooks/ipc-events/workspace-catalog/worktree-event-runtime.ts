@@ -269,7 +269,7 @@ export function createWorktreeEventRuntime(
       )
     }
   }
-  unsubs.push(worktreeChangeRefreshQueue.dispose)
+  botWorkerTabs.installBotWorkerTabLifecycle(unsubs, worktreeChangeRefreshQueue.dispose)
 
   const activateNotifiedWorktree = async (
     {
