@@ -1985,6 +1985,10 @@
       "newBotOrigin": "From {{name}}. It takes the workspace over when you create it.",
       "newBotOriginMain": "From {{name}}. When you create it, the hand-off lands in the new bot's main chat."
     },
+    "hosts": {
+      "count_one": "{{count}} bot",
+      "count_other": "{{count}} bots"
+    },
     "hover": {
       "itemsNeedYou_one": "{{count}} item it flagged for you",
       "itemsNeedYou_other": "{{count}} items it flagged for you",
@@ -2119,7 +2123,6 @@
         }
       }
     },
-    "upNext": {},
     "webhooks": {
       "card": {
         "starts": "Webhook · starts “{{automation}}”",

@@ -20,11 +20,11 @@ import { SidebarBotsSection } from './SidebarBotsSection'
 const M4: ExecutionHostId = 'runtime:m4'
 const LINUX: ExecutionHostId = 'runtime:linux'
 
-const openBotWorkspace = vi.hoisted(() => vi.fn(async () => true))
+const openBotHomeTab = vi.hoisted(() => vi.fn(async () => true))
 
 vi.mock('@/lib/bot-catalog', async (importOriginal) => {
   const actual = await importOriginal<typeof BotCatalogModule>()
-  return { ...actual, openBotWorkspace }
+  return { ...actual, openBotHomeTab }
 })
 
 const uiSet = vi.fn(async (_patch: unknown) => undefined)
@@ -144,7 +144,7 @@ function hostEntries(frame: HTMLElement, hostId: string): HTMLElement[] {
 }
 
 beforeEach(() => {
-  openBotWorkspace.mockClear()
+  openBotHomeTab.mockClear()
   onOpenBot.mockClear()
   uiSet.mockClear()
   installApi()
@@ -281,7 +281,7 @@ describe('Bots sidebar host grouping', () => {
       fireEvent.click(row)
     })
     await waitFor(() =>
-      expect(openBotWorkspace).toHaveBeenCalledWith(
+      expect(openBotHomeTab).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'reviewer', hostId: 'local' }),
         expect.anything()
       )
