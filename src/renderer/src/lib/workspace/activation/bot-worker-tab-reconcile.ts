@@ -17,6 +17,7 @@ import {
   collectBotWorkerTabCandidates,
   type ActivityGroup
 } from './bot-worker-tab-reconcile-candidates'
+import { reconcileMissingWorktreeTabs } from './missing-worktree-tab-reconcile'
 
 const RECONCILE_DEBOUNCE_MS = 60
 
@@ -32,6 +33,7 @@ async function reconcilePass(): Promise<void> {
   if (!canReconcile()) {
     return
   }
+  reconcileMissingWorktreeTabs()
   const candidates = collectBotWorkerTabCandidates(useAppStore.getState())
   if (candidates.length === 0) {
     return
@@ -125,10 +127,14 @@ export function scheduleBotWorkerTabReconcile(): void {
 
 function inputsChanged(state: AppState, previous: AppState): boolean {
   return (
+    state.workspaceSessionReady !== previous.workspaceSessionReady ||
     state.unifiedTabsByWorktree !== previous.unifiedTabsByWorktree ||
     selectFolderWorkspaces(state) !== selectFolderWorkspaces(previous) ||
     state.worktreesByRepo !== previous.worktreesByRepo ||
     state.detectedWorktreesByRepo !== previous.detectedWorktreesByRepo ||
+    state.worktreeCatalogAuthorityByRepoHost !== previous.worktreeCatalogAuthorityByRepoHost ||
+    state.folderWorkspaceCatalogByHost !== previous.folderWorkspaceCatalogByHost ||
+    state.sshConnectionStates !== previous.sshConnectionStates ||
     state.projectGroups !== previous.projectGroups ||
     state.repos !== previous.repos ||
     state.settings !== previous.settings ||

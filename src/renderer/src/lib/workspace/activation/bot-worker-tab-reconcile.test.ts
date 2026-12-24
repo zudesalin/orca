@@ -7,6 +7,8 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { workspaceIdentityOf } from '../../../../../shared/window-ownership/window-claims'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { TEST_REPO } from '@/store/repos/repo.test-fixture'
+import { worktreeCatalogVersionKey } from '@/store/slices/worktrees/listing/worktree-catalog-version-state'
 import { layoutApplyTestTransport } from '@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
 import { loadMainLayoutModel } from '@/runtime/workspace-layout/testing/main-loaded-layout-frames.test-fixture'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
@@ -168,6 +170,35 @@ function seedHome({
   })
 }
 
+function confirmCatalogAbsence(repoId = 'repo-1') {
+  useAppStore.setState({
+    workspaceSessionReady: true,
+    repos: [{ ...TEST_REPO, id: repoId, executionHostId: 'local' }],
+    detectedWorktreesByRepo: {
+      [repoId]: { repoId, authoritative: true, source: 'git', worktrees: [] }
+    },
+    worktreeCatalogAuthorityByRepoHost: {
+      [worktreeCatalogVersionKey(repoId, 'local')]: { executionHostId: 'local' }
+    }
+  })
+}
+
+function savedHomeTabIds(): string[] {
+  const saved = saveWorkspaceLayout({
+    ...loadWorkspaceLayout(
+      LOCAL_EXECUTION_HOST_ID,
+      buildWorkspaceSessionPayload(useAppStore.getState()),
+      nameBasedLoadContext()
+    ),
+    layout: layoutApplyTestTransport.mainModel!
+  })
+  const parsed = parseWorkspaceSessionSalvaging(JSON.parse(JSON.stringify(saved)))
+  if (!parsed.ok) {
+    return []
+  }
+  return parsed.value.unifiedTabs?.[HOME_KEY]?.map((tab) => tab.id) ?? []
+}
+
 function homeTabs(): Tab[] {
   return useAppStore.getState().unifiedTabsByWorktree[HOME_KEY] ?? []
 }
@@ -249,20 +280,185 @@ describe('reconcileBotWorkerTabs', () => {
     expect(layoutApplyTestTransport.sentOfType('closeTabs')).toHaveLength(closesBefore)
   })
 
-  it('keeps tabs for active workers and for workspaces the host cannot classify', async () => {
+  it('keeps active worker tabs and closes bot-owned tabs with no recorded dispatch', async () => {
     const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
     const activeTab = workerTab('active-tab', WORKER_ID, 'active worker')
-    const unknownTab = workerTab('unknown-tab', WORKER_B_ID, 'unknown worker')
-    await openHome([homeChat, activeTab, unknownTab], {
-      worktrees: [makeBotWorker(WORKER_ID, 'active'), makeBotWorker(WORKER_B_ID, 'unknown')]
+    const noDispatchTab = workerTab('no-dispatch-tab', WORKER_B_ID, 'orphan worker')
+    await openHome([homeChat, activeTab, noDispatchTab], {
+      worktrees: [makeBotWorker(WORKER_ID, 'active'), makeBotWorker(WORKER_B_ID, 'orphan')]
     })
     activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
 
     await settleAndSync()
 
-    expect(tabIds()).toEqual(['home-chat', 'active-tab', 'unknown-tab'])
-    expect(mainWorkspaceTabIds()).toEqual(['home-chat', 'active-tab', 'unknown-tab'])
+    expect(tabIds()).toEqual(['home-chat', 'active-tab'])
+    expect(mainWorkspaceTabIds()).toEqual(['home-chat', 'active-tab'])
+    expect(layoutApplyTestTransport.sentOfType('closeTabs').flatMap((c) => c.tabIds)).toEqual([
+      'no-dispatch-tab'
+    ])
+  })
+
+  it('closes an ordinary deleted worktree tab with no dispatch record once the catalog confirms absence', async () => {
+    catalog.bots = []
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const deletedKey = 'repo-1::/tmp/jaeger'
+    await openHome([homeChat, workerTab('chore-tab', deletedKey, 'Chore new child worktree')], {
+      worktrees: []
+    })
+    confirmCatalogAbsence()
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat'])
+    expect(mainWorkspaceTabIds()).toEqual(['home-chat'])
+    expect(activity.calls).toHaveLength(0)
+    expect(layoutApplyTestTransport.sentOfType('closeTabs').flatMap((c) => c.tabIds)).toEqual([
+      'chore-tab'
+    ])
+    expect(savedHomeTabIds()).toEqual(['home-chat'])
+  })
+
+  it('keeps ordinary worktree tabs whose worktree still exists', async () => {
+    catalog.bots = []
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const liveKey = 'repo-1::/tmp/live'
+    await openHome(
+      [
+        homeChat,
+        workerTab('live-tab', liveKey, 'keep me'),
+        workerTab('deleted-tab', 'repo-1::/tmp/gone', 'Chore new child worktree')
+      ],
+      { worktrees: [makeWorktree({ id: liveKey, repoId: 'repo-1', path: '/tmp/live' })] }
+    )
+    confirmCatalogAbsence()
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat', 'live-tab'])
+    expect(mainWorkspaceTabIds()).toEqual(['home-chat', 'live-tab'])
+  })
+
+  it('leaves deleted worktree tabs claimed by another window untouched', async () => {
+    catalog.bots = []
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const deletedKey = 'repo-1::/tmp/jaeger'
+    await openHome([homeChat, workerTab('chore-tab', deletedKey, 'Chore new child worktree')], {
+      worktrees: []
+    })
+    setWindowOwnershipSnapshot(
+      {
+        claims: [],
+        ownerByWorkspace: {},
+        splitByWorkspace: {
+          [workspaceIdentityOf('local', HOME_KEY)]: [
+            { windowKey: 'workspace-window-2', tabIds: ['chore-tab'] }
+          ]
+        }
+      },
+      { hydrated: true }
+    )
+    confirmCatalogAbsence()
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat', 'chore-tab'])
     expect(layoutApplyTestTransport.sentOfType('closeTabs')).toHaveLength(0)
+  })
+
+  it('drops leftover tabs inside a deleted worktree workspace after restart', async () => {
+    catalog.bots = []
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const deletedKey = 'repo-1::/tmp/jaeger'
+    await openHome([homeChat, workerTab('chore-tab', deletedKey, 'Chore new child worktree')], {
+      worktrees: []
+    })
+    useAppStore.setState((state) => ({
+      unifiedTabsByWorktree: {
+        ...state.unifiedTabsByWorktree,
+        [deletedKey]: [
+          makeTab({
+            id: 'gone-chat',
+            worktreeId: deletedKey,
+            groupId: 'gone-group',
+            contentType: 'agent-session',
+            entityId: 'session-1',
+            label: 'Chat'
+          }),
+          makeTab({
+            id: 'gone-terminal',
+            worktreeId: deletedKey,
+            groupId: 'gone-group',
+            contentType: 'terminal',
+            entityId: 'pty-1',
+            label: 'Terminal'
+          })
+        ]
+      },
+      groupsByWorktree: {
+        ...state.groupsByWorktree,
+        [deletedKey]: [
+          {
+            id: 'gone-group',
+            worktreeId: deletedKey,
+            activeTabId: 'gone-chat',
+            tabOrder: ['gone-chat', 'gone-terminal'],
+            recentTabIds: ['gone-chat']
+          }
+        ]
+      },
+      layoutByWorktree: {
+        ...state.layoutByWorktree,
+        [deletedKey]: { type: 'leaf', groupId: 'gone-group' }
+      },
+      activeGroupIdByWorktree: {
+        ...state.activeGroupIdByWorktree,
+        [deletedKey]: 'gone-group'
+      }
+    }))
+    confirmCatalogAbsence()
+
+    await settleAndSync()
+
+    expect(useAppStore.getState().unifiedTabsByWorktree[deletedKey]).toBeUndefined()
+    expect(tabIds()).toEqual(['home-chat'])
+  })
+
+  it('reconciles a deleted worktree tab when the catalog authority arrives after install', async () => {
+    catalog.bots = []
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const deletedKey = 'repo-1::/tmp/jaeger'
+    await openHome([homeChat, workerTab('chore-tab', deletedKey, 'Chore new child worktree')], {
+      worktrees: []
+    })
+    useAppStore.setState({
+      workspaceSessionReady: true,
+      repos: [{ ...TEST_REPO, id: 'repo-1', executionHostId: 'local' }],
+      detectedWorktreesByRepo: {
+        'repo-1': { repoId: 'repo-1', authoritative: true, source: 'git', worktrees: [] }
+      },
+      worktreeCatalogAuthorityByRepoHost: {}
+    })
+    const uninstall = installBotWorkerTabReconcile()
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      expect(tabIds()).toEqual(['home-chat', 'chore-tab'])
+      useAppStore.setState({
+        worktreeCatalogAuthorityByRepoHost: {
+          [worktreeCatalogVersionKey('repo-1', 'local')]: { executionHostId: 'local' }
+        }
+      })
+      await vi.waitFor(
+        () =>
+          expect(
+            layoutApplyTestTransport.sentOfType('closeTabs').flatMap((c) => c.tabIds)
+          ).toContain('chore-tab'),
+        { timeout: 1_000 }
+      )
+      await main!.settle()
+      expect(tabIds()).toEqual(['home-chat'])
+    } finally {
+      uninstall()
+    }
   })
 
   it('respects an explicit reopen until the workspace is active again, and persists the closed state', async () => {
@@ -410,6 +606,7 @@ describe('reconcileBotWorkerTabs', () => {
   it('reconciles when installed and stops after its cleanup', async () => {
     const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
     await openHome([homeChat, workerTab('worker-tab', WORKER_ID, 'fix worker')])
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
     const uninstall = installBotWorkerTabReconcile()
     try {
       await vi.waitFor(() => expect(activity.calls.length).toBeGreaterThan(0), { timeout: 1_000 })

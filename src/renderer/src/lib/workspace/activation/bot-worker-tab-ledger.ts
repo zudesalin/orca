@@ -157,6 +157,16 @@ export function isBotWorkerTabReopened(
   return Boolean(entry?.reopenedTabIds.includes(tabId))
 }
 
+export function forgetBotWorkerTabLocation(workspaceKey: string, homeKey: string): void {
+  const entries = readStoredEntries()
+  const index = findEntryIndex(entries, workspaceKey, homeKey)
+  if (index < 0) {
+    return
+  }
+  entries.splice(index, 1)
+  writeStoredEntries(entries)
+}
+
 export function clearBotWorkerTabReopened(workspaceKey: string, homeKey: string): void {
   const entries = readStoredEntries()
   const index = findEntryIndex(entries, workspaceKey, homeKey)

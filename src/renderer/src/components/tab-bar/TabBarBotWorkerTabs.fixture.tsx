@@ -10,6 +10,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { worktreeCatalogVersionKey } from '@/store/slices/worktrees/listing/worktree-catalog-version-state'
 import TabBar from './TabBar'
 
 const bot: Bot = {
@@ -38,6 +39,7 @@ const RUNNING_WORKER = 'repo-1::running-worker'
 const SETTLED_TASK = 'repo-1::settled-task'
 const SETTLED_CHORE = 'repo-1::settled-chore'
 const SETTLED_HANDOFF = 'repo-1::settled-handoff'
+const DELETED_CHORE = 'repo-1::deleted-chore'
 
 const HOME_FOLDER: FolderWorkspace = {
   id: bot.folderWorkspaceId,
@@ -123,7 +125,8 @@ const TABS: Tab[] = [
   workerTab('task-tab', SETTLED_TASK, 'Task 3ff5a0a0', 2),
   workerTab('chore-tab-1', SETTLED_CHORE, 'Chore new child', 3),
   workerTab('chore-tab-2', SETTLED_CHORE, 'Chore new child', 4),
-  workerTab('handoff-tab', SETTLED_HANDOFF, 'bot-handoff-main', 5)
+  workerTab('handoff-tab', SETTLED_HANDOFF, 'bot-handoff-main', 5),
+  workerTab('deleted-chore-tab', DELETED_CHORE, 'Chore new child worktree', 6)
 ]
 
 const ACTIVITY: Record<string, 'active' | 'settled'> = {
@@ -182,6 +185,22 @@ const STORE = {
   activeWorkspaceExecutionHostId: 'local' as const,
   activeGroupIdByWorktree: { [WORKSPACE_ID]: GROUP_ID },
   folderWorkspaces: [HOME_FOLDER],
+  repos: [
+    {
+      id: 'repo-1',
+      path: '/tmp/repo-1',
+      displayName: 'Repo 1',
+      badgeColor: '#000',
+      addedAt: 0,
+      executionHostId: 'local' as const
+    }
+  ],
+  detectedWorktreesByRepo: {
+    'repo-1': { repoId: 'repo-1', authoritative: true, source: 'git' as const, worktrees: [] }
+  },
+  worktreeCatalogAuthorityByRepoHost: {
+    [worktreeCatalogVersionKey('repo-1', 'local')]: { executionHostId: 'local' as const }
+  },
   worktreesByRepo: {
     'repo-1': [
       botWorker(RUNNING_WORKER, 'Fix flaky upload test'),
@@ -277,7 +296,13 @@ const reconcile = async (): Promise<void> => {
   const { useAppStore } = await import('@/store')
   await reconcileBotWorkerTabs()
   await new Promise((resolve) => setTimeout(resolve, 0))
-  const expectedClosed = ['task-tab', 'chore-tab-1', 'chore-tab-2', 'handoff-tab']
+  const expectedClosed = [
+    'task-tab',
+    'chore-tab-1',
+    'chore-tab-2',
+    'handoff-tab',
+    'deleted-chore-tab'
+  ]
   const closed = [...closedTabIds].sort()
   if (JSON.stringify(closed) !== JSON.stringify(expectedClosed.sort())) {
     throw new Error(

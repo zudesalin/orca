@@ -7,6 +7,11 @@ import { isEditorTabContentType } from '../editor/tabs/editor-tab-content-type'
 import { buildActiveSurfacePatch } from './tabs-surface'
 import type { AppState } from '../../types'
 import './rename-worktree-layout'
+import {
+  folderWorkspaceKey,
+  parseWorkspaceKey,
+  worktreeWorkspaceKey
+} from '../../../../../shared/workspace/identity/workspace-scope'
 import { omitRecordKeys } from '../worktrees/teardown/record-key-omission'
 import { advanceFrameOutsideIndexesIfWarm } from '../../workspace-layout/frames/frame-records-shown-outside'
 import { recordDraft, tabBucketDraft } from '../../record-transitions/keyed-record-transitions'
@@ -17,6 +22,25 @@ import {
   pruneKeptEntries,
   type KeptWorktreeSurfaceRemoval
 } from './kept-worktree-surface-pruning'
+
+function removedWorkspaceTarget(entityId: string, worktreeIds: ReadonlySet<string>): boolean {
+  if (!entityId) {
+    return false
+  }
+  if (worktreeIds.has(entityId)) {
+    return true
+  }
+  const scope = parseWorkspaceKey(entityId)
+  if (scope?.type === 'folder') {
+    return worktreeIds.has(folderWorkspaceKey(scope.folderWorkspaceId))
+  }
+  if (scope?.type === 'worktree') {
+    return (
+      worktreeIds.has(scope.worktreeId) || worktreeIds.has(worktreeWorkspaceKey(scope.worktreeId))
+    )
+  }
+  return false
+}
 
 // Pure lifecycle patches let repo/worktree/SSH callers clear layout and other state in one atomic update.
 
@@ -59,7 +83,6 @@ export function removeWorktreeLayout(
 ): WorktreeLayoutPatch {
   const { worktreeIds, tabIds, activeFileCleared } = removed
   const omitByWorktree = <T>(m: Record<string, T> | undefined) => omitRecordKeys(m, worktreeIds)
-  const omitByTabId = <T>(m: Record<string, T> | undefined) => omitRecordKeys(m, tabIds)
   const removedActiveWorktree = s.activeWorktreeId != null && worktreeIds.has(s.activeWorktreeId)
   const kept = removed.kept ? createKeptWorktreeSurfacePruners(s, removed.kept) : null
   const keep = <T>(value: T, prune: ((value: T) => T) | undefined): T =>
@@ -134,6 +157,27 @@ export function removeWorktreeLayout(
       (tab) => !isEditorTabContentType(tab.contentType) || survivingIds.has(tab.entityId)
     )
     unifiedTabs.set(id, live.length === pruned.length ? pruned : live)
+  }
+  // Why: Home/tab owners can reference a removed worktree without living in its bucket.
+  for (const [workspaceId, sourceTabs] of Object.entries(s.unifiedTabsByWorktree)) {
+    if (worktreeIds.has(workspaceId)) {
+      continue
+    }
+    const currentTabs = unifiedTabs.get(workspaceId) ?? sourceTabs
+    if (
+      !currentTabs.some(
+        (tab) => tab.contentType === 'worktree' && removedWorkspaceTarget(tab.entityId, worktreeIds)
+      )
+    ) {
+      continue
+    }
+    unifiedTabs.set(
+      workspaceId,
+      currentTabs.filter(
+        (tab) =>
+          tab.contentType !== 'worktree' || !removedWorkspaceTarget(tab.entityId, worktreeIds)
+      )
+    )
   }
   const nextUnifiedTabs = unifiedTabs.finish()
   const liveTabIds = new Set(
@@ -218,10 +262,11 @@ export function removeWorktreeLayout(
     drafts.layout.delete(worktreeId)
     drafts.activeGroups.delete(worktreeId)
   }
+  const omittedTabIds = new Set([...tabIds, ...removedPlacementIds])
   const patch: WorktreeLayoutPatch = {
     tabsByWorktree: tabs.finish(),
-    terminalLayoutsByTabId: omitByTabId(s.terminalLayoutsByTabId),
-    ptyIdsByTabId: omitByTabId(s.ptyIdsByTabId),
+    terminalLayoutsByTabId: omitRecordKeys(s.terminalLayoutsByTabId, omittedTabIds),
+    ptyIdsByTabId: omitRecordKeys(s.ptyIdsByTabId, omittedTabIds),
     // Why: split-tab layout/group state is worktree-owned; leaving it makes a deleted worktree look restorable.
     unifiedTabsByWorktree: nextUnifiedTabs,
     groupsByWorktree: drafts.groups.finish(),
@@ -241,7 +286,7 @@ export function removeWorktreeLayout(
     activeTabTypeByWorktree: selection.activeTypes,
     recentlyClosedEditorTabsByWorktree: recentEditors,
     recentlyClosedTabKindsByWorktree: recentKinds,
-    activeTabId: s.activeTabId && tabIds.has(s.activeTabId) ? null : s.activeTabId,
+    activeTabId: s.activeTabId && omittedTabIds.has(s.activeTabId) ? null : s.activeTabId,
     activeFileId:
       activeFileCleared || (s.activeFileId && !survivingIds.has(s.activeFileId))
         ? null
