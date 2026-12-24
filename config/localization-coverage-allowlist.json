@@ -475,5 +475,9 @@
     "text": "https://",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/wecom/wecom-panel-fixture-catalog.ts",
+    "reason": "Sample agent and model display names for the WeCom panel fixture."
   }
 ]

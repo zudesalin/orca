@@ -6,7 +6,7 @@ import type {
 import type { AutomationRunMessage } from '../../shared/automations/automation-run-message'
 import type { BotGroupMessage } from '../../shared/bots/bot-group'
 import { ownerChatLines } from './bot-memory-tidy-up'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-orca-cli-command'
 import { botGroupTurnBody } from './bot-group-turn-body'
 
 const RUN: AutomationRunMessage = {
