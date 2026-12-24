@@ -12,7 +12,10 @@ export function remoteMemberAsked(message: BotGroupMessage, remoteKey: string | 
 }
 
 /** Other remote members' answers to this post, named with their computer, as context lines. */
-export function remoteAnswerLines(message: BotGroupMessage, remoteKey: string | null) {
+export function remoteAnswerLines(
+  message: Pick<BotGroupMessage, 'remoteAsks'>,
+  remoteKey: string | null
+) {
   return (message.remoteAsks ?? []).flatMap((ask) => {
     const id = remoteMemberKey(ask)
     const name = `${ask.name} (${ask.computer})`

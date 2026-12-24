@@ -7,6 +7,7 @@ import {
   BotGroupReplyMode
 } from './bot-group-schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { BOT_GROUP_HISTORY_MAX_LIMIT } from './bot-group-history'
 
 const GroupId = lazyZodSchema(() => z.object({ groupId: z.string().min(1) }))
 /** A room in the group: one of its threads, or the original room when absent. */
@@ -19,6 +20,19 @@ export const BotGroupCreate = lazyZodSchema(() =>
     botIds: z.array(z.string().min(1)).min(1).max(32),
     remoteBots: RemoteBots.optional(),
     openTab: z.boolean().optional()
+  })
+)
+
+/** A room member reading its room's recent messages on demand, named by the caller chat and the token
+ *  its run was given. `groupId` and `threadId` only select rooms that bot is currently a member of. */
+export const BotGroupMemberRead = lazyZodSchema(() =>
+  z.object({
+    callerSessionId: z.string().min(1),
+    botToken: z.string().min(1).optional(),
+    groupId: z.string().min(1).optional(),
+    threadId: z.string().min(1).optional(),
+    beforeSequence: z.number().int().positive().optional(),
+    limit: z.number().int().positive().max(BOT_GROUP_HISTORY_MAX_LIMIT).optional()
   })
 )
 

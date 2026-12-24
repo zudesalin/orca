@@ -1,6 +1,7 @@
 // A member's chat lives in its bot's home, so the bot's chat list, its row line, its items' Chat
 // field and "Replying in" all name it by its record: the room's name, not the room's prompt.
 import { botGroupRoom, type BotGroup } from '../../shared/bots/bot-group'
+import type { Bot } from '../../shared/bot-types'
 import { normalizeAgentSessionConversationName } from '../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { requireStructuredHost } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
@@ -9,6 +10,22 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 export function botGroupRoomTitle(group: BotGroup, threadId: string | undefined): string {
   const thread = threadId ? group.threads?.find((entry) => entry.id === threadId) : undefined
   return thread?.title ?? group.name
+}
+
+/** The names of the bots in a room: local members by their current names, then remote members with
+ *  their computer. */
+export function botGroupRoomMemberNames(
+  room: Pick<BotGroup, 'members' | 'remoteMembers'>,
+  bots: readonly Pick<Bot, 'id' | 'name'>[]
+): string[] {
+  const names = new Set<string>()
+  for (const member of room.members) {
+    names.add(bots.find((bot) => bot.id === member.botId)?.name ?? member.botId)
+  }
+  for (const member of room.remoteMembers ?? []) {
+    names.add(`${member.name} (${member.computer})`)
+  }
+  return [...names]
 }
 
 /** Names every member chat of `groups` (all rooms when omitted) after its room as saved when each

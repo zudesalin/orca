@@ -1,5 +1,6 @@
 import {
   BotGroupCreate,
+  BotGroupMemberRead,
   BotGroupRead,
   BotGroupTurnRows,
   BotGroupSend,
@@ -8,12 +9,15 @@ import {
   BotGroupDelete,
   BotGroupNewThread,
   BotGroupRenameThread,
-  BotGroupReorder
+  BotGroupReorder,
+  BOT_GROUP_ROOM_HISTORY_REFUSAL
 } from '../../../../shared/bots/bot-group'
+import { BOT_TOKEN_ENDED, botOfToken } from '../../../bots/bot-of-caller'
+import { readBotGroupMemberHistory } from '../../../bots/bot-group-member-history'
 import { discoverStoredBotGroups } from '../../../bots/bot-group-runtime-registry'
 import { loadBotSubsystems } from '../../construction/bot-subsystems-slot'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { defineMethod, type RpcContext } from '../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 async function botGroups(runtime: OrcaRuntimeService) {
   return (await loadBotSubsystems()).runtimeBotGroups(runtime)
@@ -58,6 +62,28 @@ export const BOT_GROUP_METHODS = [
     handler: async (_params, { runtime }) => {
       const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
       return { groups: groups?.store.listing() ?? [] }
+    }
+  }),
+  defineMethod({
+    name: 'bots.groups.history',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotGroupMemberRead,
+    handler: async (params, { runtime, pairedDeviceId }) => {
+      runtime.bots.assertEnabled()
+      if (pairedDeviceId !== undefined) {
+        throw new InvalidArgumentError(BOT_GROUP_ROOM_HISTORY_REFUSAL)
+      }
+      // The token names the bot; the chat must be that bot's current room member session.
+      const caller = botOfToken(runtime, params.botToken, pairedDeviceId)
+      if (caller.kind === 'ended') {
+        throw new InvalidArgumentError(BOT_TOKEN_ENDED)
+      }
+      if (caller.kind !== 'bot') {
+        throw new InvalidArgumentError(BOT_GROUP_ROOM_HISTORY_REFUSAL)
+      }
+      const groups = await botGroups(runtime)
+      return readBotGroupMemberHistory(groups, params, { tokenBotId: caller.bot.id })
     }
   }),
   defineMethod({

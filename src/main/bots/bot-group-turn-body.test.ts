@@ -6,6 +6,7 @@ import type {
 import type { AutomationRunMessage } from '../../shared/automations/automation-run-message'
 import type { BotGroupMessage } from '../../shared/bots/bot-group'
 import { ownerChatLines } from './bot-memory-tidy-up'
+import { BOT_ORCA_CLI } from './bot-preamble'
 import { botGroupTurnBody } from './bot-group-turn-body'
 
 const RUN: AutomationRunMessage = {
@@ -100,6 +101,48 @@ const turnOn = (message: BotGroupMessage, original: BotGroupMessage) =>
     roomName: 'Release',
     context: 'Scout: @Forge take this one'
   })
+
+describe('room context in the prompt', () => {
+  const own = line({ text: '/plan the release' })
+  const textOf = (input: Parameters<typeof botGroupTurnBody>[0]) => {
+    const body = botGroupTurnBody(input)
+    return body.blocks[0]?.type === 'text' ? body.blocks[0].text : ''
+  }
+
+  it('names the group, thread and members and points to the room read command', () => {
+    const text = textOf({
+      message: own,
+      original: own,
+      botName: 'Forge',
+      groupName: 'Ops',
+      threadName: 'Deploy',
+      members: ['Forge', 'Scout', 'Atlas (Build Box)'],
+      roomName: 'Deploy',
+      context: '[]'
+    })
+    expect(text).toContain('You are responding in the shared group "Ops" as "Forge".')
+    expect(text).toContain('This room is the thread "Deploy" in that group.')
+    expect(text).toContain('Group members here: "Forge", "Scout", "Atlas (Build Box)".')
+    expect(text).toContain(`\`${BOT_ORCA_CLI} bot group read\``)
+  })
+
+  it('keeps the original opening when no group details are passed', () => {
+    const text = textOf({
+      message: own,
+      original: own,
+      botName: 'Forge',
+      roomName: 'Release',
+      context: '[]'
+    })
+    expect(
+      text.startsWith(
+        'You are responding in the shared group "Release" as "Forge". Your Home transcript is separate. Room history below'
+      )
+    ).toBe(true)
+    expect(text).not.toContain('Group members here:')
+    expect(text).not.toContain('This room is the thread')
+  })
+})
 
 describe("a room turn on an event's or an item's words never reads as the owner's", () => {
   it.each([
