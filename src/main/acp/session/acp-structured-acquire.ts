@@ -183,6 +183,7 @@ export async function acquireAcpStructuredSession(input: {
         ? { requestGeneration: `relay:${relayed?.child.relayId ?? connection.relayId}` }
         : {}),
       onAgentTurnEnded: relayed?.turns.agentTurnEnded ?? connection.onAgentTurnEnded,
+      onModelUnavailable: (u) => deps.onModelUnavailable?.(sessionId, options.currentModel(), u),
       onSessionLost: (error) => {
         if (session && !childState.acpKeepsSessionAfterLoss(session, error)) {
           input.onConnectionLost(session, error)

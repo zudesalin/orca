@@ -28,16 +28,19 @@ import { AcpSubagents } from './acp-subagents'
 import { AcpChildSessions } from './acp-child-sessions'
 import { AcpTimelineOwnership } from './acp-timeline-ownership'
 import type { PromptResponse, SessionUpdate } from '../generated/acp-protocol.generated'
-import { AcpTurnFailures } from './acp-turn-failures'
+import { createAcpTurnFailures, type AcpTurnFailures } from './acp-turn-failures'
 import { acpAuthenticationRequired, acpPromptErrorDetail } from '../turns/acp-prompt-failure'
 import type { AcpTextDrop } from './acp-turn-messages'
 import type { PendingAcpFailureNotice } from './acp-provisional-failure-notices'
 import type { NativeChatSubagentState } from '../../../shared/native-chat/native-chat-types'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 
 export type AcpTimelineTranslatorOptions = {
   sessionId: string
   dialect?: AcpDialect
   agentName?: string
+  /** A provider refused a listed model for this turn. */
+  onModelUnavailable?: (unavailable: AgentModelUnavailable) => void
   onTextDropped?: (drop: AcpTextDrop) => void
   /** Number every turn's messages: a relayed agent's rows outlive the acquisition, and its
    *  replay rewrites the rows it saved. */
@@ -75,13 +78,12 @@ export class AcpTimelineTranslator {
     this.ownership = new AcpTimelineOwnership(this.dialect)
     this.providerSessionId = options.sessionId
     this.injectsPromptIdentity = this.dialect.injectedPromptIdentity === true
-    const { sessionId, agentName } = options
     const activeTurn = () => this.prompts.current?.turn ?? this.activeTurn
-    this.failures = new AcpTurnFailures(sessionId, this.dialect, agentName, activeTurn)
+    this.failures = createAcpTurnFailures(options.sessionId, this.dialect, activeTurn, options)
     const tools = this.ownership.tools
     this.backgroundTasks = new AcpBackgroundTaskTimeline(tools, options.probeLocalPid)
-    this.prompts = new AcpPromptTurns(sessionId, this.dialect, agentName)
-    this.children = new AcpChildSessions(sessionId, this.dialect, this.subagents, tools)
+    this.prompts = new AcpPromptTurns(options.sessionId, this.dialect, options.agentName)
+    this.children = new AcpChildSessions(options.sessionId, this.dialect, this.subagents, tools)
     this.agentTurns = new AcpAgentTurns(this.dialect, tools, this.backgroundTasks)
     this.updateContext = {
       ownership: this.ownership,

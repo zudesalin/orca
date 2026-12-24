@@ -15,6 +15,7 @@ import type { AcpSharedServerPool } from '../shared-server/acp-shared-server-poo
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionUserNameExpectation } from '../../runtime/agent-session/records/agent-session-record-conversation-name'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 
 // Grace begins at cancellation, before process close.
 export const ACP_STOP_GRACE_MS = 4_000
@@ -51,6 +52,12 @@ export type AcpStructuredSessionAdapterDeps = {
   readProcessStartTime?: (pid: number) => Promise<number | null>
   /** Whether Orca's model catalog for the chat, listed by a fresh process, includes `model`. */
   freshlyListsModel?: (sessionId: string, model: string) => Promise<boolean>
+  /** The provider refused the session's model; mark it unavailable and refresh the listing. */
+  onModelUnavailable?: (
+    sessionId: string,
+    modelId: string | undefined,
+    unavailable: AgentModelUnavailable
+  ) => void
   /** Whether `sessionId` currently holds an active orchestration worker dispatch. */
   hasActiveWorkerDispatch?: (sessionId: string) => boolean
   onEvent?: (event: StructuredAgentSessionLifecycleEvent) => void

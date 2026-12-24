@@ -11,7 +11,7 @@ import {
 } from '../transport/acp-errors'
 import { acpCompactPrompt } from './acp-compaction-turn'
 import { settleAcpAgentPromptError } from './acp-agent-prompt-error'
-import { acpPromptErrorDetail, acpPromptRejection } from './acp-prompt-failure'
+import { acpModelUnavailable, acpPromptErrorDetail, acpPromptRejection } from './acp-prompt-failure'
 import type { AcpStructuredTurnsDeps, AcpTurnSend } from './acp-turn-dispatch-contract'
 
 export type AcpInFlightTurn = {
@@ -147,7 +147,7 @@ export async function runAcpCompactTurn(
 }
 
 export function rejectAcpPreOpenSend(
-  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal'>,
+  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal' | 'onModelUnavailable'>,
   sink: Pick<AcpTurnSettlementSink, 'reject'>,
   clientMessageId: string,
   error: AcpAgentError
@@ -156,16 +156,36 @@ export function rejectAcpPreOpenSend(
   const detail = acpPromptErrorDetail(dialect, error)
   const signedOut = deps.lane.translator.authenticationRequired(error)
   const noModel = deps.modelRefusal?.(error)
+  const unavailable = acpModelUnavailable(
+    detail,
+    deps.lane.translator.failures.lastModelUnavailable()
+  )
+  if (unavailable) {
+    deps.onModelUnavailable?.(unavailable)
+  }
   const predictionDenied =
-    !signedOut && !noModel && dialect.promptFailure?.(error, 0)?.predictionPermissionDenied === true
+    !signedOut &&
+    !noModel &&
+    !unavailable &&
+    dialect.promptFailure?.(error, 0)?.predictionPermissionDenied === true
   sink.reject(
     clientMessageId,
-    acpPromptRejection(detail, signedOut, noModel, dialect.signInAccount, predictionDenied)
+    acpPromptRejection(
+      detail,
+      signedOut,
+      noModel,
+      dialect.signInAccount,
+      predictionDenied,
+      unavailable
+    )
   )
 }
 
 export function settleAcpActiveAgentFailure(
-  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal' | 'now'>,
+  deps: Pick<
+    AcpStructuredTurnsDeps,
+    'dialect' | 'lane' | 'modelRefusal' | 'now' | 'onModelUnavailable'
+  >,
   sink: Pick<AcpTurnSettlementSink, 'accept' | 'reject'>,
   send: AcpTurnSend,
   error: AcpAgentError
@@ -195,7 +215,10 @@ export function settleAcpUnexpectedError(
 }
 
 export function settleAcpEndedTurns(
-  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal' | 'now'>,
+  deps: Pick<
+    AcpStructuredTurnsDeps,
+    'dialect' | 'lane' | 'modelRefusal' | 'now' | 'onModelUnavailable'
+  >,
   sink: AcpTurnSettlementSink,
   inFlight: {
     active: AcpInFlightTurn | null

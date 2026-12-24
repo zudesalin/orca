@@ -11,6 +11,8 @@ export function AgentPickerModelRow({
   label,
   detail,
   legacy,
+  unavailable,
+  hint,
   current,
   disabled,
   onSelect
@@ -21,6 +23,10 @@ export function AgentPickerModelRow({
   detail?: string
   /** Marks a searched legacy model row with the shared Legacy tag. */
   legacy?: boolean
+  /** A provider refusal Orca recently saw for this model. */
+  unavailable?: boolean
+  /** Why the model is unavailable, shown on hover and read by assistive tech. */
+  hint?: string
   current: boolean
   disabled?: boolean
   onSelect: () => void
@@ -33,6 +39,7 @@ export function AgentPickerModelRow({
       selection="palette"
       disabled={disabled}
       data-current={current}
+      data-unavailable={unavailable || undefined}
       aria-current={current || undefined}
       onSelect={onSelect}
       // Keep focus in search; a pick that leaves the picker open keeps typing and Shift+Tab working.
@@ -40,7 +47,7 @@ export function AgentPickerModelRow({
     >
       <span
         className="flex min-w-0 flex-1 items-baseline gap-2"
-        title={detail ? `${label} ${detail}` : undefined}
+        title={hint ?? (detail ? `${label} ${detail}` : undefined)}
       >
         <span className="min-w-0 truncate">{label}</span>
         {/* The name gives way first, so long shared names keep their providers apart. */}
@@ -50,6 +57,14 @@ export function AgentPickerModelRow({
           </span>
         ) : null}
       </span>
+      {unavailable ? (
+        <span
+          data-unavailable-tag=""
+          className="shrink-0 rounded-[4px] bg-foreground/7 px-[5px] py-px text-[10.5px] leading-[14px] text-muted-foreground"
+        >
+          {t('agentPicker.unavailableTag', 'Unavailable')}
+        </span>
+      ) : null}
       {legacy ? (
         <span
           data-legacy-tag=""

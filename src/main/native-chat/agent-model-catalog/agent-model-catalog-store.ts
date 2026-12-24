@@ -27,6 +27,11 @@ import type {
   AgentModelCatalogSource,
   AgentModelCatalogSuccess
 } from './agent-model-catalog-entry'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
+import {
+  AGENT_MODEL_CATALOG_MODEL_UNAVAILABLE_TTL_MS,
+  AgentModelCatalogModelMarks
+} from './agent-model-catalog-model-marks'
 
 export type {
   AgentModelCatalogEntry,
@@ -54,10 +59,12 @@ export {
 export type { AgentModelCatalogFailure }
 
 export const AGENT_MODEL_CATALOG_MAX_ENTRIES = 256
+export { AGENT_MODEL_CATALOG_MODEL_UNAVAILABLE_TTL_MS }
 
 import {
   refreshAgentModelCatalogListing,
   retireAgentModelCatalogListing,
+  retireAgentModelCatalogListings,
   type AgentModelCatalogListModels,
   type AgentModelCatalogListingBudget,
   type InFlightListing
@@ -80,6 +87,7 @@ export class AgentModelCatalogStore {
   // Aborts when an agent's scopes are next retired.
   readonly retirements = createAgentModelCatalogFences<string>()
   private readonly retiredObservations = new Set<string>()
+  private readonly modelMarks: AgentModelCatalogModelMarks
   private persistence: AgentModelCatalogPersistence | null = null
   readonly efforts: ReturnType<typeof createAgentModelEffortDiscovery>
   private readonly now: () => number
@@ -87,6 +95,7 @@ export class AgentModelCatalogStore {
 
   constructor(options?: { now?: () => number; persistenceTtlMs?: number }) {
     this.now = options?.now ?? Date.now
+    this.modelMarks = new AgentModelCatalogModelMarks(this.now)
     this.persistenceTtlMs = options?.persistenceTtlMs ?? AGENT_MODEL_CATALOG_PERSISTENCE_TTL_MS
     this.failures = new AgentModelCatalogFailures(this.now)
     this.inputs = new AgentModelCatalogInputs({
@@ -124,9 +133,7 @@ export class AgentModelCatalogStore {
     }
   }
 
-  flushPersistence(): Promise<void> {
-    return this.persistence?.flush() ?? Promise.resolve()
-  }
+  flushPersistence = (): Promise<void> => this.persistence?.flush() ?? Promise.resolve()
 
   get(fingerprint: string): AgentModelCatalogEntry | null {
     const entry = this.entries.get(fingerprint)
@@ -171,19 +178,12 @@ export class AgentModelCatalogStore {
   private retireListings(agent: string): void {
     this.retirementRevisions.set(agent, this.retirementRevision(agent) + 1)
     this.retirements.retire(agent)
-    for (const [fingerprint, flight] of this.refreshes) {
-      if (flight.agent === agent) {
-        retireAgentModelCatalogListing(this.refreshes, this.listingWaiters, fingerprint, flight)
-      }
-    }
+    retireAgentModelCatalogListings(this.refreshes, this.listingWaiters, agent)
   }
 
   expireLaunchScopes(affected: (agent: string) => boolean = () => true): void {
-    for (const agent of agentModelCatalogLaunchAgents(this.retirementRevisions, this.entries)) {
-      if (affected(agent)) {
-        this.expireAgent(agent)
-      }
-    }
+    const agents = [...agentModelCatalogLaunchAgents(this.retirementRevisions, this.entries)]
+    agents.filter(affected).forEach((agent) => this.expireAgent(agent))
   }
 
   expireFailures(agent: string): void {
@@ -214,6 +214,15 @@ export class AgentModelCatalogStore {
   clearAgentUnavailable: AgentModelCatalogFailures['clearAgentUnavailable'] = (...args) =>
     this.failures.clearAgentUnavailable(...args)
 
+  markModelUnavailable = (...args: Parameters<AgentModelCatalogModelMarks['mark']>): void =>
+    this.modelMarks.mark(...args)
+
+  modelUnavailableFor = (agent: string, modelId: string): AgentModelUnavailable | undefined =>
+    this.modelMarks.unavailableFor(agent, modelId)
+
+  clearModelUnavailable = (...args: Parameters<AgentModelCatalogModelMarks['clear']>): void =>
+    this.modelMarks.clear(...args)
+
   expireAgent(agent: string): void {
     this.retireListings(agent)
     retireAgentModelCatalogObservations(
@@ -224,6 +233,7 @@ export class AgentModelCatalogStore {
       agent
     )
     this.failures.expireAgent(agent)
+    this.clearModelUnavailable(agent)
   }
 
   recordSuccess(
@@ -300,9 +310,7 @@ export class AgentModelCatalogStore {
     return this.refreshes.has(fingerprint)
   }
 
-  clearPartialAttempts(): void {
-    this.partialAttempts.clear()
-  }
+  clearPartialAttempts = (): void => this.partialAttempts.clear()
 
   verified(entry: AgentModelCatalogEntry): boolean {
     const { dueEntries, failures } = this
@@ -331,10 +339,8 @@ export class AgentModelCatalogStore {
   }
 
   probeDue(fingerprint: string): boolean {
-    return (
-      this.shouldRefresh(fingerprint) ||
-      (!this.isListing(fingerprint) && this.heldReasonDue(fingerprint))
-    )
+    const held = !this.isListing(fingerprint) && this.heldReasonDue(fingerprint)
+    return this.shouldRefresh(fingerprint) || held
   }
 
   private evictOverCap(): boolean {

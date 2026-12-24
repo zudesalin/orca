@@ -1,4 +1,5 @@
 import type { AgentSessionOptionChoice } from '../../agent-session-wire'
+import type { AgentModelUnavailable } from './agent-model-unavailable'
 
 export type AgentSessionModelOption = {
   resolvedModel?: string | null
@@ -25,4 +26,6 @@ export type AgentSessionModelOption = {
   supportsAutoMode?: boolean
   /** Provider tier IDs beyond standard; capable clients replace Fast with one speed choice including default. Absence means unknown. */
   serviceTiers?: AgentSessionOptionChoice[]
+  /** A provider refusal Orca recently saw for this model; informational, never a selection. */
+  unavailable?: AgentModelUnavailable
 }

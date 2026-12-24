@@ -121,6 +121,15 @@ export function createAgentModelCatalogService(
       expireAgentModelCatalogBoundFailure(deps, bindings, record, source)
       live.providerStarted(record, source)
     },
+    markModelUnavailable({ agent, modelId, unavailable, sessionId }) {
+      deps.store.markModelUnavailable(agent, modelId, unavailable)
+      deps.store.expireScopes(agent)
+      void demand({
+        agent,
+        ...(sessionId ? { sessionId } : {}),
+        inSessionWorkspace: true
+      }).catch(() => {})
+    },
     async read(params) {
       const waits = !params.savedOnly && params.waitForListing
       const deadline = params.deadline ?? Date.now() + AGENT_MODEL_CATALOG_PICKER_WAIT_MS

@@ -15,7 +15,9 @@ import type { ProviderTimelineSink } from '../../native-chat/agent-session-timel
 import type { StructuredAgentSessionCommandRun } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AcpChildStops, AcpDialect } from '../acp-dialects/acp-dialect'
 import type { AcpLocalPidProbe } from '../timeline/acp-background-task-timeline'
+import type { AgentModelUnavailable } from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
 import { AcpTimelineTranslator } from '../timeline/acp-timeline-translator'
+import { acpLaneTranslatorOptions } from './acp-lane-translator-options'
 import { isAcpBackgroundTaskChildWorkEvent } from '../timeline/acp-background-task-child-work'
 import { AcpLiveChildWork, acpChildWorkEntries } from './acp-live-child-work'
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
@@ -58,6 +60,8 @@ export type AcpStructuredLaneDeps = {
   onSessionLost?: (error: Error) => void
   /** Present only when the provider child shares this OS PID namespace. */
   probeLocalPid?: AcpLocalPidProbe
+  /** A provider refused a listed model: tell the host to mark and relist it. */
+  onModelUnavailable?: (unavailable: AgentModelUnavailable) => void
 }
 
 export class AcpStructuredLane {
@@ -85,14 +89,9 @@ export class AcpStructuredLane {
       agent: deps.agent,
       sessionId: deps.sessionId
     })
-    this.translator = new AcpTimelineTranslator({
-      sessionId: deps.providerSessionId,
-      dialect: deps.dialect,
-      agentName: deps.agentName,
-      onTextDropped: (drop) => this.reportTextDrop(drop),
-      numbersMessages: deps.requestGeneration !== undefined,
-      ...(deps.probeLocalPid ? { probeLocalPid: deps.probeLocalPid } : {})
-    })
+    this.translator = new AcpTimelineTranslator(
+      acpLaneTranslatorOptions(deps, (drop) => this.reportTextDrop(drop))
+    )
     this.assembler = createProviderTimelineAssembler({
       sink: deps.sink,
       sessionId: deps.sessionId,

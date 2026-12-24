@@ -18,9 +18,10 @@ import {
   type StructuredAgentSessionOptionState
 } from '../../../../../../../shared/agent-session/options/structured-agent-session-options'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { recordHostModelCatalogSnapshot } from '@/runtime/native-chat/model-catalogs/host-model-catalog-snapshots'
+import { useHostModelCatalogRefresh } from './use-host-model-catalog-refresh'
+import { useManagedModelCatalogAccountKey } from './host-model-catalog-account-key'
+import { readHostModelCatalog } from './host-model-catalog-request'
 import {
   readAntigravityChatCatalogVersion,
   subscribeAntigravityChatSignIns
@@ -71,7 +72,12 @@ export function useHostModelCatalogUpgrade(args: {
   updateOptionState: (
     update: (current: StructuredAgentSessionOptionState) => StructuredAgentSessionOptionState
   ) => void
-}): { unavailable: AgentSessionUnavailable | null; demandModelCatalog: () => void } {
+}): {
+  unavailable: AgentSessionUnavailable | null
+  demandModelCatalog: () => void
+  refreshModelCatalog?: () => void
+  refreshingModelCatalog?: boolean
+} {
   const {
     activeOptionRecordRef,
     agent,
@@ -100,24 +106,7 @@ export function useHostModelCatalogUpgrade(args: {
     () => 0
   )
   // Re-read Claude/Codex catalogs on active account switch, removal, or re-sign-in so chats at rest clear immediately.
-  const managedAccountKey = useAppStoreKey('settings', (fieldValue) => {
-    const settings = enabled && target.kind === 'local' ? fieldValue : null
-    if (!settings || (agent !== 'claude' && agent !== 'codex')) {
-      return ''
-    }
-    const id =
-      agent === 'claude'
-        ? (settings.activeClaudeManagedAccountIdsByRuntime?.host ??
-          settings.activeClaudeManagedAccountId ??
-          null)
-        : (settings.activeCodexManagedAccountIdsByRuntime?.host ??
-          settings.activeCodexManagedAccountId ??
-          null)
-    const accounts =
-      agent === 'claude' ? settings.claudeManagedAccounts : settings.codexManagedAccounts
-    const active = id ? accounts?.find((entry) => entry.id === id) : undefined
-    return `${id ?? ''}:${active?.lastAuthenticatedAt ?? ''}`
-  })
+  const managedAccountKey = useManagedModelCatalogAccountKey(agent, enabled, target)
   const catalogVersion = `${antigravityCatalogVersion}\u0000${managedAccountKey}`
   const [verdict, setVerdict] = useState<{
     key: string
@@ -131,6 +120,8 @@ export function useHostModelCatalogUpgrade(args: {
       : null
   const [rereads, setRereads] = useState(0)
   const recheck = useCallback(() => setRereads((count) => count + 1), [])
+  const { manualRefresh, refreshing, setRefreshing, supportsRelist, refreshModelCatalog } =
+    useHostModelCatalogRefresh(target, recheck)
   // Rechecking a refused Command spawns a login shell, so focus and turn edges leave it to picker opens.
   const said = unavailable !== null && unavailable.reason !== 'agentCommandNotRunnable'
   const turnWhileSaid = said ? (args.turnId ?? null) : null
@@ -160,18 +151,19 @@ export function useHostModelCatalogUpgrade(args: {
     const readRecords = recordsNewChat.current
     const waitRecords =
       readRecords || (recordingWait.current === waitKey && isHostModelListingWaitInFlight(waitKey))
+    const manual = manualRefresh.current
+    manualRefresh.current = false
     const params = {
       agent,
       sessionId,
       ...(selectedModel ? { selectedModel } : {}),
       ...(newLaunch && worktree ? { worktree } : {})
     }
-    const read = (waitForListing: boolean): Promise<AgentSessionModelCatalogResult> =>
-      callStructuredAgentSession<AgentSessionModelCatalogResult>(
-        target,
-        'agentSession.modelCatalog',
-        waitForListing ? { ...params, waitForListing } : params
-      )
+    const read = (
+      waitForListing: boolean,
+      relist = false
+    ): Promise<AgentSessionModelCatalogResult> =>
+      readHostModelCatalog(target, params, waitForListing, relist)
     const apply = (
       catalog: AgentSessionModelCatalogResult | null,
       settled = false,
@@ -202,6 +194,9 @@ export function useHostModelCatalogUpgrade(args: {
       if (catalog && records) {
         recordHostModelCatalogSnapshot(target, agent, worktree ?? '', catalog)
       }
+      if (catalog !== null && catalog.listingInProgress !== true) {
+        setRefreshing(false)
+      }
       receiver.current(catalog, settled ? 'settled' : event)
     }
     let leave: (() => void) | null = null
@@ -211,6 +206,9 @@ export function useHostModelCatalogUpgrade(args: {
         waitKey,
         () => read(true),
         (catalog) => {
+          if (catalog === null) {
+            setRefreshing(false)
+          }
           apply(
             catalog,
             catalog !== null && !catalog.listingInProgress && catalog.origin !== 'unknown',
@@ -225,10 +223,14 @@ export function useHostModelCatalogUpgrade(args: {
     }
     if (isHostModelListingWaitInFlight(waitKey)) {
       // Register a newly chosen target with the host's shared in-flight discovery.
-      if (selectedModel) {
-        void read(false)
+      if (selectedModel || manual) {
+        void read(false, manual)
           .then((catalog) => apply(catalog))
-          .catch(() => {})
+          .catch(() => {
+            if (!stale && manual) {
+              setRefreshing(false)
+            }
+          })
       }
       // A joined listing is still pending, so it cannot settle the seed as installed inventory.
       updateOptionState((current) =>
@@ -238,7 +240,7 @@ export function useHostModelCatalogUpgrade(args: {
       )
       waitForListing()
     } else {
-      void read(false)
+      void read(manual, manual)
         .then((catalog) => {
           if (stale) {
             return
@@ -251,6 +253,7 @@ export function useHostModelCatalogUpgrade(args: {
         })
         .catch(() => {
           if (!stale) {
+            setRefreshing(false)
             apply(null)
           }
         })
@@ -265,6 +268,7 @@ export function useHostModelCatalogUpgrade(args: {
     catalogVersion,
     enabled,
     fence,
+    manualRefresh,
     newLaunch,
     onListingLanded,
     optionCatalog,
@@ -273,11 +277,16 @@ export function useHostModelCatalogUpgrade(args: {
     running,
     sessionId,
     selectedModel,
+    setRefreshing,
     turnWhileSaid,
     target,
     updateOptionState,
     waitKey,
     worktree
   ])
-  return { unavailable, demandModelCatalog: recheck }
+  return {
+    unavailable,
+    demandModelCatalog: recheck,
+    ...(supportsRelist ? { refreshModelCatalog, refreshingModelCatalog: refreshing } : {})
+  }
 }

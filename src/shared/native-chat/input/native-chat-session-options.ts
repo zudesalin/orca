@@ -5,6 +5,7 @@ import type {
   AgentCliModelRequirement,
   AgentCliUpdateAgent
 } from '../../agent-launch/installation/agent-cli-update'
+import type { AgentModelUnavailable } from '../../agent-session/options/model-catalog/agent-model-unavailable'
 
 export type SessionOptionValue = string | boolean
 
@@ -18,6 +19,8 @@ export type SessionOptionSelectChoice = {
   legacy?: true
   /** Listed only by a matching search; never set on the current choice. */
   hidden?: true
+  /** A provider refusal Orca recently saw for this model; shown, but not pickable while current. */
+  unavailable?: AgentModelUnavailable
 }
 
 /** default describes catalog display, never running-agent evidence. dispatched is sent but unread and may be corrected by reports.
@@ -149,6 +152,10 @@ export type SessionOptionsCliUpdate = {
 
 export type SessionOptionsSurface = {
   demandModelCatalog?: () => void
+  /** Re-list the host's model catalog now; only set when the host supports relist. */
+  refreshModelCatalog?: () => void
+  /** Re-listing the host's model catalog. */
+  refreshingModelCatalog?: boolean
   /** Asks the host whether the chat's own agent CLI is behind; a picker showing another agent asks for that one. */
   checkCliUpdate?: () => void
   /** Absent for Orca's own CLI copy and a Command override, and while no listed model needs an update. */

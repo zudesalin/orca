@@ -16,6 +16,34 @@ const codexChoices: SessionOptionSelectChoice[] = [
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
   { value: 'gpt-6-sol', label: 'GPT-6-Sol', legacy: true }
 ]
+const unavailableChoices: SessionOptionSelectChoice[] = [
+  {
+    value: 'qwen4-local/qwen4-uncensored',
+    label: 'Qwen4 Uncensored',
+    unavailable: {
+      cause: 'providerOff',
+      detail:
+        "qwen4-local is switched off in Magpie, so 'qwen4-local/qwen4-uncensored' is not served"
+    }
+  },
+  { value: 'grok-5', label: 'Grok 5' },
+  {
+    value: 'glm-5',
+    label: 'GLM 5',
+    unavailable: {
+      cause: 'modelNotFound',
+      detail: 'The model glm-5 does not exist for this account.'
+    }
+  }
+]
+const allUnavailableChoices: SessionOptionSelectChoice[] = [
+  unavailableChoices[0],
+  {
+    value: 'glm-5',
+    label: 'GLM 5',
+    unavailable: { cause: 'modelNotFound' }
+  }
+]
 
 const noop = () => {}
 const claudeUpdate = (
@@ -60,8 +88,9 @@ const claudeHomebrewLag: SessionOptionsCliUpdate = {
 
 function picker(
   choices: SessionOptionSelectChoice[],
-  cliUpdate: SessionOptionsCliUpdate,
-  interact?: (frame: HTMLElement) => Promise<void>
+  cliUpdate: SessionOptionsCliUpdate | undefined,
+  interact?: (frame: HTMLElement) => Promise<void>,
+  options: { currentValue?: string; refresh?: boolean; refreshing?: boolean } = {}
 ) {
   return defineFixture({
     width: 340,
@@ -70,12 +99,15 @@ function picker(
         <div className="native-chat-appearance rounded-md border bg-popover p-1 text-popover-foreground">
           <NativeChatModelCombobox
             choices={choices}
-            currentValue={choices[0].value}
+            currentValue={options.currentValue ?? choices[0]?.value}
             readOnly={false}
             readOnlyReason={null}
             busy={false}
             onSelect={noop}
             cliUpdate={cliUpdate}
+            {...(options.refresh !== undefined
+              ? { onRefresh: noop, refreshing: options.refreshing === true }
+              : {})}
           />
         </div>
       </TooltipProvider>
@@ -106,3 +138,24 @@ export const codexManualUpdate = picker(codexChoices, codexUpdate('idle', false)
 export const codexSearchMatchesUnavailable = picker(codexChoices, codexUpdate('idle'), (frame) =>
   typeSearch(frame, 'gpt-6.2-astra')
 )
+export const modelUnavailableCurrent = picker(unavailableChoices, undefined, undefined, {
+  currentValue: 'qwen4-local/qwen4-uncensored',
+  refresh: true
+})
+export const modelUnavailableOtherRow = picker(unavailableChoices, undefined, undefined, {
+  currentValue: 'grok-5',
+  refresh: true
+})
+export const modelUnavailableAll = picker(allUnavailableChoices, undefined, undefined, {
+  currentValue: 'qwen4-local/qwen4-uncensored',
+  refresh: true
+})
+export const modelUnavailableRefreshing = picker(unavailableChoices, undefined, undefined, {
+  currentValue: 'grok-5',
+  refresh: true,
+  refreshing: true
+})
+export const noModelsAvailable = picker([], undefined, undefined, {
+  currentValue: undefined,
+  refresh: true
+})
