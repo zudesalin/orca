@@ -797,6 +797,7 @@
     "bots.github.unlink",
     "bots.groups.create",
     "bots.groups.delete",
+    "bots.groups.history",
     "bots.groups.list",
     "bots.groups.newThread",
     "bots.groups.read",

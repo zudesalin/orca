@@ -16,6 +16,7 @@ import {
 import {
   BotGroupCreate,
   BotGroupDelete,
+  BotGroupMemberRead,
   BotGroupNewThread,
   BotGroupRead,
   BotGroupRenameThread,
@@ -1578,6 +1579,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.googleSetup.write': GoogleSetupWrite,
   'bots.groups.create': BotGroupCreate,
   'bots.groups.delete': BotGroupDelete,
+  'bots.groups.history': BotGroupMemberRead,
   'bots.groups.list': null,
   'bots.groups.newThread': BotGroupNewThread,
   'bots.groups.read': BotGroupRead,

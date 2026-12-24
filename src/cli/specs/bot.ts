@@ -7,6 +7,7 @@ import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { SLACK_MARKDOWN, SLACK_MENTION, TEXT_FILE } from './slack'
 import { BOT_CHATS_CLOSE_COMMAND_SPEC } from './bot-chats-close'
+import { BOT_GROUP_COMMAND_SPECS } from './bot-group'
 
 const BOT_NOTES = ['A bot lives on the computer that runs the command, in ~/.orca/bots/<name>.']
 
@@ -81,6 +82,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       '`orca orchestration send --to bot:<name> --chat <id> --type question|handoff` mails that chat instead of the Home Chat, and its answer comes back to you the same way. Your own other chats take mail too, --chat new starts a new one titled from --subject, and with no --chat it lands in the Home Chat; only the chat you send from is refused.'
     ]
   },
+  ...BOT_GROUP_COMMAND_SPECS,
   {
     path: ['bot', 'asks'],
     summary:

@@ -597,8 +597,22 @@ describe('ended group turn persistence and bounded room reads', () => {
     expect(
       await contextAfter(journalSubmission({ clientMessageId: 'dropped', ...refused }))
     ).toEqual([
-      { author: { kind: 'owner' }, text: 'Ship on Friday' },
-      { author: { kind: 'owner' }, text: '@Scout ready?' }
+      {
+        author: { kind: 'owner' },
+        sender: 'Owner',
+        time: new Date(1).toISOString(),
+        sequence: 2,
+        messageId: 'note',
+        text: 'Ship on Friday'
+      },
+      {
+        author: { kind: 'owner' },
+        sender: 'Owner',
+        time: new Date(1).toISOString(),
+        sequence: 3,
+        messageId: 'dropped',
+        text: '@Scout ready?'
+      }
     ])
     // A queued card sent again counts by its latest attempt.
     const retried = await contextAfter(

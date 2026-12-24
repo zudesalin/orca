@@ -24,7 +24,7 @@ import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { botSessionCliCommand } from './bot-session-cli-command'
-import { botGroupRoomTitle } from './bot-group-member-chat-names'
+import { botGroupRoomMemberNames, botGroupRoomTitle } from './bot-group-member-chat-names'
 import { sendGroupTurnInMode } from './bot-group-follow-up-delivery'
 import { deliverRemoteAsks } from './bot-group-remote'
 import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
@@ -171,15 +171,27 @@ export async function deliverTurn(
       message
     const body = message.command
       ? structuredAgentSessionCompactBody(message.command.instructions)
-      : botGroupTurnBody({
-          message,
-          original,
-          botName: turn.botName,
-          roomName: botGroupRoomTitle(groups.store.get(message.groupId), message.threadId),
-          context,
-          run,
-          cliCommand: botSessionCliCommand(turn.sessionId)
-        })
+      : (() => {
+          const group = groups.store.get(message.groupId)
+          const thread = message.threadId
+            ? group.threads?.find((entry) => entry.id === message.threadId)
+            : undefined
+          return botGroupTurnBody({
+            message,
+            original,
+            botName: turn.botName,
+            groupName: group.name,
+            ...(thread?.title ? { threadName: thread.title } : {}),
+            members: botGroupRoomMemberNames(
+              groups.store.room(message.groupId, message.threadId),
+              groups.runtime.bots.list()
+            ),
+            roomName: botGroupRoomTitle(group, message.threadId),
+            context,
+            run,
+            cliCommand: botSessionCliCommand(turn.sessionId)
+          })
+        })()
     const outcome = await sendGroupTurnInMode(groups, message, run, {
       kind: 'structured-session',
       host,
