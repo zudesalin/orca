@@ -1,4 +1,5 @@
 import { Circle, House, Laptop, Loader2, Pause, Server, Unplug } from 'lucide-react'
+import { useNow } from '@/lib/window-activity/use-now'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -49,7 +50,8 @@ export function useBotRowDetails(
     skipHostReads ? null : { bot, folderPath: home.folderPath }
   )
   const { line, limit, now, status, working } = useBotRowLine(bot, home, undefined, {
-    skipHostReads
+    skipHostReads,
+    skipIdleTicks: true
   })
   return {
     workspaceId,
@@ -80,7 +82,8 @@ export function BotHoverDetails({
   /** Set for a popped-out bot marker row: renders feed-only state without starting host reads. */
   windowKey?: string | null
 }): React.JSX.Element {
-  const { workspaceId, status, hostLabel, down, description, line, now, working, unread } = details
+  const { workspaceId, status, hostLabel, down, description, line, working, unread } = details
+  const now = useNow(60_000)
   const t = useTranslate()
   const shareLine = useBotShareLine(bot)
   const others = useBotOthersWorkScope(windowKey ? null : bot)

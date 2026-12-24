@@ -20,6 +20,9 @@ export const BOT_ROW_END_CLASS_NAME = {
   line: cn(ROW_END_HOST, 'pr-2.75')
 }
 
+/** Everything at a row's end fades under its controls. Opacity, not visibility: screen readers still get it. */
+const UNDER_CONTROLS = 'row-end-active:pointer-events-none row-end-active:opacity-0'
+
 export type BotRowMark = 'permission' | 'working' | 'failed'
 
 export type BotRowFold = {
@@ -43,7 +46,7 @@ export function BotRowMarkGlyph({ mark }: { mark: BotRowMark }): React.JSX.Eleme
 }
 
 /** A row's text: the name with the time or the mark in its place, then a second line. The row's
- *  controls lie over the ends of both, in the middle. */
+ *  controls lie over the ends of both, always in the middle. */
 export function BotRowText({
   children,
   beforeEnd = null,
@@ -51,9 +54,9 @@ export function BotRowText({
   mark = null,
   workingCount = 0,
   secondLine = null,
+  secondLineEnd = null,
   fold = null,
-  menu = null,
-  controlsOnNameLine = false
+  menu = null
 }: {
   children: React.ReactNode
   /** Right before the time, such as a shared bot's people icon. */
@@ -64,16 +67,15 @@ export function BotRowText({
   /** How many works are in progress when the mark is `working`. */
   workingCount?: number
   secondLine?: React.ReactNode
+  secondLineEnd?: React.ReactNode
   /** A button, or only the arrow (`onToggle` left out) where the whole row folds. */
   fold?: BotRowFold | { open: boolean } | null
   menu?: React.ReactNode
-  /** Keeps the controls off a second line that ends in a button. */
-  controlsOnNameLine?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const markId = useId()
   const controls = fold !== null || menu !== null
-  const coversBothLines = controls && !controlsOnNameLine
+  const underControls = controls && UNDER_CONTROLS
   const covered = cn(
     // Touch keeps the chevron on screen, so the text ends before it. The margin and padding keep
     // focus rings inside the mask.
@@ -85,18 +87,19 @@ export function BotRowText({
   )
   return (
     <div className="relative flex min-w-0 flex-1 flex-col justify-center">
-      <div className={cn('flex flex-col', coversBothLines && covered)}>
-        <div className={cn('flex min-w-0 items-center gap-1.5', !coversBothLines && covered)}>
+      <div className={cn('flex flex-col', controls && covered)}>
+        <div className={cn('flex min-w-0 items-center gap-1.5', !controls && covered)}>
           <span className="flex min-w-0 flex-1 items-center gap-1.5">{children}</span>
-          {beforeEnd}
+          {beforeEnd ? (
+            <span className={cn('flex shrink-0', underControls)}>{beforeEnd}</span>
+          ) : null}
           {value || mark || beforeEnd ? (
             <span
               className={cn(
                 CARD_TIME_SLOT_CLASS_NAME,
                 // A long summary leaves the name room.
                 'max-w-[60%] text-muted-foreground',
-                // Opacity, not visibility: screen readers still get the time under the controls.
-                controls && 'row-end-active:opacity-0'
+                underControls
               )}
             >
               {mark ? (
@@ -129,20 +132,28 @@ export function BotRowText({
             </span>
           ) : null}
         </div>
-        {secondLine}
+        {secondLineEnd ? (
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">{secondLine}</div>
+            <span className={cn('flex shrink-0', underControls)}>{secondLineEnd}</span>
+          </div>
+        ) : (
+          secondLine
+        )}
       </div>
       {controls ? (
-        <span
-          className={cn(
-            'absolute top-0 right-0 flex items-center gap-1.5 can-hover:opacity-0 row-end-active:opacity-100',
-            coversBothLines ? 'bottom-0' : 'h-5'
-          )}
-        >
+        <span className="absolute inset-y-0 right-0 flex items-center gap-1.5 can-hover:opacity-0 row-end-active:opacity-100">
           {/* Touch opens the same menu with a long press on the row; a keyboard still reaches this one. */}
           {menu ? (
             <span className="flex not-can-hover:not-has-focus-visible:sr-only">{menu}</span>
           ) : null}
-          {fold ? <BotRowChevron fold={fold} describedBy={mark ? markId : undefined} /> : null}
+          {fold ? (
+            <BotRowChevron
+              fold={fold}
+              describedBy={mark ? markId : undefined}
+              besideMenu={menu !== null}
+            />
+          ) : null}
         </span>
       ) : null}
     </div>
@@ -151,10 +162,12 @@ export function BotRowText({
 
 export function BotRowChevron({
   fold,
-  describedBy
+  describedBy,
+  besideMenu = false
 }: {
   fold: BotRowFold | { open: boolean }
   describedBy: string | undefined
+  besideMenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const icon = (
@@ -173,7 +186,11 @@ export function BotRowChevron({
   return (
     <button
       type="button"
-      className="relative flex h-5 cursor-pointer items-center rounded-sm text-muted-foreground outline-none before:absolute before:-inset-x-3 before:-inset-y-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        'relative flex h-5 cursor-pointer items-center rounded-sm text-muted-foreground outline-none before:absolute before:-inset-x-3 before:-inset-y-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+        // Stops at the gap, off the menu button. Touch hides that button, so it keeps the full reach.
+        besideMenu && 'can-hover:before:-left-1.5'
+      )}
       aria-label={
         fold.open
           ? t('bots.chats.fold', 'Fold {{name}}', { name: fold.name })

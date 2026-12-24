@@ -10,7 +10,10 @@ import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open
 import { watchChatOpenIntent } from './agent-session/open/chat-open-intent'
 import { watchChatOpenPickFence } from './agent-session/open/chat-open-still-wanted'
 import { loadChunkWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { sharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import {
+  dialSharedBotHostNow,
+  sharedBotHostOf
+} from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import {
   activateStructuredAgentSessionById,
   activateStructuredAgentSessionTabOnOwner
@@ -67,6 +70,7 @@ export const openBotHome = (bot: Bot): boolean => {
  * `draft` is added to Home's unsent message, never sent, and its composer takes focus.
  */
 export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Promise<boolean> {
+  dialSharedBotHostNow(bot.hostId)
   // A shared agent its host hasn't listed yet has no home to open: it opens once listed.
   if (isSharedBotPlaceholder(bot)) {
     return rememberSharedBotOpen(bot, (listed, current) =>

@@ -1,9 +1,10 @@
 import { useAgentPickerDraftScope } from '../agent/AgentLaunchSetupButton'
 import { agentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
+import { useComposerAgentPreferences } from '@/components/new-workspace/composer/use-composer-agent-preferences'
 import {
   agentPickerFreshLaunchInputs,
   type AgentPickerDraft,
@@ -33,14 +34,12 @@ import {
 import { launchAgentSessionContinuation } from '@/lib/agent-session/launch/continuation/launch-agent-session-continuation'
 import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { buildDefaultAgentSettingsUpdate } from '../../../../shared/agent-launch/choices/default-agent-settings'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import {
   chooseInitialContinuationAgent,
   isContinuationAgentAllowed
 } from './agent-session-continuation-selection'
-import { appStoreActions } from '@/store/actions'
 import { AgentSessionContinuationBotField } from './AgentSessionContinuationBotField'
 import { AgentSessionContinuationContextField } from './AgentSessionContinuationContextField'
 import { useAgentSessionContinuationBot } from './useAgentSessionContinuationBot'
@@ -68,13 +67,6 @@ export function AgentSessionContinuationDialog({
   const botFieldRef = useRef<HTMLDivElement>(null)
   const botFilterRef = useRef<HTMLInputElement>(null)
   const settings = useAppStoreKey('settings')
-  const updateSettings = appStoreActions.updateSettings
-  const handleSetDefaultAgent = useCallback(
-    (next: TuiAgent | 'blank'): void => {
-      void updateSettings(buildDefaultAgentSettingsUpdate(next))
-    },
-    [updateSettings]
-  )
   const [pick, setPick] = useState<{
     request: AgentSessionContinuationRequest | null
     agent: TuiAgent
@@ -105,7 +97,6 @@ export function AgentSessionContinuationDialog({
   const contextMode = contextPick?.request === request ? contextPick.mode : 'focused'
   const starting = open && startingFor?.request === request
   const [showStarting, setShowStarting] = useState(false)
-  const disabledAgents = settings?.disabledTuiAgents ?? EMPTY_DISABLED_AGENTS
   const bot = useAgentSessionContinuationBot({
     open,
     request,
@@ -122,6 +113,8 @@ export function AgentSessionContinuationDialog({
     observingAgents,
     detectionTarget
   )
+  const agentPreferences = useComposerAgentPreferences(observation, settings)
+  const disabledAgents = agentPreferences.disabledTuiAgents ?? EMPTY_DISABLED_AGENTS
   const { detectedIds, detectionFailed } = observation.detection
   const detecting =
     detectedIds === null && !detectionFailed && !observation.detection.needsServerUpdate
@@ -193,7 +186,7 @@ export function AgentSessionContinuationDialog({
       availableAgents: pickable,
       automaticAgents: pickable.filter((agent) => detectedIds?.includes(agent)),
       sourceAgent: request?.avoidSourceAgent ? null : (request?.source.sourceAgent ?? null),
-      defaultAgent: settings?.defaultTuiAgent
+      defaultAgent: agentPreferences.defaultTuiAgent
     })
   const selection = observation.selectionFor(selectedAgent, currentPick?.surface)
 
@@ -346,8 +339,8 @@ export function AgentSessionContinuationDialog({
               agent={selectedAgent}
               cli={selection.cli}
               value={currentPick?.draft}
-              defaultAgent={settings?.defaultTuiAgent ?? null}
-              onSetDefault={handleSetDefaultAgent}
+              defaultAgent={agentPreferences.defaultTuiAgent ?? null}
+              onSetDefault={agentPreferences.onSetDefaultAgent}
               onPick={(agent, draft, entry) =>
                 setPick({ request, agent, surface: draft?.surface, draft, entry })
               }

@@ -22,7 +22,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { extractPinnedVirtualRange } from '@/lib/list-interaction/pinned-virtual-range'
 import { structuredAgentSessionOwnerForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
@@ -32,7 +32,7 @@ import { BotAvatar } from './BotAvatar'
 import { BotCompletionMark, BotWorkingCountMark } from './bot-avatar-status-badge'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { openBotHomePanelFromSidebar } from './BotRow'
-import { botHostDownText } from './BotRowActivityLine'
+import { botPreviewFaceClassName, botPreviewLabel } from './bot-collapsed-preview-face'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
 import { botErrorMessage } from './bot-presentation'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
@@ -47,18 +47,24 @@ import {
 
 const EMPTY_WORKER_STATUSES: readonly WorktreeStatus[] = []
 
+const HOST_DOWN_MARKS = { offline: 'o', connecting: 'c', full: 'f' } as const
+
+function botHostDownOfMark(mark: string | undefined): BotHostDown {
+  return mark === 'o' ? 'offline' : mark === 'c' ? 'connecting' : mark === 'f' ? 'full' : null
+}
+
 export function useBotPreviewFacts(
   rows: { bot: Bot; home: FolderWorkspace }[],
   homeWorkersByHostIdentity: ReadonlyMap<string, BotHomeWorkersEntry>
 ) {
   // Per row: 'a' for a live, unpaused bot with Needs you items, 'p' for one whose paired server asks,
-  // 'o'/'c' for an offline/connecting host. Only 'a' marks the folded faces; the others rank the list.
+  // 'o'/'c'/'f' for an offline/connecting/full host. Only 'a' marks the folded faces; the others rank the list.
   const readHostMarks = (): string =>
     rows
       .map(({ bot }) => {
         const down = readBotHostDown(bot.hostId)
         if (down) {
-          return down === 'connecting' ? 'c' : 'o'
+          return HOST_DOWN_MARKS[down]
         }
         if (bot.paused || readBotHostState(bot.hostId) !== 'live') {
           return '-'
@@ -84,7 +90,7 @@ export function useBotPreviewFacts(
         })
         const attention = facts.attention || mark === 'a'
         // Agent Activity ranks what the row shows: a down host's cached marks rank as quiet.
-        const hostDown: BotHostDown = mark === 'o' ? 'offline' : mark === 'c' ? 'connecting' : null
+        const hostDown = botHostDownOfMark(mark)
         const sortSignal: BotPreviewSignal = hostDown
           ? null
           : mark === 'p'
@@ -97,61 +103,6 @@ export function useBotPreviewFacts(
 }
 
 type BotPreviewFact = ReturnType<typeof useBotPreviewFacts>[number]
-function botPreviewLabel(fact: BotPreviewFact, t: Translate): string {
-  const running = fact.status === 'working' || fact.status === 'monitoring'
-  const attention = botPreviewSignal(fact) === 'attention'
-  const completion = fact.unread && !fact.hostDown && !running && !attention
-  const status = fact.hostDown
-    ? botHostDownText(t, fact.hostDown)
-    : attention
-      ? t('sidebar.cardSlot.needsYou', 'Needs you')
-      : running && fact.working > 0
-        ? t('bots.panel.working', '{{count}} working', { count: fact.working })
-        : running
-          ? t('sidebar.cardSlot.working', 'Working')
-          : fact.paused
-            ? t('bots.row.paused', 'Paused')
-            : completion
-              ? t('bots.completed', 'Completed')
-              : t('bots.row.idle', 'Idle')
-  const working =
-    attention && fact.working > 0 && !fact.hostDown
-      ? t('bots.panel.working', '{{count}} working', { count: fact.working })
-      : null
-  return [fact.bot.name, status, working].filter(Boolean).join(' · ')
-}
-
-function botPreviewFaceClassName(
-  fact: BotPreviewFact,
-  signal: BotPreviewSignal,
-  isCurrent: boolean
-): string {
-  const running = !fact.hostDown && (fact.status === 'working' || fact.status === 'monitoring')
-  return cn(
-    FACE_CLASS_NAME,
-    fact.hostDown ? 'opacity-60' : null,
-    signal === 'attention' || running
-      ? cn(
-          signal === 'attention' ? ATTENTION_RING_CLASS_NAME : RING_GAP_CLASS_NAME,
-          isCurrent
-            ? 'after:[--gap:var(--color-sidebar-foreground)]'
-            : 'after:[--gap:var(--color-worktree-sidebar)]'
-        )
-      : isCurrent
-        ? 'ring-sidebar-foreground'
-        : 'ring-sidebar hover:ring-sidebar-ring'
-  )
-}
-
-// Each face is its own target, spread apart and still under the pointer; the header around them still folds.
-const FACE_CLASS_NAME =
-  'pointer-events-auto absolute top-1 size-5 shrink-0 cursor-pointer rounded-full ring-2 outline-none focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid'
-
-// The gap sits inside the face so a 1.5px ring adds only 1.5px per side: neighbors 4px apart stay 1px clear.
-const RING_GAP_CLASS_NAME =
-  'ring-0 after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:shadow-[inset_0_0_0_1px_var(--gap)]'
-const ATTENTION_RING_CLASS_NAME =
-  'ring-0 after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:shadow-[inset_0_0_0_1px_var(--gap),0_0_0_1.5px_var(--color-status-warning-text)]'
 
 export function BotCollapsedPreview({
   facts,
