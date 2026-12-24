@@ -44,6 +44,11 @@ export type BotOpenTarget =
   | { readonly kind: 'connectors'; readonly entryKey?: string }
   | { readonly kind: 'people' }
   | { readonly kind: 'web'; readonly url: string; readonly background: boolean }
+  | {
+      readonly kind: 'workerTab'
+      readonly workspaceKey: string
+      readonly executionHostId?: ExecutionHostId
+    }
   | BotOpenFileTarget
 
 /** An item's file link, opened where the bot's workspace is; the owner re-resolves and re-confines it. */
@@ -175,6 +180,18 @@ export function parseBotOpenTarget(raw: unknown): BotOpenTarget | null {
       } catch {
         return null
       }
+    }
+    case 'workerTab': {
+      if (!isNonEmptyString(raw.workspaceKey)) {
+        return null
+      }
+      if (raw.executionHostId === undefined) {
+        return { kind: 'workerTab', workspaceKey: raw.workspaceKey }
+      }
+      const executionHostId = parseExactHostId(raw.executionHostId)
+      return executionHostId
+        ? { kind: 'workerTab', workspaceKey: raw.workspaceKey, executionHostId }
+        : null
     }
     default:
       return null

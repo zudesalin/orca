@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import { openOrchestrationCrewAgent } from '@/lib/agent-session/open/open-agent-message-sender'
+import { ensureBotWorkerTabInChatHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
 import { translate } from '@/i18n/i18n'
 import type { WorkerDockElsewhereEntry } from '../../../../../../../shared/orchestration/dock/worker-dock'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -44,21 +45,30 @@ export function workerDockRowEnding(row: WorkerDockRowView): WorkerDockRowEnding
 export function openWorkerDockRow(
   row: WorkerDockRowView,
   target: RuntimeClientTarget,
-  onEndedNothingToOpen?: (row: WorkerDockRowView, ending: WorkerDockRowEnding) => void
+  onEndedNothingToOpen?: (row: WorkerDockRowView, ending: WorkerDockRowEnding) => void,
+  chatSessionId?: string
 ): void {
   const ended = workerDockRowEnding(row)
-  void openOrchestrationCrewAgent(
-    {
-      partyKey: row.id,
-      role: 'worker',
-      label: row.name,
-      agentKind: 'unknown',
-      status: row.state,
-      openTarget: { kind: 'dispatch', address: `dispatch:${row.dispatchId}` }
-    },
-    target,
-    ended && onEndedNothingToOpen ? { ended: () => onEndedNothingToOpen(row, ended) } : undefined
-  )
+  const openHomeTab = () => {
+    if (row.workspaceId && chatSessionId) {
+      ensureBotWorkerTabInChatHome(chatSessionId, row.workspaceId)
+    }
+  }
+  openHomeTab()
+  void Promise.resolve(
+    openOrchestrationCrewAgent(
+      {
+        partyKey: row.id,
+        role: 'worker',
+        label: row.name,
+        agentKind: 'unknown',
+        status: row.state,
+        openTarget: { kind: 'dispatch', address: `dispatch:${row.dispatchId}` }
+      },
+      target,
+      ended && onEndedNothingToOpen ? { ended: () => onEndedNothingToOpen(row, ended) } : undefined
+    )
+  ).then(openHomeTab, openHomeTab)
 }
 
 /** Tracks the ended row expanded inline when its host has no chat to open; ignores late host
@@ -67,10 +77,13 @@ export function openWorkerDockRow(
 export function useWorkerDockExpandedDetail({
   expanded,
   target,
+  chatSessionId,
   resolveRow
 }: {
   expanded: boolean
   target: RuntimeClientTarget
+  /** The chat these rows sit in; a click opens the worker's tab in this chat's bot Home. */
+  chatSessionId?: string
   resolveRow: (id: string) => { row: WorkerDockRowView; reasonCurrent: boolean } | undefined
 }) {
   const [detail, setDetail] = useState<StoredDetail | null>(null)
@@ -89,21 +102,26 @@ export function useWorkerDockExpandedDetail({
     const live = resolveRow(pressed.id)
     const row = live?.row ?? pressed
     const openTargetRow = live && !live.reasonCurrent ? { ...row, reason: null } : row
-    openWorkerDockRow(openTargetRow, target, (endedRow, ending) => {
-      if (seq !== requestSeq.current || !isExpanded()) {
-        return
-      }
-      setDetail({
-        id: endedRow.id,
-        dispatchId: endedRow.dispatchId,
-        settlement: endedRow.settlement,
-        ending,
-        reason: endedRow.reason,
-        seq,
-        showFull: false,
-        opener
-      })
-    })
+    openWorkerDockRow(
+      openTargetRow,
+      target,
+      (endedRow, ending) => {
+        if (seq !== requestSeq.current || !isExpanded()) {
+          return
+        }
+        setDetail({
+          id: endedRow.id,
+          dispatchId: endedRow.dispatchId,
+          settlement: endedRow.settlement,
+          ending,
+          reason: endedRow.reason,
+          seq,
+          showFull: false,
+          opener
+        })
+      },
+      chatSessionId
+    )
   }
   const openOrToggle = useLatestHandler((pressed: WorkerDockRowView, opener?: HTMLElement) => {
     if (valid?.id === pressed.id) {

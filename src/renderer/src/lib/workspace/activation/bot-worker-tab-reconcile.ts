@@ -18,6 +18,7 @@ import {
   type ActivityGroup
 } from './bot-worker-tab-reconcile-candidates'
 import { reconcileMissingWorktreeTabs } from './missing-worktree-tab-reconcile'
+import { reconcileActiveBotWorkerTabs } from './bot-worker-tab-reconcile-ensure'
 
 const RECONCILE_DEBOUNCE_MS = 60
 
@@ -34,6 +35,10 @@ async function reconcilePass(): Promise<void> {
     return
   }
   reconcileMissingWorktreeTabs()
+  await reconcileActiveBotWorkerTabs(() => !canReconcile())
+  if (!canReconcile()) {
+    return
+  }
   const candidates = collectBotWorkerTabCandidates(useAppStore.getState())
   if (candidates.length === 0) {
     return

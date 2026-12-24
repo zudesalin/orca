@@ -26,6 +26,8 @@ export type ContentTabOpen = {
   shown: (tabId: string) => void
   /** Today's draw, for a twin main may route to a paired server; the tab id it drew, if any. */
   drawHere: () => string | null
+  /** Runs when the layout owner declined the open, so callers can still draw locally. */
+  refused?: () => void
 }
 
 /** False when main is not asked (a paired server owns the workspace's layout); draw as today. */
@@ -57,7 +59,11 @@ export function openContentTabThroughLayoutOwner(
     },
     refused: () => {
       release()
-      settle(null)
+      try {
+        open.refused?.()
+      } finally {
+        settle(null)
+      }
     }
   })
   if (!sent) {

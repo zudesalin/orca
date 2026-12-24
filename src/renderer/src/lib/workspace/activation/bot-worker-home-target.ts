@@ -1,4 +1,5 @@
 import type { AppState } from '@/store/types'
+import { explicitBotWorkerHomeTarget } from './bot-worker-explicit-home-target'
 import { readBots } from '@/lib/bot-catalog-snapshot'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { selectBotsEnabled } from '@/lib/bots-enabled'
@@ -8,7 +9,10 @@ import {
   isHome,
   type BotHomeOwner
 } from '../../../../../shared/bots/bot-homes'
-import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import {
+  folderWorkspaceKey,
+  parseWorkspaceKey
+} from '../../../../../shared/workspace/identity/workspace-scope'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
@@ -37,6 +41,7 @@ import type {
   WorkspaceActivationOutcome
 } from './worktree-activation-outcome'
 import type { WorktreeActivationOptions } from './worktree-activation-surface-selection'
+import { findBotWorkerHomeHint } from './bot-worker-home-hints'
 
 export type BotWorkerHomeTarget =
   | {
@@ -230,6 +235,20 @@ export function resolveBotWorkerHome(
     }
   }
   if (!home) {
+    const hinted = findBotWorkerHomeHint(
+      workspaceKey,
+      executionHostId ?? worktreeTarget?.hostId ?? LOCAL_EXECUTION_HOST_ID
+    )
+    const hintFolder = hinted
+      ? folders.find(
+          (folder) =>
+            folderWorkspaceKey(folder.id) === hinted.homeKey &&
+            getRepoExecutionHostId(folder) === hinted.homeHostId
+        )
+      : undefined
+    if (hintFolder) {
+      return explicitBotWorkerHomeTarget(state, workspaceKey, hintFolder, executionHostId)
+    }
     return null
   }
 
@@ -253,3 +272,5 @@ export function resolveBotWorkerHome(
     label: targetFolder.name || targetFolder.folderPath || targetFolder.id
   }
 }
+
+export { explicitBotWorkerHomeTarget } from './bot-worker-explicit-home-target'

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
@@ -7,9 +8,21 @@ import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/wor
 import { workspaceIdentityOf } from '../../../../../shared/window-ownership/window-claims'
 import { createGlobalSettingsFixture } from '../../../../../shared/settings/global-settings-test-fixture'
 import { setWindowOwnershipSnapshot } from '../ownership/window-ownership-client'
-import { openBotWorkerInHomeTab, resolveBotWorkerHome } from './bot-worker-home-tab'
+import { openWorkerDockRow } from '@/components/native-chat/tools/tasks/dock/worker-dock-open'
+import type { WorkerDockRowView } from '@/components/native-chat/tools/tasks/dock/WorkerDockRow'
+import {
+  botHomeFolderOfChat,
+  openBotWorkerInHomeTab,
+  resolveBotWorkerHome
+} from './bot-worker-home-tab'
+import { ensureBotWorkerTabInBotHome, ensureBotWorkerTabInChatHome } from './bot-worker-chat-tab'
+import {
+  _resetBotWorkerTabLedgerForTests,
+  findBotWorkerTabLocation,
+  markBotWorkerTabDismissed
+} from './bot-worker-tab-ledger'
 
-type CatalogBot = { id: string; hostId: string; folderWorkspaceId: string }
+type CatalogBot = { id: string; hostId: 'local'; folderWorkspaceId: string }
 type CatalogGroup = CatalogBot
 
 const BOT: CatalogBot = { id: 'bot', hostId: 'local', folderWorkspaceId: 'bot-ws' }
@@ -18,11 +31,15 @@ const catalog = vi.hoisted((): { bots: CatalogBot[]; groups: CatalogGroup[] } =>
   groups: []
 }))
 const openThroughOwner = vi.hoisted(() => vi.fn())
+const crewOpen = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}))
 
 vi.mock('@/lib/bot-catalog-snapshot', () => ({ readBots: () => catalog.bots }))
 vi.mock('@/lib/bot-group-catalog-snapshot', () => ({ readBotGroups: () => catalog.groups }))
 vi.mock('@/runtime/workspace-layout/intents/layout-owner-content-tab-open', () => ({
   openContentTabThroughLayoutOwner: openThroughOwner
+}))
+vi.mock('@/lib/agent-session/open/open-agent-message-sender', () => ({
+  openOrchestrationCrewAgent: crewOpen
 }))
 
 const HOME_ID = 'bot-ws'
@@ -47,17 +64,19 @@ function seedWorkerHome({
   botOwner = { installationId: 'inst-1', botId: 'bot', how: 'created' as const },
   botEnabled = true,
   tabs,
-  activeTabId = 'home-chat'
+  activeTabId = 'home-chat',
+  extraFolders = []
 }: {
   botOwner?: {
     installationId: string
     botId: string
     how: 'created' | 'handed-over'
     released?: true
-  }
+  } | null
   botEnabled?: boolean
   tabs?: Tab[]
   activeTabId?: string
+  extraFolders?: ReturnType<typeof makeFolderWorkspace>[]
 } = {}) {
   const home = makeFolderWorkspace({ id: HOME_ID, folderPath: '/tmp/home', name: 'Bot Home' })
   const worker = makeWorktree({
@@ -72,7 +91,7 @@ function seedWorkerHome({
   useAppStore.setState({
     settings: botEnabled ? null : createGlobalSettingsFixture({ botsEnabled: false }),
     ownLineageInstallationId: 'inst-1',
-    folderWorkspaces: [home],
+    folderWorkspaces: [home, ...extraFolders],
     worktreesByRepo: { 'repo-1': [worker] },
     activeWorktreeId: HOME_KEY,
     activeWorkspaceKey: HOME_KEY,
@@ -94,6 +113,49 @@ function seedWorkerHome({
   })
 }
 
+function drawThroughOwner(): void {
+  openThroughOwner.mockImplementation(
+    (
+      _state: unknown,
+      open: { drawHere: (tabId?: string) => string; shown: (tabId: string) => void }
+    ) => {
+      const tabId = open.drawHere()
+      open.shown(tabId)
+      return true
+    }
+  )
+}
+
+function homeTabs(): Tab[] {
+  return useAppStore.getState().unifiedTabsByWorktree[HOME_KEY] ?? []
+}
+
+function worktreeTabs(): Tab[] {
+  return homeTabs().filter((tab) => tab.contentType === 'worktree')
+}
+
+function dockRow(overrides: Partial<WorkerDockRowView> = {}): WorkerDockRowView {
+  return {
+    kind: 'worker',
+    id: 'worker-row',
+    dispatchId: 'ctx_worker',
+    source: 'home-chat',
+    name: 'fix worker',
+    title: 'fix worker',
+    model: null,
+    state: 'running',
+    changedAt: 1,
+    startedAt: 1,
+    reason: null,
+    settlement: null,
+    resultId: null,
+    workspaceId: WORKER_ID,
+    stoppable: true,
+    ownerActionsAvailable: true,
+    ...overrides
+  }
+}
+
 function activateHomeSpy() {
   return vi.fn(() => ({ opened: { primaryTabId: null } }))
 }
@@ -102,6 +164,9 @@ afterEach(() => {
   catalog.bots = []
   catalog.groups = []
   openThroughOwner.mockReset()
+  crewOpen.mockReset()
+  crewOpen.mockResolvedValue(undefined)
+  _resetBotWorkerTabLedgerForTests()
   setWindowOwnershipSnapshot({ claims: [], ownerByWorkspace: {} })
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
@@ -277,5 +342,155 @@ describe('openBotWorkerInHomeTab', () => {
       )
     ).not.toBeNull()
     expect(activateHome).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ensureBotWorkerTabInChatHome', () => {
+  it('opens an existing-worktree worker in the chat Home and activates it, reusing the tab on repeat clicks', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+    markBotWorkerTabDismissed(WORKER_ID, HOME_KEY, 'local')
+
+    expect(ensureBotWorkerTabInChatHome('home-chat', WORKER_ID)).toBe(true)
+
+    const tabs = worktreeTabs()
+    expect(tabs).toHaveLength(1)
+    expect(tabs[0]).toMatchObject({
+      entityId: WORKER_ID,
+      label: 'fix worker',
+      groupId: HOME_GROUP,
+      executionHostId: 'local'
+    })
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(tabs[0]!.id)
+    expect(homeTabs().some((tab) => tab.id === 'home-chat')).toBe(true)
+    expect(findBotWorkerTabLocation(WORKER_ID, HOME_KEY)).toMatchObject({
+      workspaceKey: WORKER_ID,
+      homeKey: HOME_KEY,
+      homeHostId: 'local',
+      targetHostId: 'local'
+    })
+    expect(openThroughOwner).toHaveBeenCalledTimes(1)
+
+    expect(ensureBotWorkerTabInChatHome('home-chat', WORKER_ID)).toBe(true)
+    expect(worktreeTabs()).toHaveLength(1)
+    expect(openThroughOwner).toHaveBeenCalledTimes(1)
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(tabs[0]!.id)
+  })
+
+  it('opens the chat Home tab for an ended worker whose worktree still exists', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+
+    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, undefined, 'home-chat')
+
+    expect(worktreeTabs()).toHaveLength(1)
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
+      worktreeTabs()[0]!.id
+    )
+  })
+
+  it('creates no tab when the worker workspace was deleted and still reports the dispatch', async () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+    useAppStore.setState({ worktreesByRepo: { 'repo-1': [] } })
+    const ended = vi.fn()
+
+    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, ended, 'home-chat')
+    await Promise.resolve()
+
+    expect(homeTabs().map((tab) => tab.id)).toEqual(['home-chat'])
+    expect(crewOpen).toHaveBeenCalledTimes(1)
+    expect(crewOpen.mock.calls[0]?.[0]).toMatchObject({
+      partyKey: 'worker-row',
+      openTarget: { kind: 'dispatch', address: 'dispatch:ctx_worker' }
+    })
+  })
+
+  it('creates no tab for an unknown chat session or a disabled bot', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+
+    expect(botHomeFolderOfChat('missing-chat')).toBeNull()
+    expect(ensureBotWorkerTabInChatHome('missing-chat', WORKER_ID)).toBe(false)
+    expect(worktreeTabs()).toHaveLength(0)
+
+    seedWorkerHome({ botOwner: null, botEnabled: false })
+    expect(ensureBotWorkerTabInChatHome('home-chat', WORKER_ID)).toBe(false)
+    expect(worktreeTabs()).toHaveLength(0)
+  })
+
+  it('opens a worker tab through a known bot Home without a chat session', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+
+    expect(ensureBotWorkerTabInBotHome(BOT, WORKER_ID)).toBe(true)
+    expect(worktreeTabs()).toHaveLength(1)
+  })
+
+  it('routes the worker tab open to the window owning the bot Home', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    const openBot = vi.fn(async () => ({ ok: true }))
+    vi.stubGlobal('api', { ...window.api, ownership: { openBot } })
+    try {
+      setWindowOwnershipSnapshot({
+        claims: [],
+        ownerByWorkspace: { [workspaceIdentityOf('local', HOME_KEY)]: 'workspace-window-2' }
+      })
+
+      expect(ensureBotWorkerTabInChatHome('home-chat', WORKER_ID)).toBe(false)
+      expect(openBot).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostId: 'local',
+          homeWorkspaceKey: HOME_KEY,
+          botId: 'bot',
+          target: { kind: 'workerTab', workspaceKey: WORKER_ID }
+        })
+      )
+      expect(worktreeTabs()).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('leaves the Home tab strip alone when another window owns the worker worktree', () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+    setWindowOwnershipSnapshot({
+      claims: [],
+      ownerByWorkspace: { [workspaceIdentityOf('local', WORKER_ID)]: 'workspace-window-2' }
+    })
+
+    expect(ensureBotWorkerTabInChatHome('home-chat', WORKER_ID)).toBe(false)
+    expect(worktreeTabs()).toHaveLength(0)
+    expect(openThroughOwner).not.toHaveBeenCalled()
+  })
+})
+
+describe('openWorkerDockRow', () => {
+  it('opens the worker tab in the chat Home, keeps the Home chat, and reuses the tab on the next click', async () => {
+    catalog.bots = [BOT]
+    seedWorkerHome({ botOwner: null })
+    drawThroughOwner()
+
+    openWorkerDockRow(dockRow(), { kind: 'local' }, undefined, 'home-chat')
+    expect(worktreeTabs()).toHaveLength(1)
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
+      worktreeTabs()[0]!.id
+    )
+    await Promise.resolve()
+    expect(crewOpen).toHaveBeenCalledTimes(1)
+
+    openWorkerDockRow(dockRow(), { kind: 'local' }, undefined, 'home-chat')
+    await Promise.resolve()
+    expect(worktreeTabs()).toHaveLength(1)
+    expect(openThroughOwner).toHaveBeenCalledTimes(1)
+    expect(homeTabs().some((tab) => tab.id === 'home-chat')).toBe(true)
   })
 })

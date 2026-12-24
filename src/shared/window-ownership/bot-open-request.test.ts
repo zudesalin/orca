@@ -17,6 +17,31 @@ it('accepts only bounded HTTP(S) web targets with a host and explicit background
   expect(parseBotOpenTarget({ ...web, background: 1 })).toBeNull()
   expect(parseBotOpenTarget({ ...web, groupId: 'sender' })).toBeNull()
 })
+it('parses a worker tab target with an optional runtime host', () => {
+  expect(parseBotOpenTarget({ kind: 'workerTab', workspaceKey: 'repo::/tmp/w' })).toEqual({
+    kind: 'workerTab',
+    workspaceKey: 'repo::/tmp/w'
+  })
+  expect(
+    parseBotOpenTarget({
+      kind: 'workerTab',
+      workspaceKey: 'repo::/tmp/w',
+      executionHostId: 'runtime:env-1'
+    })
+  ).toEqual({
+    kind: 'workerTab',
+    workspaceKey: 'repo::/tmp/w',
+    executionHostId: 'runtime:env-1'
+  })
+  expect(parseBotOpenTarget({ kind: 'workerTab', workspaceKey: '' })).toBeNull()
+  expect(
+    parseBotOpenTarget({ kind: 'workerTab', workspaceKey: 'x', executionHostId: 'bad' })
+  ).toBeNull()
+  expect(parseBotOpenTarget({ kind: 'workerTab', workspaceKey: 'x', extra: 1 })).toEqual({
+    kind: 'workerTab',
+    workspaceKey: 'x'
+  })
+})
 it.each(['/notes.md', 'C:/notes.md', 'C:\\notes.md', '\\\\server\\share\\notes.md'])(
   'parses only known file fields for %s',
   (path) => {

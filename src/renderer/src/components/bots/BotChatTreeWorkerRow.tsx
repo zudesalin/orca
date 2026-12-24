@@ -8,6 +8,7 @@ import { useNow } from '@/lib/window-activity/use-now'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { botTarget } from '@/lib/bot-hosts'
 import { openOrchestrationWorker, revealWorkerPane } from '@/lib/open-orchestration-worker'
+import { ensureBotWorkerTabInBotHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotChatTreeWorker } from '../../../../shared/bots/bot-chat-tree'
 import { formatNativeChatDuration } from '../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
@@ -135,25 +136,45 @@ export function botChatTreeWorkerOpen(
   }
   if (dispatchId && !worker.neverStarted) {
     const workerHost = parseExecutionHostId(worker.hostId)
-    return () =>
-      openOrchestrationWorker(
-        {
-          dispatchId,
-          title: worker.title,
-          worktreeId: worktreeId ?? null,
-          chatSessionId: null,
-          host: worker.host,
-          ...(worker.host === 'remote' && workerHost?.kind === 'runtime'
-            ? { hostEnvironmentId: workerHost.environmentId }
-            : {})
-        },
-        botTarget(bot)
-      )
+    const executionHostId = workerHost?.kind === 'runtime' ? workerHost.id : undefined
+    const openInHome = () => {
+      if (worktreeId) {
+        ensureBotWorkerTabInBotHome(
+          bot,
+          worktreeId,
+          executionHostId ? { executionHostId } : undefined
+        )
+      }
+    }
+    return () => {
+      openInHome()
+      void Promise.resolve(
+        openOrchestrationWorker(
+          {
+            dispatchId,
+            title: worker.title,
+            worktreeId: worktreeId ?? null,
+            chatSessionId: null,
+            host: worker.host,
+            ...(worker.host === 'remote' && workerHost?.kind === 'runtime'
+              ? { hostEnvironmentId: workerHost.environmentId }
+              : {})
+          },
+          botTarget(bot)
+        )
+      ).then(openInHome, openInHome)
+    }
   }
   if (worktreeId) {
     const parsedHost = parseExecutionHostId(worker.hostId)
     const hostId = parsedHost?.kind === 'runtime' ? parsedHost.id : undefined
-    return () => revealWorkerPane(worktreeId, worker.paneKey ?? null, hostId)
+    const openInHome = () =>
+      ensureBotWorkerTabInBotHome(bot, worktreeId, hostId ? { executionHostId: hostId } : undefined)
+    return () => {
+      if (!openInHome()) {
+        revealWorkerPane(worktreeId, worker.paneKey ?? null, hostId)
+      }
+    }
   }
   return undefined
 }

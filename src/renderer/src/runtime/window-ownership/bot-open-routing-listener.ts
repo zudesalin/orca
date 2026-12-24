@@ -9,11 +9,6 @@ import { receiveReviewOpen } from '@/lib/workspace/ownership/review-bot-open'
 import { toast } from 'sonner'
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { BotOpenRequest } from '../../../../shared/window-ownership/bot-open-request'
-import {
-  workspaceIdentityOf,
-  type WindowWorkspaceRef
-} from '../../../../shared/window-ownership/window-claims'
-import { translate } from '@/i18n/i18n'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import {
   openReviewedBotChat,
@@ -21,13 +16,13 @@ import {
   startAndOpenBotChat
 } from '@/components/bots/bot-session-open'
 import { openBotConnectorsTab, openBotSettings } from '@/components/bots/bot-settings-open'
-import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { openBotItem, openBotItemNumber } from '@/components/bots/items/bot-item-open'
 import {
   openRoutedBotItemFile,
   showBotItemFileOpenFailedToast
 } from '@/components/bots/items/bot-item-file-open'
-import { botOfHomeWorkspace, isBotHome } from '../../../../shared/bots/bot-homes'
+import { ensureBotWorkerTabInBotHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
+import { isBotHome } from '../../../../shared/bots/bot-homes'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
@@ -46,12 +41,10 @@ import { openBotHome, readHostBots, refreshBotHost, startBotSession } from '@/li
 import { waitForWorkspaceSessionReady } from '@/lib/workspace/activation/worktree-agent-activation-gate'
 import { runFromOwnerRouting } from '@/lib/workspace/ownership/route-bot-open'
 import {
-  claimWindowItem,
   hasWindowOwnershipSnapshotHydrated,
   isWorkspaceOwnedByThisWindow,
   waitForInitialOwnershipSync
 } from '@/lib/workspace/ownership/window-ownership-client'
-import { formatBotClaimRefusal, moveFailedMessage } from './window-ownership-toast-labels'
 import { useAppStore } from '@/store/index'
 
 async function resolveTargetBot(request: BotOpenRequest) {
@@ -199,7 +192,7 @@ export async function applyBotOpenRequest(request: BotOpenRequest): Promise<void
     runFromOwnerRouting(() => openRoutedBotItemFile(bot, target, home.folderPath))
     return
   }
-  if (target.kind === 'home' || target.kind === 'item') {
+  if (target.kind === 'home' || target.kind === 'item' || target.kind === 'workerTab') {
     // A window main just opened takes this at boot, before the home's folder is in the store.
     await waitForWorkspaceSessionReady()
   }
@@ -239,6 +232,15 @@ export async function applyBotOpenRequest(request: BotOpenRequest): Promise<void
         runFromOwnerRouting(() => openBotItem(bot, target.uid))
       }
       return
+    case 'workerTab':
+      runFromOwnerRouting(() =>
+        ensureBotWorkerTabInBotHome(
+          bot,
+          target.workspaceKey,
+          target.executionHostId ? { executionHostId: target.executionHostId } : undefined
+        )
+      )
+      return
     case 'itemNumber': {
       const outcome = await openBotItemNumber({ bot, group: false }, target.number, openBotHome, {
         always: bot,
@@ -263,46 +265,5 @@ export async function applyBotOpenRequest(request: BotOpenRequest): Promise<void
           store.setRightSidebarOpen(true)
         }
       })
-  }
-}
-
-export async function handleMoveRemoteFolderToNewWindow(ref: WindowWorkspaceRef): Promise<void> {
-  const ownerId =
-    findBotByWorkspace(readHostBots(ref.hostId), ref.workspaceKey, ref.hostId)?.id ??
-    botOfHomeWorkspace(readBotGroupsOnHost(ref.hostId) ?? [], ref.workspaceKey)?.id ??
-    null
-  const claim = ownerId
-    ? ({
-        kind: 'bot',
-        hostId: ref.hostId,
-        homeWorkspaceKey: ref.workspaceKey,
-        botId: ownerId
-      } as const)
-    : ({ kind: 'workspace', hostId: ref.hostId, workspaceKey: ref.workspaceKey } as const)
-  const workspaceIdentity = workspaceIdentityOf(ref.hostId, ref.workspaceKey)
-  try {
-    const result = await claimWindowItem(claim, 'new-window', { select: true })
-    // commit_failed already emits ownership:moveFailed inside the commit rollback.
-    if (!result.ok && result.code !== 'commit_failed') {
-      toast.error(
-        ownerId
-          ? formatBotClaimRefusal(result.code)
-          : moveFailedMessage({
-              workspaces: [workspaceIdentity],
-              targetWindowKey: '',
-              reason: result.code
-            })
-      )
-    }
-  } catch {
-    toast.error(
-      ownerId
-        ? translate('bots.windowMenu.failed', 'Could not open bot in a new window.')
-        : moveFailedMessage({
-            workspaces: [workspaceIdentity],
-            targetWindowKey: '',
-            reason: 'target_failed'
-          })
-    )
   }
 }
