@@ -43,6 +43,15 @@ const catalog = vi.hoisted((): { bots: CatalogBot[]; groups: CatalogBot[] } => (
   bots: [],
   groups: []
 }))
+const homes = vi.hoisted(
+  (): {
+    calls: ActivityCall[]
+    respond: (target: unknown, params: unknown) => Promise<unknown>
+  } => ({
+    calls: [],
+    respond: async (_target: unknown, _params: unknown) => ({ homes: {} })
+  })
+)
 
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) => {
   const actual = await importOriginal<typeof RuntimeRpcCallModule>()
@@ -62,6 +71,11 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) => {
       activity.calls.push({ target, params })
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test responder returns the worker activity result this mock is asked for.
       return (await activity.respond(target, params)) as TResult
+    }
+    if (method === 'orchestration.botWorkerHomes') {
+      homes.calls.push({ target, params })
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test responder returns the worker homes result this mock is asked for.
+      return (await homes.respond(target, params)) as TResult
     }
     return base.callRuntimeRpc<TResult>(target, method, params, options)
   }
@@ -86,10 +100,13 @@ const {
 } = await import('./bot-worker-tab-reconcile')
 const {
   _resetBotWorkerTabLedgerForTests,
+  isBotWorkerTabDismissed,
   isBotWorkerTabReopened,
+  markBotWorkerTabDismissed,
   markBotWorkerTabReopened,
   rememberBotWorkerTabLocation
 } = await import('./bot-worker-tab-ledger')
+const { _resetBotWorkerHomeHintsForTests } = await import('./bot-worker-home-hints')
 
 const HOME_ID = 'bot-ws'
 const HOME_KEY = folderWorkspaceKey(HOME_ID)
@@ -222,6 +239,9 @@ beforeEach(async () => {
   _resetBotWorkerTabReconcileForTests()
   activity.calls = []
   activity.respond = async () => ({ workspaces: {} })
+  homes.calls = []
+  homes.respond = async () => ({ homes: {} })
+  _resetBotWorkerHomeHintsForTests()
   catalog.bots = [BOT]
   catalog.groups = []
   setWindowOwnershipSnapshot({ claims: [], ownerByWorkspace: {} }, { hydrated: true })
@@ -232,6 +252,7 @@ afterEach(() => {
   main = undefined
   _resetBotWorkerTabReconcileForTests()
   _resetBotWorkerTabLedgerForTests()
+  _resetBotWorkerHomeHintsForTests()
   catalog.bots = []
   catalog.groups = []
   setWindowOwnershipSnapshot({ claims: [], ownerByWorkspace: {} }, { hydrated: false })
@@ -264,6 +285,7 @@ describe('reconcileBotWorkerTabs', () => {
     const group = useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]
     expect(group?.tabOrder).toEqual(['home-chat'])
     expect(group?.activeTabId).toBe('home-chat')
+    expect(isBotWorkerTabDismissed(WORKER_ID, HOME_KEY)).toBe(false)
     expect(useAppStore.getState().worktreesByRepo['repo-1']).toHaveLength(1)
     expect(activity.calls).toEqual([
       {
@@ -278,6 +300,218 @@ describe('reconcileBotWorkerTabs', () => {
     expect(tabIds()).toEqual(['home-chat'])
     expect(mainWorkspaceTabIds()).toEqual(['home-chat'])
     expect(layoutApplyTestTransport.sentOfType('closeTabs')).toHaveLength(closesBefore)
+  })
+
+  it('auto-opens and activates a Home worker tab for an active worker started from the bot chat via the CLI', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/host-grouped-sidebars',
+      displayName: 'host-grouped-sidebars'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    await openHome([homeChat], { worktrees: [worker] })
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+
+    const worktreeTabs = homeTabs().filter((tab) => tab.contentType === 'worktree')
+    expect(worktreeTabs).toHaveLength(1)
+    expect(worktreeTabs[0]).toMatchObject({
+      entityId: WORKER_ID,
+      label: 'host-grouped-sidebars',
+      groupId: HOME_GROUP,
+      executionHostId: 'local'
+    })
+    expect(mainWorkspaceTabIds()).toContain(worktreeTabs[0]!.id)
+    expect(homeTabs().some((tab) => tab.id === 'home-chat')).toBe(true)
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
+      worktreeTabs[0]!.id
+    )
+    expect(useAppStore.getState().activeWorktreeId).toBe(HOME_KEY)
+    expect(homes.calls).toEqual([{ target: { kind: 'local' }, params: {} }])
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toEqual([
+      expect.objectContaining({ targetWorkspaceId: WORKER_ID, groupId: HOME_GROUP })
+    ])
+
+    await settleAndSync()
+    expect(homeTabs().filter((tab) => tab.contentType === 'worktree')).toHaveLength(1)
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toHaveLength(1)
+  })
+
+  it('reuses an existing Home worker tab, repairs a blank label, and leaves the selection alone', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const existing = workerTab('cli-tab', WORKER_ID, '')
+    await openHome([homeChat, existing], { worktrees: [worker] })
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat', 'cli-tab'])
+    expect(homeTabs().find((tab) => tab.id === 'cli-tab')?.label).toBe('fix worker')
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toHaveLength(0)
+
+    await settleAndSync()
+    expect(tabIds()).toEqual(['home-chat', 'cli-tab'])
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toHaveLength(0)
+  })
+
+  it('opens the worker only in the Home the host names, never in another Home', async () => {
+    catalog.bots = [BOT, { id: 'other-bot', hostId: 'local', folderWorkspaceId: 'other-ws' }]
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const otherKey = folderWorkspaceKey('other-ws')
+    await openHome([homeChat], {
+      worktrees: [worker],
+      folderWorkspaces: [
+        makeFolderWorkspace({ id: HOME_ID, folderPath: '/tmp/home', name: 'Bot Home' }),
+        makeFolderWorkspace({ id: 'other-ws', folderPath: '/tmp/other-home', name: 'Other Home' })
+      ]
+    })
+    homes.respond = async () => ({ homes: { [WORKER_ID]: otherKey } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat'])
+    expect(
+      useAppStore
+        .getState()
+        .unifiedTabsByWorktree[otherKey]?.filter((tab) => tab.contentType === 'worktree') ?? []
+    ).toEqual([expect.objectContaining({ entityId: WORKER_ID, label: 'fix worker' })])
+  })
+
+  it('never opens a Home worker tab when discovery names an ordinary folder', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const ordinary = makeFolderWorkspace({
+      id: 'plain-folder',
+      folderPath: '/tmp/plain',
+      name: 'Plain'
+    })
+    await openHome([homeChat], {
+      worktrees: [worker],
+      folderWorkspaces: [
+        makeFolderWorkspace({ id: HOME_ID, folderPath: '/tmp/home', name: 'Bot Home' }),
+        ordinary
+      ]
+    })
+    homes.respond = async () => ({ homes: { [WORKER_ID]: folderWorkspaceKey('plain-folder') } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat'])
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toHaveLength(0)
+  })
+
+  it('skips auto-opening when the Home or the worker worktree belongs to another window', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    await openHome([homeChat], { worktrees: [worker] })
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    setWindowOwnershipSnapshot(
+      {
+        claims: [],
+        ownerByWorkspace: { [workspaceIdentityOf('local', HOME_KEY)]: 'workspace-window-2' }
+      },
+      { hydrated: true }
+    )
+    await settleAndSync()
+    expect(tabIds()).toEqual(['home-chat'])
+
+    setWindowOwnershipSnapshot(
+      {
+        claims: [],
+        ownerByWorkspace: { [workspaceIdentityOf('local', WORKER_ID)]: 'workspace-window-2' }
+      },
+      { hydrated: true }
+    )
+    await settleAndSync()
+    expect(tabIds()).toEqual(['home-chat'])
+    expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toHaveLength(0)
+  })
+
+  it('honors a user dismissal while the worker runs and reopens after a later run starts', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    await openHome([homeChat], { worktrees: [worker] })
+    markBotWorkerTabDismissed(WORKER_ID, HOME_KEY, 'local')
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+    await settleAndSync()
+    expect(tabIds()).toEqual(['home-chat'])
+    expect(isBotWorkerTabDismissed(WORKER_ID, HOME_KEY)).toBe(true)
+
+    homes.respond = async () => ({ homes: {} })
+    activity.respond = async () => ({ workspaces: {} })
+    await settleAndSync()
+    expect(isBotWorkerTabDismissed(WORKER_ID, HOME_KEY)).toBe(false)
+
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+    await settleAndSync()
+    expect(homeTabs().filter((tab) => tab.contentType === 'worktree')).toHaveLength(1)
+  })
+
+  it('leaves workers the host does not report active closed', async () => {
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker'
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    await openHome([homeChat], { worktrees: [worker] })
+    homes.respond = async () => ({ homes: {} })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'settled' } })
+
+    await settleAndSync()
+
+    expect(tabIds()).toEqual(['home-chat'])
+  })
+
+  it('marks a user-closed Home worker tab as dismissed so syncing leaves it closed', async () => {
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    await openHome([homeChat, workerTab('worker-tab', WORKER_ID, 'fix worker')])
+
+    useAppStore.getState().closeUnifiedTab('worker-tab')
+    await main!.settle()
+
+    expect(isBotWorkerTabDismissed(WORKER_ID, HOME_KEY)).toBe(true)
   })
 
   it('keeps active worker tabs and closes bot-owned tabs with no recorded dispatch', async () => {

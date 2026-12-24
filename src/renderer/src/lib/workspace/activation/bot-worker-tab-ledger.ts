@@ -15,7 +15,7 @@ export type BotWorkerTabLocationEntry = BotWorkerTabLocation & {
   reopenedTabIds: readonly string[]
 }
 
-type StoredEntry = BotWorkerTabLocation & { reopenedTabIds: string[] }
+type StoredEntry = BotWorkerTabLocation & { reopenedTabIds: string[]; dismissed?: boolean }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -64,7 +64,14 @@ function readStoredEntries(): StoredEntry[] {
             .filter((id): id is string => typeof id === 'string' && id.length > 0)
             .slice(-MAX_REOPENED_TAB_IDS)
         : []
-      entries.push({ workspaceKey, homeKey, homeHostId, targetHostId, reopenedTabIds })
+      entries.push({
+        workspaceKey,
+        homeKey,
+        homeHostId,
+        targetHostId,
+        reopenedTabIds,
+        ...(value.dismissed === true ? { dismissed: true } : {})
+      })
     }
     return entries.slice(-MAX_ENTRIES)
   } catch {
@@ -145,6 +152,72 @@ export function markBotWorkerTabReopened(location: BotWorkerTabLocation, tabId: 
   entry.reopenedTabIds = [...entry.reopenedTabIds.filter((id) => id !== tabId), tabId].slice(
     -MAX_REOPENED_TAB_IDS
   )
+  delete entry.dismissed
+  writeStoredEntries(entries)
+}
+
+/** Records that the user closed this worker's Home tab, so automatic opening leaves it closed. */
+export function markBotWorkerTabDismissed(
+  workspaceKey: string,
+  homeKey: string,
+  homeHostId?: ExecutionHostId
+): void {
+  const entries = readStoredEntries()
+  const index = findEntryIndex(entries, workspaceKey, homeKey)
+  if (index < 0) {
+    if (!homeHostId) {
+      return
+    }
+    entries.push({
+      workspaceKey,
+      homeKey,
+      homeHostId,
+      targetHostId: homeHostId,
+      reopenedTabIds: [],
+      dismissed: true
+    })
+  } else {
+    entries[index] = { ...entries[index]!, dismissed: true }
+  }
+  writeStoredEntries(entries)
+}
+
+/** Clears dismissals of workspaces with no active worker, so a later run may open its tab again. */
+export function clearBotWorkerTabDismissedOutside(
+  activeWorkspaceKeys: ReadonlySet<string>,
+  checkedHosts?: ReadonlySet<ExecutionHostId>
+): void {
+  const entries = readStoredEntries()
+  let changed = false
+  for (const entry of entries) {
+    if (entry.dismissed !== true || activeWorkspaceKeys.has(entry.workspaceKey)) {
+      continue
+    }
+    if (checkedHosts && !checkedHosts.has(entry.targetHostId)) {
+      continue
+    }
+    delete entry.dismissed
+    changed = true
+  }
+  if (changed) {
+    writeStoredEntries(entries)
+  }
+}
+
+export function isBotWorkerTabDismissed(workspaceKey: string, homeKey: string): boolean {
+  const entries = readStoredEntries()
+  return entries[findEntryIndex(entries, workspaceKey, homeKey)]?.dismissed === true
+}
+
+export function clearBotWorkerTabDismissed(workspaceKey: string, homeKey: string): void {
+  const entries = readStoredEntries()
+  const index = findEntryIndex(entries, workspaceKey, homeKey)
+  if (index < 0 || entries[index]!.dismissed !== true) {
+    return
+  }
+  const next = { ...entries[index]! }
+  delete next.dismissed
+  entries[index] = next
   writeStoredEntries(entries)
 }
 

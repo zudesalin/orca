@@ -808,6 +808,7 @@ import {
   OrcaAccountUnsubscribeParams
 } from './orca-account-params'
 import { ApprovalAnswerParams } from './orchestration/orchestration-approval-answer-params'
+import { BotWorkerHomesParams } from './orchestration/orchestration-bot-worker-homes-params'
 import {
   FederationDispatchParams,
   FederationFleetSnapshotParams,
@@ -2307,6 +2308,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orcad.terminalCensus': OrcadTerminalCensusParamsSchema,
   'orchestration.approvalAnswer': ApprovalAnswerParams,
   'orchestration.ask': AskParams,
+  'orchestration.botWorkerHomes': BotWorkerHomesParams,
   'orchestration.brief': BriefParams,
   'orchestration.callerShow': null,
   'orchestration.check': CheckParams,

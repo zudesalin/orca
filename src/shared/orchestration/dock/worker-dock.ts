@@ -56,6 +56,8 @@ export const WorkerDockEntry = lazyZodSchema(() =>
     progressUpdatedAt: z.number().optional(),
     settlement: z.string().nullable(),
     resultId: z.string().nullable(),
+    /** The worker's workspace on its host, so a click can open its worktree tab. Older hosts omit it. */
+    workspaceId: z.string().optional(),
     stoppable: z.boolean(),
     ownerActionsAvailable: z.boolean().default(true)
   })

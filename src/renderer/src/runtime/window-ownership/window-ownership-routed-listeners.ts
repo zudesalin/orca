@@ -15,7 +15,11 @@ export function installBotOpenRoutingListener(unsubs: (() => void)[]): void {
     () => import('./bot-open-routing-listener'),
     'bot-open-routing'
   )
-  unsubs.push(handlers.dispose)
+  const moveHandlers = createLazyEventBridge(
+    () => import('./move-remote-folder-to-new-window'),
+    'move-remote-folder-to-new-window'
+  )
+  unsubs.push(handlers.dispose, moveHandlers.dispose)
   if (ownership?.onBotOpen) {
     unsubs.push(
       ownership.onBotOpen(
@@ -26,7 +30,7 @@ export function installBotOpenRoutingListener(unsubs: (() => void)[]): void {
   if (ownership?.onMoveRemoteFolderToNewWindow) {
     unsubs.push(
       ownership.onMoveRemoteFolderToNewWindow(
-        handlers.bind(
+        moveHandlers.bind(
           (module, ref: WindowWorkspaceRef) => void module.handleMoveRemoteFolderToNewWindow(ref)
         )
       )

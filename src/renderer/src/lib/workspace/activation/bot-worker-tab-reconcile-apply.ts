@@ -48,7 +48,8 @@ function closeCandidate(candidate: TabCandidate): void {
   }
   current.closeUnifiedTab(candidate.tabId, {
     preserveWorktreeSelection: true,
-    recordInteraction: false
+    recordInteraction: false,
+    recordClose: 'cleanup'
   })
 }
 

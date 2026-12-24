@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationDb } from '../orchestration-db'
-import { listWorkerWorkspaceActivity } from './worker-workspace-activity'
+import {
+  listActiveWorkerStarterHomes,
+  listWorkerWorkspaceActivity,
+  type WorkerStarterRecords
+} from './worker-workspace-activity'
 
 describe('listWorkerWorkspaceActivity', () => {
   const dbs: OrchestrationDb[] = []
@@ -129,5 +133,67 @@ describe('listWorkerWorkspaceActivity', () => {
 
     expect(listWorkerWorkspaceActivity(db, ['ws-mirrored'])).toEqual({})
     expect(listWorkerWorkspaceActivity(db, [])).toEqual({})
+  })
+
+  function insertStarterContext(
+    db: OrchestrationDb,
+    dispatchId: string,
+    creatorSessionId: string | null
+  ): void {
+    db.db
+      .prepare(
+        `INSERT INTO dispatch_contexts (id, task_id, creator_orca_session_id)
+         VALUES (?, 'task', ?)`
+      )
+      .run(dispatchId, creatorSessionId)
+  }
+
+  function starterRecords(locations: Record<string, string>): WorkerStarterRecords {
+    return {
+      getRecord: vi.fn((sessionId: string) => {
+        const workspaceId = locations[sessionId]
+        return workspaceId ? { location: { workspaceId } } : null
+      })
+    }
+  }
+
+  it('maps active workers started from a chat to their folder workspace, skipping settled and unattributed ones', () => {
+    const db = openDb()
+    insertLocal(db, 'active-cli', 'ready', 'ws-active')
+    insertStarterContext(db, 'active-cli', 'chat-home')
+    insertLocal(db, 'settled-cli', 'succeeded', 'ws-settled')
+    insertStarterContext(db, 'settled-cli', 'chat-home')
+    insertLocal(db, 'resolved-cli', 'starting', null, 'ws-resolved')
+    insertStarterContext(db, 'resolved-cli', 'chat-home')
+    insertLocal(db, 'mixed-settled', 'succeeded', 'ws-mixed')
+    insertStarterContext(db, 'mixed-settled', 'chat-home')
+    insertLocal(db, 'mixed-active', 'stopping', 'ws-mixed')
+    insertStarterContext(db, 'mixed-active', 'chat-home')
+    insertLocal(db, 'worktree-chat', 'ready', 'ws-worktree-chat')
+    insertStarterContext(db, 'worktree-chat', 'chat-worktree')
+    insertLocal(db, 'no-creator', 'ready', 'ws-no-creator')
+    insertStarterContext(db, 'no-creator', null)
+    insertLocal(db, 'unknown-chat', 'ready', 'ws-unknown-chat')
+    insertStarterContext(db, 'unknown-chat', 'chat-missing')
+    insertLocal(db, 'mirrored', 'ready', 'ws-mirrored')
+    insertStarterContext(db, 'mirrored', 'chat-home')
+    db.db
+      .prepare(
+        `INSERT INTO federated_dispatches
+           (dispatch_id, environment_id, environment_name, peer_fingerprint)
+         VALUES ('mirrored', 'env-1', 'server', 'fp')`
+      )
+      .run()
+
+    const records = starterRecords({
+      'chat-home': 'folder:home-ws',
+      'chat-worktree': 'repo-1::/tmp/worktree'
+    })
+    expect(listActiveWorkerStarterHomes(db, records)).toEqual({
+      'ws-active': 'folder:home-ws',
+      'ws-resolved': 'folder:home-ws',
+      'ws-mixed': 'folder:home-ws'
+    })
+    expect(listActiveWorkerStarterHomes(db, null)).toEqual({})
   })
 })

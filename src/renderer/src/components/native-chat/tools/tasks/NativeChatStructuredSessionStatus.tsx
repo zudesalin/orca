@@ -197,6 +197,7 @@ export function NativeChatStructuredSessionStatus(props: {
   const expandedDetail = useWorkerDockExpandedDetail({
     expanded: expandedHere,
     target,
+    chatSessionId: props.sessionId,
     resolveRow: (id) => {
       const row = controlledWorkerRows.get(id)
       return row

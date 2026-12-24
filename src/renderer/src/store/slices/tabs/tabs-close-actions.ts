@@ -34,6 +34,7 @@ import { omitRecordKeys } from '../worktrees/teardown/record-key-omission'
 import { removeTabsAttention } from '../workspace-attention/subject-attention-transitions'
 import { settleAttentionRemovedBy } from '../workspace-attention/attention-removal-follow-up'
 import { closeContentTabThroughLayoutOwner } from './content-tab-close-through-layout-owner'
+import { noteBotHomeTabClosed } from '@/lib/workspace/activation/bot-home-workspace'
 import { isEditorTabContentType } from '../editor/tabs/editor-tab-content-type'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -56,6 +57,7 @@ export function createTabsCloseActions(
         return null
       }
       const { tab, worktreeId } = found
+      noteBotHomeTabClosed(tab, worktreeId, opts?.recordClose)
       clearPendingFrameDrawnFollow(worktreeId)
       const retireEditor = opts?.editorRetirementHandled
         ? () => {}
