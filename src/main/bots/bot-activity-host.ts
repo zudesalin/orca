@@ -9,13 +9,14 @@ import type { Bot } from '../../shared/bot-types'
 import {
   BOT_ACTIVITY_COMPLETED_LIMIT,
   buildBotActivity,
-  type BotActivityStatus,
   type BotRecordedWorker,
   type BotWorkerObservation
 } from '../../shared/bots/bot-activity-model'
 import { worktreesUnderHomes } from './bot-handed-workspaces'
+import { activityStatus, readBotHandedAgents } from './bot-handed-agents'
 import { readLocalWorkspaceOriginChats } from './bot-workspace-origin-chats'
 import { readPairedHandedAgents } from './bot-paired-handed-agents'
+import { dispatchStarterBotId as readDispatchStarterBotId } from './bot-item-dispatch-facts'
 import type { BotHandedAgentObservation } from '../../shared/bots/bot-activity-handed-agents'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -31,6 +32,8 @@ import { orchestrationReader } from '../runtime/orchestration/db/reader-worker/o
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { recordedAutomationChatNames } from './bot-chat-automation-origin'
 import type { BotChatInputs } from './bot-chat-tree-base'
+
+export { activityStatus, readBotHandedAgents } from './bot-handed-agents'
 
 /** The chats and panes whose Dispatches are the bot's workers. */
 export type BotWorkerCreators = { orcaSessionIds: string[]; paneKeys: string[] }
@@ -54,6 +57,8 @@ export type BotActivityHost = {
   recordedWorkers: (creators: BotWorkerCreators) => Promise<readonly BotRecordedWorker[]>
   /** The ids of the worktrees under the bot's home: their agents work for the bot. */
   handedWorktreeIds?: (bot: Bot) => Promise<ReadonlySet<string>>
+  /** The bot whose own chat started a Dispatch: its worker belongs there, not to the home it runs in. */
+  dispatchStarterBotId?: (dispatchId: string) => string | null
   /** Names this computer's agents as `worktree ps` does (rename, chat or live title). */
   agentNamer?: () => (row: AgentStatusIpcPayload) => string | null
   /** The agents in workspaces handed to the bot on paired computers, as those computers report them. */
@@ -66,19 +71,6 @@ export type BotActivityHost = {
   workspaceExists?: (worktreeId: string) => boolean
   /** Open run chats no saved run names: the name the chats tree gives each, by session id. */
   automationChats?: (inputs: BotChatInputs) => ReadonlyMap<string, string>
-}
-
-export function activityStatus(row: AgentStatusIpcPayload | undefined): BotActivityStatus | null {
-  return row
-    ? {
-        state: row.state,
-        ...(row.workingMode ? { workingMode: row.workingMode } : {}),
-        prompt: row.prompt,
-        stateStartedAt: row.stateStartedAt,
-        ...(row.toolName ? { toolName: row.toolName } : {}),
-        ...(row.toolInput ? { toolInput: row.toolInput } : {})
-      }
-    : null
 }
 
 /** The automations' runs, each automation's newest first, in the automations' order. */
@@ -125,53 +117,6 @@ export function botStatusRowsByPaneKey(
     }
   }
   return latest
-}
-
-/** The agents in workspaces handed to the bot, here and on paired computers. */
-export async function readBotHandedAgents(
-  host: Pick<BotActivityHost, 'handedWorktreeIds' | 'pairedHandedAgents' | 'agentNamer'>,
-  bot: Bot,
-  rowByPaneKey: ReadonlyMap<string, AgentStatusIpcPayload>,
-  /** The workspaces under the bot's home, when the caller has read them already. */
-  handedWorktreeIds?: ReadonlySet<string>
-): Promise<BotHandedAgentObservation[]> {
-  // A workspace handed to the bot keeps its own agents; they work for the bot without a Dispatch.
-  const handed =
-    handedWorktreeIds ??
-    (await (host.handedWorktreeIds?.(bot) ?? Promise.resolve(new Set<string>())).catch(
-      (error: unknown) => {
-        console.error('[bots] failed to read handed workspaces for Activity:', error)
-        return new Set<string>()
-      }
-    ))
-  let name: ((row: AgentStatusIpcPayload) => string | null) | undefined
-  // With or without another coordinator's Dispatch: the workspace is the bot's now.
-  const localHanded: BotHandedAgentObservation[] = [...rowByPaneKey.values()].flatMap((row) => {
-    if (!row.worktreeId || !handed.has(row.worktreeId)) {
-      return []
-    }
-    name ??= host.agentNamer?.() ?? (() => null)
-    const title = name(row)
-    return [
-      {
-        paneKey: row.paneKey,
-        entry: {
-          ...activityStatus(row)!,
-          ...(row.interactivePrompt ? { interactivePrompt: row.interactivePrompt } : {})
-        },
-        worktreeId: row.worktreeId,
-        ...(row.orchestration?.taskTitle ? { taskTitle: row.orchestration.taskTitle } : {}),
-        ...(title ? { title } : {})
-      }
-    ]
-  })
-  const pairedHanded = await (host.pairedHandedAgents?.(bot) ?? Promise.resolve([])).catch(
-    (error: unknown) => {
-      console.error('[bots] failed to read paired handed workspaces for Activity:', error)
-      return []
-    }
-  )
-  return [...localHanded, ...pairedHanded]
 }
 
 export async function readBotActivity(
@@ -277,6 +222,8 @@ export function runtimeBotActivityHost(runtime: OrcaRuntimeService): BotActivity
         worktreesUnderHomes(await runtime.listWorkspaceLineage(), [home]).get(home) ?? new Set()
       )
     },
+    dispatchStarterBotId: (dispatchId) =>
+      readDispatchStarterBotId(runtime.getOrchestrationDb(), dispatchId, runtime.bots.list()),
     workspaceOriginChats: (bot, ids) => readLocalWorkspaceOriginChats(runtime, bot, ids),
     workspaceExists: (id) => runtime.requireStore().getWorktreeMeta(id) !== undefined,
     // Before the record store opens, the index would keep a base with no chats.

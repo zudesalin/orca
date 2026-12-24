@@ -249,7 +249,7 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithTer
       this.botChangeNotices,
       (worktreeId) => {
         const index = this.botChatTreeIndex
-        const find = () => this.botOfWorkspace(worktreeId) ?? index?.botOfWorktree(worktreeId)
+        const find = () => index?.botOfWorktree(worktreeId) ?? this.botOfWorkspace(worktreeId)
         // A bot the index has not read yet may own it: read those once; every bot re-reads if one can't be.
         let botId = find()
         if (!botId && index) {

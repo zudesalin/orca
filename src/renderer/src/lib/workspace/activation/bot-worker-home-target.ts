@@ -41,7 +41,8 @@ import type {
   WorkspaceActivationOutcome
 } from './worktree-activation-outcome'
 import type { WorktreeActivationOptions } from './worktree-activation-surface-selection'
-import { findBotWorkerHomeHint } from './bot-worker-home-hints'
+import { findBotWorkerHomeHint, listBotWorkerHomeHints } from './bot-worker-home-hints'
+import { hintedBotWorkerHome } from './bot-worker-attribution'
 
 export type BotWorkerHomeTarget =
   | {
@@ -183,6 +184,26 @@ export function resolveBotWorkerHome(
     return home && home !== folder ? home : undefined
   }
 
+  // A Dispatch's starter bot owns its worker while it runs, ahead of the folder the workspace sits in.
+  const preferredHintHost = executionHostId ?? worktreeTarget?.hostId ?? LOCAL_EXECUTION_HOST_ID
+  const hintedHome = hintedBotWorkerHome(
+    folders,
+    listBotWorkerHomeHints(),
+    workspaceKey,
+    preferredHintHost
+  )
+  if (hintedHome) {
+    const hintedTarget = explicitBotWorkerHomeTarget(
+      state,
+      workspaceKey,
+      hintedHome,
+      executionHostId
+    )
+    if (hintedTarget) {
+      return hintedTarget
+    }
+  }
+
   let home: FolderWorkspace | undefined
   if (folderTarget) {
     home = homeOfFolderStamp(folderTarget)
@@ -235,10 +256,7 @@ export function resolveBotWorkerHome(
     }
   }
   if (!home) {
-    const hinted = findBotWorkerHomeHint(
-      workspaceKey,
-      executionHostId ?? worktreeTarget?.hostId ?? LOCAL_EXECUTION_HOST_ID
-    )
+    const hinted = findBotWorkerHomeHint(workspaceKey, preferredHintHost)
     const hintFolder = hinted
       ? folders.find(
           (folder) =>

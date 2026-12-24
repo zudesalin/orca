@@ -21,6 +21,7 @@ import {
   findBotWorkerTabLocation,
   markBotWorkerTabDismissed
 } from './bot-worker-tab-ledger'
+import { _resetBotWorkerHomeHintsForTests, setBotWorkerHomeHints } from './bot-worker-home-hints'
 
 type CatalogBot = { id: string; hostId: 'local'; folderWorkspaceId: string }
 type CatalogGroup = CatalogBot
@@ -167,6 +168,7 @@ afterEach(() => {
   crewOpen.mockReset()
   crewOpen.mockResolvedValue(undefined)
   _resetBotWorkerTabLedgerForTests()
+  _resetBotWorkerHomeHintsForTests()
   setWindowOwnershipSnapshot({ claims: [], ownerByWorkspace: {} })
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
@@ -215,6 +217,23 @@ describe('resolveBotWorkerHome', () => {
 
     seedWorkerHome({ botEnabled: false })
     expect(resolveBotWorkerHome(useAppStore.getState(), WORKER_ID)).toBeNull()
+  })
+
+  it("prefers the Dispatch starter's Home hint over the worktree's bot owner", () => {
+    const starterBot: CatalogBot = { id: 'orca', hostId: 'local', folderWorkspaceId: 'orca-ws' }
+    catalog.bots = [BOT, starterBot]
+    seedWorkerHome({
+      extraFolders: [
+        makeFolderWorkspace({ id: 'orca-ws', folderPath: '/tmp/orca-home', name: 'Orca Home' })
+      ]
+    })
+    expect(resolveBotWorkerHome(useAppStore.getState(), WORKER_ID)?.homeFolder.id).toBe(HOME_ID)
+
+    setBotWorkerHomeHints('local', { [WORKER_ID]: folderWorkspaceKey('orca-ws') })
+    expect(resolveBotWorkerHome(useAppStore.getState(), WORKER_ID)).toMatchObject({
+      workspaceKey: WORKER_ID,
+      homeFolder: { id: 'orca-ws' }
+    })
   })
 })
 
@@ -430,6 +449,28 @@ describe('ensureBotWorkerTabInChatHome', () => {
 
     expect(ensureBotWorkerTabInBotHome(BOT, WORKER_ID)).toBe(true)
     expect(worktreeTabs()).toHaveLength(1)
+  })
+
+  it("opens the worker tab in the Dispatch starter's Home even when another bot owns its folder", () => {
+    const starterBot: CatalogBot = { id: 'orca', hostId: 'local', folderWorkspaceId: 'orca-ws' }
+    catalog.bots = [BOT, starterBot]
+    seedWorkerHome({
+      extraFolders: [
+        makeFolderWorkspace({ id: 'orca-ws', folderPath: '/tmp/orca-home', name: 'Orca Home' })
+      ]
+    })
+    drawThroughOwner()
+    setBotWorkerHomeHints('local', { [WORKER_ID]: folderWorkspaceKey('orca-ws') })
+
+    expect(ensureBotWorkerTabInBotHome(BOT, WORKER_ID)).toBe(true)
+    const orcaKey = folderWorkspaceKey('orca-ws')
+    const starterTabs = (useAppStore.getState().unifiedTabsByWorktree[orcaKey] ?? []).filter(
+      (tab) => tab.contentType === 'worktree'
+    )
+    expect(starterTabs).toEqual([
+      expect.objectContaining({ entityId: WORKER_ID, label: 'fix worker' })
+    ])
+    expect(worktreeTabs()).toHaveLength(0)
   })
 
   it('routes the worker tab open to the window owning the bot Home', () => {

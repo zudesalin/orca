@@ -5,6 +5,8 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 import { activateAndRevealFolderWorkspaceWithOutcome } from './folder-workspace-activation'
 import { botHomeFolderOfChat, openBotWorkerHomeTargetInHome } from './bot-worker-home-tab'
 import { explicitBotWorkerHomeTarget } from './bot-worker-home-target'
+import { listBotWorkerHomeHints } from './bot-worker-home-hints'
+import { hintedBotWorkerHome } from './bot-worker-attribution'
 
 export type EnsureBotWorkerTabInChatHomeOptions = {
   /** Host that runs the worker's worktree; omitted when the worktree row already names it. */
@@ -20,10 +22,17 @@ function openInHome(
   workspaceKey: string,
   opts?: EnsureBotWorkerTabInChatHomeOptions
 ): boolean {
-  const target = explicitBotWorkerHomeTarget(
-    useAppStore.getState(),
+  const state = useAppStore.getState()
+  const starterHome = hintedBotWorkerHome(
+    selectFolderWorkspaces(state),
+    listBotWorkerHomeHints(),
     workspaceKey,
-    homeFolder,
+    opts?.executionHostId
+  )
+  const target = explicitBotWorkerHomeTarget(
+    state,
+    workspaceKey,
+    starterHome ?? homeFolder,
     opts?.executionHostId
   )
   if (!target) {

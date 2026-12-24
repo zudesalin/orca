@@ -8,7 +8,7 @@ import {
 import { useWorktreeActivityStatuses } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-statuses'
 import { isWorktreeHostDisconnected } from '@/lib/workspace/ownership/worktree-host-disconnected'
 import { useShallow } from '@/store/shallow'
-import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -39,6 +39,8 @@ import type { WorktreeStatus } from '../../../../shared/worktree/row-display/wor
 import { lineageStoreKeyOfRow } from '../../../../shared/worktree/lineage/cross-store-lineage-resolution'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { useBotStatusWorkers } from '@/lib/bot-own-work'
+import { useBotWorkerHomeHints } from '@/lib/workspace/activation/use-bot-worker-home-hints'
+import { attributeBotWorkerWorkspaces } from '@/lib/workspace/activation/bot-worker-attribution'
 import type { BotRef } from '@/lib/bot-hosts'
 
 const EMPTY_STAMPED_ROWS: readonly Worktree[] = []
@@ -136,9 +138,23 @@ export function useBotWorkerWorkspaces(
       owner ? workerStampsFor(selectStampedBotWorktrees(s), owner).rows : EMPTY_STAMPED_ROWS
     )
   )
-  return useMemo(
+  const hints = useBotWorkerHomeHints()
+  const folders = useAppStoreKey('folderWorkspaces')
+  const worktreesByRepo = useAppStoreKey('worktreesByRepo')
+  const tree = useMemo(
     () => getBotWorkerWorktrees(home, childrenByParent, owner ? { rows, owner } : undefined),
     [home, childrenByParent, rows, owner]
+  )
+  return useMemo(
+    () =>
+      attributeBotWorkerWorkspaces(
+        home,
+        tree,
+        hints,
+        folders,
+        getIndexedAllWorktrees(worktreesByRepo)
+      ),
+    [home, tree, hints, folders, worktreesByRepo]
   )
 }
 
