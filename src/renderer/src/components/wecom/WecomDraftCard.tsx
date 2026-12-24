@@ -83,7 +83,7 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
     ? aiCatalog === null
       ? WECOM_COPY.modelsLoading
       : aiCatalog.agents.length === 0
-        ? WECOM_COPY.modelsUnavailable
+        ? WECOM_COPY.modelsUnavailableHint
         : WECOM_COPY.generateNeedsModel
     : !presetInstructionReady
       ? WECOM_COPY.presetInstructionEmpty
@@ -157,7 +157,11 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
             value={modelValue || undefined}
             onValueChange={selectWecomAiModel}
             onOpenChange={(open) => {
-              if (open && aiCatalog === null && !isLoadingAiCatalog) {
+              if (
+                open &&
+                !isLoadingAiCatalog &&
+                (aiCatalog === null || aiCatalog.agents.length === 0)
+              ) {
                 void loadWecomAiCatalog()
               }
             }}
@@ -166,6 +170,11 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
               size="xs"
               className="min-w-0 flex-1 basis-36"
               aria-label={WECOM_COPY.modelLabel}
+              title={
+                aiCatalog !== null && aiCatalog.agents.length === 0
+                  ? WECOM_COPY.modelsUnavailableHint
+                  : undefined
+              }
               disabled={
                 (isLoadingAiCatalog && aiCatalog === null) ||
                 (aiCatalog !== null && aiCatalog.agents.length === 0)
@@ -210,6 +219,11 @@ export function WecomDraftCard({ draft }: { draft: WecomDraft }): React.JSX.Elem
             {isSuggesting ? WECOM_COPY.generatingSuggestion : WECOM_COPY.generateSuggestion}
           </Button>
         </div>
+        {aiCatalog !== null && aiCatalog.agents.length === 0 && !aiCatalogError ? (
+          <div className="text-2xs text-muted-foreground" role="status">
+            {WECOM_COPY.modelsUnavailableHint}
+          </div>
+        ) : null}
         {aiCatalogError ? (
           <div className="text-2xs text-destructive" role="alert">
             {WECOM_COPY.modelsLoadFailed(aiCatalogError)}

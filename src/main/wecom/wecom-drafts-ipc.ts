@@ -1,6 +1,7 @@
 // Window-only: the WeCom tab reaches the local listener through these channels, never directly.
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { SourceControlAiSettingsInput } from '../../shared/source-control/ai/source-control-ai-operation-resolution'
 import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/execution/commit-message-agent-environment'
 import { createWecomDraftsAiService, type WecomDraftsAiService } from './wecom-drafts-ai-service'
@@ -10,6 +11,7 @@ import { readWecomMainChatModelCatalogs } from './wecom-main-chat-models'
 export type WecomDraftsHandlerOptions = {
   getSettings?: () => SourceControlAiSettingsInput
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers
+  runtime?: Pick<OrcaRuntimeService, 'structuredAgentModelCatalog'>
   service?: WecomDraftsService
   aiService?: WecomDraftsAiService
 }
@@ -24,7 +26,8 @@ export function registerWecomDraftsHandlers(
     createWecomDraftsAiService({
       getSettings: options.getSettings ?? (() => ({})),
       getAgentEnvResolvers: () => options.commitMessageAgentEnv,
-      getMainChatModelCatalogs: readWecomMainChatModelCatalogs
+      getMainChatModelCatalogs: (agentIds) =>
+        readWecomMainChatModelCatalogs(agentIds, options.runtime)
     })
   ipc.handle('wecomDrafts:list', () => service.listDrafts())
   ipc.handle('wecomDrafts:save', (_event, args: unknown) => service.saveDraft(args))

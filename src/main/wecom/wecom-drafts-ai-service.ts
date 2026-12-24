@@ -2,9 +2,10 @@
 import { homedir } from 'node:os'
 import { isTuiAgentEnabled } from '../../shared/agent-launch/catalog/tui-agent-selection'
 import { listCommitMessageAgentCapabilities } from '../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../shared/source-control/ai/generation/commit-message-host-key'
-import { getDefaultSourceControlAiSettings } from '../../shared/source-control/ai/settings/source-control-ai-settings'
-import { getTextGenerationModels } from '../../shared/source-control/ai/settings/source-control-ai-model-selection'
+import {
+  chatGenerationModelKey,
+  uniqueChatGenerationModels
+} from '../../shared/agent-session/options/model-catalog/chat-generation-models'
 import {
   resolveSourceControlAiForOperation,
   type ResolvedSourceControlAiGenerationParams,
@@ -40,7 +41,7 @@ export type WecomMainChatModelCatalogs = Readonly<Record<string, WecomMainChatMo
 export type WecomDraftsAiServiceDeps = {
   getSettings: () => SourceControlAiSettingsInput
   getAgentEnvResolvers?: () => CommitMessageAgentEnvironmentResolvers | undefined
-  /** Models from the same catalog the main chat model dropdown reads (see agent-model-catalog-store). */
+  /** Models from the same live catalog the main chat model dropdown reads (see wecom-main-chat-models). */
   getMainChatModelCatalogs?: (
     agentIds: readonly string[]
   ) => Promise<WecomMainChatModelCatalogs> | WecomMainChatModelCatalogs
@@ -52,84 +53,80 @@ export function buildWecomDraftAiCatalog(
   settings: SourceControlAiSettingsInput,
   mainChatCatalogs: WecomMainChatModelCatalogs = {}
 ): WecomDraftAiCatalog {
-  const source = settings.sourceControlAi ?? getDefaultSourceControlAiSettings()
-  const legacy = settings.commitMessageAi
+  const resolved = resolveSourceControlAiForOperation({ settings, operation: 'commitMessage' })
+  const preferredAgentId = resolved.ok ? resolved.value.params.agentId : null
   const agents: WecomDraftAiAgentOption[] = []
   for (const capability of listCommitMessageAgentCapabilities('commitMessage')) {
     if (!isTuiAgentEnabled(capability.id, settings.disabledTuiAgents)) {
       continue
     }
     const mainCatalog = mainChatCatalogs[capability.id]
-    const rawModels =
-      mainCatalog !== undefined
-        ? mainCatalog.models.map((model) => ({
-            id: model.id,
-            label: model.label,
-            ...(model.description ? { description: model.description } : {})
-          }))
-        : getTextGenerationModels(
-            capability.models,
-            source,
-            legacy,
-            LOCAL_COMMIT_MESSAGE_HOST_KEY,
-            capability.id
-          ).map((model) => {
-            const description =
-              'description' in model && typeof model.description === 'string'
-                ? model.description
-                : undefined
-            return {
-              id: model.id,
-              label: model.label,
-              ...(description ? { description } : {})
-            }
-          })
-    const seenIds = new Set<string>()
-    const models = rawModels.filter((model) => {
-      if (!model.id || seenIds.has(model.id)) {
-        return false
-      }
-      // Static agents (e.g. DSH) can only run models their CLI spec accepts.
-      if (
-        capability.modelSource === 'static' &&
-        !capability.models.some((candidate) => candidate.id === model.id)
-      ) {
-        return false
-      }
-      seenIds.add(model.id)
-      return true
-    })
+    if (!mainCatalog || mainCatalog.models.length === 0) {
+      continue
+    }
+    const models = uniqueChatGenerationModels(
+      mainCatalog.models.map((model) => ({
+        id: model.id,
+        label: model.label || model.id,
+        ...(model.description ? { description: model.description } : {})
+      }))
+    ).filter(
+      (model) =>
+        // Static agents (e.g. DSH) can only run models their CLI spec accepts.
+        capability.modelSource !== 'static' ||
+        capability.models.some((candidate) => candidate.id === model.id)
+    )
     if (models.length === 0) {
       continue
     }
-    const configuredDefault = mainCatalog?.defaultModelId ?? capability.defaultModelId
-    const defaultModelId = models.some((model) => model.id === configuredDefault)
-      ? configuredDefault
-      : capability.defaultModelId && models.some((model) => model.id === capability.defaultModelId)
-        ? capability.defaultModelId
-        : models[0].id
+    const configuredDefault = [mainCatalog.defaultModelId, capability.defaultModelId].find(
+      (candidate): candidate is string =>
+        !!candidate && models.some((model) => model.id === candidate)
+    )
     agents.push({
       id: capability.id,
       label: capability.label,
-      defaultModelId,
+      defaultModelId: configuredDefault ?? models[0].id,
       models
     })
   }
 
-  const resolved = resolveSourceControlAiForOperation({ settings, operation: 'commitMessage' })
-  if (resolved.ok) {
-    const { agentId, model } = resolved.value.params
-    const agent = agents.find((candidate) => candidate.id === agentId)
-    if (agent && agent.models.some((candidate) => candidate.id === model)) {
-      return { agents, defaultAgentId: agent.id, defaultModelId: model }
-    }
-    if (agent) {
-      return { agents, defaultAgentId: agent.id, defaultModelId: agent.defaultModelId }
+  const claimed = new Set<string>()
+  const claimOrder = [
+    ...agents.filter((agent) => agent.id === preferredAgentId),
+    ...agents.filter((agent) => agent.id !== preferredAgentId)
+  ]
+  for (const agent of claimOrder) {
+    agent.models = agent.models.filter((model) => {
+      const key = chatGenerationModelKey(model.id)
+      if (claimed.has(key)) {
+        return false
+      }
+      claimed.add(key)
+      return true
+    })
+    if (!agent.models.some((model) => model.id === agent.defaultModelId)) {
+      agent.defaultModelId = agent.models[0]?.id ?? agent.defaultModelId
     }
   }
-  const fallback = agents[0]
+  const visibleAgents = agents.filter((agent) => agent.models.length > 0)
+
+  if (resolved.ok) {
+    const { agentId, model } = resolved.value.params
+    const agent = visibleAgents.find((candidate) => candidate.id === agentId)
+    if (agent) {
+      return {
+        agents: visibleAgents,
+        defaultAgentId: agent.id,
+        defaultModelId: agent.models.some((candidate) => candidate.id === model)
+          ? model
+          : agent.defaultModelId
+      }
+    }
+  }
+  const fallback = visibleAgents[0]
   return {
-    agents,
+    agents: visibleAgents,
     defaultAgentId: fallback?.id ?? null,
     defaultModelId: fallback?.defaultModelId ?? null
   }
@@ -149,7 +146,7 @@ export function createWecomDraftsAiService(deps: WecomDraftsAiServiceDeps): Weco
       try {
         mainChatCatalogs = await deps.getMainChatModelCatalogs(agentIds)
       } catch {
-        // Fall back to saved source-control catalogs if the main chat catalog cannot be read.
+        // An unreadable catalog leaves the picker empty; stale seeds stay out of the list.
         mainChatCatalogs = {}
       }
     }
@@ -188,7 +185,7 @@ export function createWecomDraftsAiService(deps: WecomDraftsAiServiceDeps): Weco
         return {
           ok: false,
           code: 'ai-unavailable',
-          error: '没有可用的 AI Agent，请先在 Orca 设置里启用一个 Agent'
+          error: 'Orca 当前没有可用的模型，请检查 Agent 是否已安装、登录并启用'
         }
       }
       const agent = catalog.agents.find((candidate) => candidate.id === input.agentId)
