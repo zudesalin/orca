@@ -1,5 +1,4 @@
 import {
-  ALL_EXECUTION_HOSTS_SCOPE,
   LOCAL_EXECUTION_HOST_ID,
   getRepoExecutionHostIdOrDefault,
   getWorktreeExecutionHostId,
@@ -95,8 +94,6 @@ export function addHostSectionRows(args: {
   // Reuse persisted host:<hostId> collapsed-group keys across restarts.
   collapsedHostKeys?: ReadonlySet<string>
   forceCollapseHosts?: boolean
-  // Projects remain primary in the default view; explicit host filters retain operational host headers.
-  preferProjectGrouping?: boolean
   /** Places a project group with no rows of its own in its projects' host sections. */
   getProjectGroupHostIds?: (groupId: string) => readonly ExecutionHostId[]
 }): HostSectionRow[] {
@@ -104,13 +101,6 @@ export function addHostSectionRows(args: {
     args.visibleWorkspaceHostIds,
     args.workspaceHostScope
   )
-  if (
-    args.preferProjectGrouping &&
-    args.workspaceHostScope === ALL_EXECUTION_HOSTS_SCOPE &&
-    !args.visibleWorkspaceHostIds
-  ) {
-    return [...args.rows]
-  }
   if (visibleHostIds && visibleHostIds.length <= 1) {
     return localizeRowsToHost(args.rows, visibleHostIds[0])
   }

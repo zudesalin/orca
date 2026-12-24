@@ -20,6 +20,7 @@ import {
   getRepoExecutionHostId,
   getSettingsFocusedExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
+import { ProjectHostTabs } from './ProjectHostTabs'
 import { getActiveSidebarWorkspaceId } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { getPinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
 import {
@@ -300,6 +301,18 @@ const WorktreeList = React.memo(function WorktreeList({
           void externalWorktreeCards.handleConfirmSuppressExternalWorktreeInbox()
         }}
         onOpenWorktreeVisibility={handleOpenWorktreeVisibility}
+      />
+      <ProjectHostTabs
+        repos={repos}
+        worktrees={allWorktrees}
+        repoMap={repoMap}
+        projectGroups={projectGroups}
+        folderWorkspaces={folderWorkspaces}
+        hostOptions={rowModel.hostOptions}
+        defaultHostId={defaultHostId}
+        windowScoped={projectWindowScope !== undefined}
+        visibleWorkspaceHostIds={filterState.visibleWorkspaceHostIds}
+        workspaceHostScope={filterState.workspaceHostScope}
       />
       <WorktreeViewport
         viewportContentRef={viewportContentRef}

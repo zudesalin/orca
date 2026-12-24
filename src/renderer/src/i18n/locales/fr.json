@@ -35941,6 +35941,13 @@
     "chatAgentSwitch": {
       "thisChatOnly": "Ce chat uniquement",
       "defaultStays": "L’agent par défaut de {{name}} reste {{agent}}. Changez-le dans le main pour le modifier."
+    },
+    "hosts": {
+      "toggle": "Basculer {{host}}",
+      "count_one": "{{count}} bot",
+      "count_other": "{{count}} bots",
+      "count_many": "{{count}} bots",
+      "mixedFolder": "Bots sur plusieurs hôtes"
     }
   },
   "plugins": {
@@ -36983,5 +36990,11 @@
     "noticeSettingsLink": "Paramètres › Agents",
     "turnOff": "Désactiver",
     "gotIt": "Compris"
+  },
+  "hostGroups": {
+    "all": "Tous",
+    "filterByHost": "Filtrer par hôte",
+    "unknownHost": "Autres hôtes",
+    "unknownHostDetail": "Aucune information d’hôte"
   }
 }

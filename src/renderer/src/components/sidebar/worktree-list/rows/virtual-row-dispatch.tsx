@@ -25,6 +25,7 @@ import type { ImportedWorktreeCardActionState } from '../listing/imported-worktr
 import type { NewExternalWorktreesInboxActionState } from '../listing/new-external-worktrees-inbox-actions'
 import type { useHostHeaderDrag } from '../drag/host-header-drag'
 import { HostSectionHeader } from './HostSectionHeader'
+import { renderHostSectionBackdrops } from './host-section-backdrops'
 import { renderFolderWorkspaceOption, type FolderWorkspaceRowContext } from './folder-row'
 import type { LineageToggleHandler } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import {
@@ -97,7 +98,8 @@ function renderHostHeaderVirtualRow(
       data-index={vItem.index}
       ref={ctx.measureVirtualRowElement}
       className={cn(
-        'left-0 right-0 z-30 bg-worktree-sidebar',
+        'left-0 right-0 z-30',
+        isActiveStickyHost && 'bg-worktree-sidebar',
         hasHeaderTopSpacing && !isActiveStickyHost && 'pt-1',
         isActiveStickyHost ? 'sticky -top-px' : 'absolute top-0'
       )}
@@ -373,6 +375,7 @@ export function renderWorktreeVirtualRows(
 ): React.JSX.Element {
   return (
     <>
+      {renderHostSectionBackdrops(ctx, virtualItems)}
       {renderActiveFamilyBackdrops(ctx, virtualItems)}
       {virtualItems.map((vItem) => {
         const row = ctx.renderRows[vItem.index]

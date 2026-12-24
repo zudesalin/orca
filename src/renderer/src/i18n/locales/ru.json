@@ -36425,6 +36425,14 @@
     "chatAgentSwitch": {
       "thisChatOnly": "Только этот чат",
       "defaultStays": "Агентом {{name}} по умолчанию остаётся {{agent}}. Чтобы изменить его, переключите в main."
+    },
+    "hosts": {
+      "toggle": "Переключить {{host}}",
+      "count_one": "{{count}} бот",
+      "count_other": "{{count}} ботов",
+      "count_few": "{{count}} ботов",
+      "count_many": "{{count}} ботов",
+      "mixedFolder": "Боты на нескольких хостах"
     }
   },
   "plugins": {
@@ -37643,5 +37651,11 @@
     "noticeSettingsLink": "Настройки › Агенты",
     "turnOff": "Выключить",
     "gotIt": "Понятно"
+  },
+  "hostGroups": {
+    "all": "Все",
+    "filterByHost": "Фильтр по хосту",
+    "unknownHost": "Другие хосты",
+    "unknownHostDetail": "Нет данных о хосте"
   }
 }

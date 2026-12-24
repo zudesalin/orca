@@ -1,5 +1,14 @@
 import { useContext, type PointerEventHandler } from 'react'
-import { ArrowDown, ArrowUp, Ellipsis, Palette, Pencil, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ellipsis,
+  Palette,
+  Pencil,
+  Plus,
+  Trash2,
+  Waypoints
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -127,6 +136,7 @@ function FoldedLine({
 
 export function BotFolderRow({
   row,
+  mixedHosts = false,
   permissions,
   onReview,
   onPointerDown,
@@ -135,6 +145,7 @@ export function BotFolderRow({
   showFilterHint = true
 }: {
   row: FolderRow<Entry>
+  mixedHosts?: boolean
   permissions: ReadonlySet<string>
   onReview: (review: FolderReview) => void
   onPointerDown?: PointerEventHandler<HTMLElement>
@@ -244,6 +255,16 @@ export function BotFolderRow({
                 {folder.name}
                 {unread && <span className="sr-only">{t('bots.chats.unread', 'Unread')}</span>}
               </button>
+              {mixedHosts ? (
+                <span
+                  data-bot-folder-mixed-hosts=""
+                  title={t('bots.hosts.mixedFolder', 'Bots on multiple hosts')}
+                  aria-label={t('bots.hosts.mixedFolder', 'Bots on multiple hosts')}
+                  className="ml-1 inline-flex shrink-0 items-center text-muted-foreground"
+                >
+                  <Waypoints className="size-3" aria-hidden="true" />
+                </span>
+              ) : null}
             </BotRowText>
           </div>
         </ContextMenuTrigger>

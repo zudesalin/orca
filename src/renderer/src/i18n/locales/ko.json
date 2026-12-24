@@ -35297,6 +35297,12 @@
     "chatAgentSwitch": {
       "thisChatOnly": "이 채팅만",
       "defaultStays": "{{name}}의 기본 에이전트는 {{agent}}(으)로 유지됩니다. 변경하려면 main에서 전환하세요."
+    },
+    "hosts": {
+      "toggle": "{{host}} 전환",
+      "count_one": "봇 {{count}}개",
+      "count_other": "봇 {{count}}개",
+      "mixedFolder": "여러 호스트의 봇"
     }
   },
   "plugins": {
@@ -36309,5 +36315,11 @@
     "noticeSettingsLink": "설정 › 에이전트",
     "turnOff": "끄기",
     "gotIt": "확인"
+  },
+  "hostGroups": {
+    "all": "전체",
+    "filterByHost": "호스트별 필터",
+    "unknownHost": "기타 호스트",
+    "unknownHostDetail": "호스트 정보 없음"
   }
 }

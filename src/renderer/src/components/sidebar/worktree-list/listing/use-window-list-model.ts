@@ -148,7 +148,8 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     filterRepoIds: effectiveFilterState.filterRepoIds,
     visibleWorkspaceHostIds: effectiveFilterState.visibleWorkspaceHostIds,
     workspaceHostScope: effectiveFilterState.workspaceHostScope,
-    ignoreHiddenProjects: isTabScope
+    ignoreHiddenProjects: isTabScope,
+    projectWindowScope
   })
   // Held stamps only rank projects; cards show the live records.
   const liveSectionRows = useMemo(

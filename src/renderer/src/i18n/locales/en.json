@@ -35417,6 +35417,12 @@
       "unavailable": "No pending decisions available.",
       "activity": "View activity",
       "loadFailed": "Could not load pending decisions."
+    },
+    "hosts": {
+      "toggle": "Toggle {{host}}",
+      "count_one": "{{count}} bot",
+      "count_other": "{{count}} bots",
+      "mixedFolder": "Bots on multiple hosts"
     }
   },
   "plugins": {
@@ -36483,5 +36489,11 @@
     "noticeSettingsLink": "Settings › Agents",
     "turnOff": "Turn off",
     "gotIt": "Got it"
+  },
+  "hostGroups": {
+    "all": "All",
+    "filterByHost": "Filter by host",
+    "unknownHost": "Other hosts",
+    "unknownHostDetail": "No host information"
   }
 }
