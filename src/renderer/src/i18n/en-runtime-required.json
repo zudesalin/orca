@@ -3781,6 +3781,32 @@
         "sendingNotConfigured": "sending diagnostics is not configured for this build"
       }
     },
+    "general": {
+      "backupRestore": {
+        "error": {
+          "backupFailed": "The backup could not be exported.",
+          "busy": "Another backup or restore operation is already running.",
+          "checksumMismatch": "A file in the backup failed its SHA-256 integrity check.",
+          "corruptArchive": "The backup archive is damaged or incomplete.",
+          "corruptDatabase": "A database in the backup is damaged or cannot be restored.",
+          "disallowedEntry": "The backup archive contains a file that is not allowed in an Orca backup.",
+          "formatTooNew": "This backup was created by a newer version of Orca and cannot be restored here.",
+          "invalidBackupPath": "Choose a valid backup file path.",
+          "invalidManifest": "The backup manifest is invalid or unsupported.",
+          "manifestMismatch": "The backup contents do not match its manifest.",
+          "missingManifest": "The backup archive does not contain a manifest.",
+          "notAZip": "The selected file is not a valid Orca backup archive.",
+          "notFound": "The backup file could not be found.",
+          "profileStateInvalid": "The profile database in the backup is not valid Orca profile data.",
+          "restoreAlreadyPending": "A restore is already waiting for Orca to restart.",
+          "restoreFailed": "The restore could not be prepared.",
+          "safetyBackupFailed": "The current data could not be backed up before restoring. Nothing was changed.",
+          "schemaTooNew": "This backup contains newer Orca data than this version supports. Update Orca and try again.",
+          "sizeMismatch": "A file in the backup has an unexpected size.",
+          "unsafePath": "The backup archive contains an unsafe file path and was rejected."
+        }
+      }
+    },
     "mcp": {
       "serverCount_one": "{{count}} server",
       "serverCount_other": "{{count}} servers"

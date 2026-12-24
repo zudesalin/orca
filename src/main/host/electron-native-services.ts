@@ -15,6 +15,7 @@ import {
   installElectronHeavyWorkerHost,
   installElectronJournalReaderHost
 } from './electron-utility-worker-hosts'
+import { installElectronBackupRestorePort } from './electron-backup-restore-port'
 
 export function installElectronNativeServices(): void {
   installScreencastFitScaleReporting()
@@ -43,4 +44,5 @@ export function installElectronNativeServices(): void {
   setWorktreeWatcherRemoval(desktopWorktreeWatcherRemoval)
   installElectronJournalReaderHost()
   installElectronHeavyWorkerHost()
+  installElectronBackupRestorePort()
 }

@@ -98,6 +98,7 @@ import { COMPUTER_SYNC_UI_METHODS } from './client-state/computer-sync-ui-method
 import { WINDOW_OWNERSHIP_METHODS } from './window-ownership/window-ownership'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
 import { NATIVE_CHAT_METHODS } from './native-chat/native-chat'
+import { BACKUP_RESTORE_METHODS } from './backup-restore/backup-restore'
 
 const CORE_RPC_METHODS = [
   ...EAGER_CORE_RPC_METHODS,
@@ -202,7 +203,8 @@ const SERVICE_RPC_METHODS = [
   ...CLIENT_UI_METHODS,
   ...COMPUTER_SYNC_UI_METHODS,
   ...WINDOW_OWNERSHIP_METHODS,
-  ...NATIVE_CHAT_METHODS
+  ...NATIVE_CHAT_METHODS,
+  ...BACKUP_RESTORE_METHODS
 ] as const
 
 type ConcatMethods<A extends readonly unknown[], B extends readonly unknown[]> = readonly [

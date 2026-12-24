@@ -41,6 +41,7 @@ import {
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
 import { ComputerSyncSection } from './ComputerSyncSection'
+import { BackupRestoreSection } from './BackupRestoreSection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { getSettingsFileSearchEntry } from './settings-file-search'
@@ -333,6 +334,7 @@ function GeneralRootSettings({
       ) : null}
       <GeneralConfirmationsSection settings={settings} updateSettings={updateSettings} />
       <ComputerSyncSection settings={settings} updateSettings={updateSettings} />
+      <BackupRestoreSection />
       {matchesSettingsSearch(query, getGeneralCliSearchEntries()) ? (
         <CliSection
           currentPlatform={getDesktopPlatformFromUserAgent(navigator.userAgent)}

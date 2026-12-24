@@ -65,6 +65,7 @@ import '../orca-profiles/profile-index-store'
 // oxfmt-ignore
 import { getProfileUserDataPath, initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
 import { recoverPendingProfileProjectMoves } from '../orca-profiles/project-transfer/profile-project-move-intent'
+import { applyPendingBackupRestoreIfNeeded } from '../backup-restore/backup-restore-apply'
 import { initStatsPath } from '../stats/collector'
 import { registerDocPreviewSchemePrivileges } from '../browser/document-preview/doc-preview-scheme-privileges'
 import { PRIVILEGED_CUSTOM_SCHEMES } from './chromium-policy/privileged-custom-schemes'
@@ -295,6 +296,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   initOrcaProfilePaths()
   // Recover cross-profile moves before Store opens either profile so no reader sees half-committed ownership.
   const profileUserDataPath = getProfileUserDataPath()
+  applyPendingBackupRestoreIfNeeded({ userDataPath: profileUserDataPath })
   recoverPendingProfileProjectMoves(
     profileUserDataPath,
     getActiveProfileStateLocation(profileUserDataPath)?.profileId

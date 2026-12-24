@@ -280,5 +280,9 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   group(
     ['computerSync.'],
     async () => (await import('./client-state/computer-sync-ui-methods')).COMPUTER_SYNC_UI_METHODS
+  ),
+  group(
+    ['backupRestore.'],
+    async () => (await import('./backup-restore/backup-restore')).BACKUP_RESTORE_METHODS
   )
 ]

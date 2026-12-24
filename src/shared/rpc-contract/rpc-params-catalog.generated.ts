@@ -10,6 +10,10 @@ import {
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
 import {
+  BackupRestorePathParamsSchema,
+  BackupRestoreRestoreParamsSchema
+} from '../backup-restore/backup-restore-contract'
+import {
   BotGroupCreate,
   BotGroupDelete,
   BotGroupNewThread,
@@ -1496,6 +1500,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
   'automation.update': AutomationUpdate,
+  'backupRestore.export': BackupRestorePathParamsSchema,
+  'backupRestore.inspect': BackupRestorePathParamsSchema,
+  'backupRestore.restore': BackupRestoreRestoreParamsSchema,
+  'backupRestore.status': null,
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,
   'bitbucket.status': null,
