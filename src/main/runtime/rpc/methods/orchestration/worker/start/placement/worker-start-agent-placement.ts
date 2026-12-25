@@ -17,6 +17,8 @@ import type { WorkerEffect, WorkerSetupReceipt } from './worker-placement-topolo
 import { createWorkerWorktree, type WorkerWorktreeCreationTarget } from './worker-worktree-creation'
 import { workerSurfaceFactory, type WorkerStructuredSession } from './worker-surface-factory'
 import type { ReopenedWorker, WorkerFollowUp } from '../../follow-up/worker-follow-up-placement'
+import { applyReopenedChatLaunchPreferences } from '../../follow-up/worker-reopened-chat-launch-preferences'
+import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   joinWorkerStartWarnings,
   structuredWorkerLaunchReceipt,
@@ -115,13 +117,27 @@ export async function placeWorkerAgent(
       action: reopened.chat ? 'reused' : 'created',
       id: reopened.handle
     })
+    const applied = reopened.chat
+      ? await applyReopenedChatLaunchPreferences({
+          host: getStructuredAgentSessionHost(),
+          sessionId: reopened.sessionId,
+          agent: args.agent,
+          preferences: args.launch.preferences,
+          savedOptions: reopened.chatOptions
+        })
+      : null
     return {
       mode: args.mode,
-      launch: reopened.chat ? chatWorkerReceipt(args, reopened.chatOptions) : args.launch.receipt,
+      launch: applied
+        ? chatWorkerReceipt(args, applied.options)
+        : reopened.chat
+          ? chatWorkerReceipt(args, reopened.chatOptions)
+          : args.launch.receipt,
       worktree: existing,
       terminalHandle: reopened.handle,
       structuredSession: null,
       setupReceipt: EXISTING_WORKTREE_SETUP,
+      ...(applied?.warning ? { warning: applied.warning } : {}),
       reopened
     }
   }
