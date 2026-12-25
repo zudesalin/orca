@@ -53,6 +53,8 @@ export type ReopenedWorker = {
   userOpened: boolean
   /** A reopened chat's custody identity; a resumed terminal's comes from its new pane. */
   authority?: { paneKey: string; processIncarnation: string; hostScope: string }
+  /** The structured session a reopened chat runs; absent for a resumed terminal. */
+  sessionId?: string
   /** A reopened chat's saved model and effort, which its next turn runs on. */
   chatOptions?: Readonly<Record<string, string>>
 }
@@ -163,6 +165,7 @@ export async function reopenWorkerChat(
     handle,
     chat: true,
     userOpened,
+    sessionId,
     chatOptions: host.deps.store.getRecord(sessionId)?.options,
     authority: {
       paneKey: identity.paneKey,
@@ -219,6 +222,7 @@ export function prepareRetainedWorkerChat(
         handle: selected.handle,
         chat: true,
         userOpened: false,
+        sessionId: running.sessionId,
         chatOptions: host.deps.store.getRecord(running.sessionId)?.options
       }
     },
