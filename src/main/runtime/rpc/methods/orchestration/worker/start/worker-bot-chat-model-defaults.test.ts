@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../../../../shared/bot-types'
-import { makeTestBot } from '../../../../../../../shared/bots/bot.test-fixture'
-import { isBotGroupMemberSession } from '../../../../../../../shared/bots/bot-group'
+import { makeTestBot } from '../../../../../../../shared/bots/core/bot.test-fixture'
+import { isBotGroupMemberSession } from '../../../../../../../shared/bots/groups/bot-group'
 import type { TuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent'
 import {
   formatOrcaSessionAddress,
@@ -20,7 +20,7 @@ import { folderWorkspaceKey } from '../../../../../../../shared/workspace/identi
 import type { StructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { setStructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredAgentRuntimeMetadata } from '../../../../../agent-session/installation/structured-agent-runtime-metadata'
-import { runtimeBotGroups } from '../../../../../../bots/bot-group-runtime'
+import { runtimeBotGroups } from '../../../../../../bots/groups/bot-group-runtime'
 import type { OrchestrationSessionCaller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
 import '../../../../../orchestration/db/contract-constants'
 import '../../../../../orchestration/db/messages/mailbox-routing-page'
@@ -111,7 +111,7 @@ async function withBotChatHost(
   const lineageRevision = {}
   const base = agentSessionRecordFixture(agentSessionLeaseFixture({ sessionId: HOME_SESSION }))
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stub supplies only the settings read by worker start and chat seeding.
-  vi.spyOn(runtime, 'requireStore').mockReturnValue({
+  vi.spyOn(runtime.parts.host, 'requireStore').mockReturnValue({
     getSettings: () => ({
       nativeChatProviders: { grok: true },
       ...args.settings

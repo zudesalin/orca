@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionContinuationRequest } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
 import type { Bot } from '../../../../shared/bot-types'
-import { makeTestBot } from '../../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../../shared/bots/core/bot.test-fixture'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -79,6 +79,7 @@ vi.mock('@/i18n/use-translate', () => ({
     fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options?.[name] ?? ''))
 }))
 vi.mock('@/i18n/i18n', () => ({
+  i18n: { language: 'en' },
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
     fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options?.[name] ?? ''))
 }))
@@ -113,10 +114,10 @@ vi.mock('@/store/slices/runtime-status/views/use-runtime-status-view', () => ({
 vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: () => mocks.agentRows
 }))
-vi.mock('@/components/bots/use-bot-purposes', () => ({
+vi.mock('@/components/bots/create/use-bot-purposes', () => ({
   useBotPurposes: () => mocks.purposes
 }))
-vi.mock('@/components/bots/use-worktree-bot', () => ({
+vi.mock('@/components/bots/workspaces/use-worktree-bot', () => ({
   botOfFolders: () => mocks.owner,
   selectFolderAncestors: () => []
 }))
@@ -126,8 +127,8 @@ vi.mock('@/lib/bot-hosts', () => ({
     a.hostId === b.hostId && a.id === b.id
 }))
 vi.mock('@/lib/bot-host-status', () => ({ botHostHas: mocks.botHostHas }))
-vi.mock('@/components/bots/BotAvatar', () => ({ BotAvatar: () => null }))
-vi.mock('@/components/bots/bot-session-open', () => ({
+vi.mock('@/components/bots/avatars/BotAvatar', () => ({ BotAvatar: () => null }))
+vi.mock('@/components/bots/chats/bot-session-open', () => ({
   openBotSession: mocks.openBotSession
 }))
 vi.mock('@/components/bots/hand-to-bot/hand-to-bot-workspace', () => ({

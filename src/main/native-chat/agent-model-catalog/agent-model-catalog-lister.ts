@@ -107,6 +107,7 @@ export function refreshAgentModelCatalogListing(input: {
   budget?: AgentModelCatalogListingBudget
   refreshes: Map<string, InFlightListing>
   listingWaiters: AgentModelCatalogListingWaiters
+  hydrateStamp?: (stamp: string) => void
   failed: (error: unknown) => void
   writeSuccess: (
     fingerprint: string,
@@ -230,7 +231,12 @@ export function refreshAgentModelCatalogListing(input: {
           deferred = { read, known }
         }
       },
-      demanded: () => flight.targets
+      demanded: () => flight.targets,
+      observePreparedStamp: (stamp: string) => {
+        if (current() && !stopped.signal.aborted) {
+          input.hydrateStamp?.(stamp)
+        }
+      }
     })
     flush = (model) => {
       if (!current() || stopped.signal.aborted || !deferred || (model && !deferred.known(model))) {
@@ -262,6 +268,7 @@ export function refreshAgentModelCatalogListing(input: {
         }
         const success = await listModels(targets, owner, progress)
         if (!current()) {
+          span.end()
           return
         }
         deferred = undefined
@@ -286,25 +293,32 @@ export function refreshAgentModelCatalogListing(input: {
       }
       span.end()
     } catch (error) {
-      span.fail(error instanceof Error ? error : String(error))
       if (
-        current() &&
-        !stopped.signal.aborted &&
-        !(error instanceof AgentModelCatalogListingStoppedError)
+        !current() ||
+        stopped.signal.aborted ||
+        error instanceof AgentModelCatalogListingStoppedError
       ) {
-        flush()
-        if (entry && lastSuccess) {
-          const unavailable = agentModelCatalogProbeUnavailability(error)
-          publish(
-            { ...lastSuccess, complete: false, ...(unavailable ? { unavailable } : {}) },
-            lastAccountKnown,
-            true
-          )
-          flight.finish(entry)
-          return
-        }
-        input.failed(error)
+        span.end()
+        return
       }
+      const unavailable = agentModelCatalogProbeUnavailability(error)
+      if (unavailable) {
+        span.setAttribute('unavailable', unavailable.reason)
+        span.end()
+      } else {
+        span.fail(error instanceof Error ? error : String(error))
+      }
+      flush()
+      if (entry && lastSuccess) {
+        publish(
+          { ...lastSuccess, complete: false, ...(unavailable ? { unavailable } : {}) },
+          lastAccountKnown,
+          true
+        )
+        flight.finish(entry)
+        return
+      }
+      input.failed(error)
     } finally {
       retire()
       release?.()

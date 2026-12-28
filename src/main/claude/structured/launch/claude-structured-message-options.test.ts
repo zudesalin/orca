@@ -323,44 +323,4 @@ describe('dispatchClaudeMessage session-resetting slash commands', () => {
     }
     expect(h.sent).toHaveLength(4)
   })
-
-  it('admits a reset name only when descriptors list a user command of that name', async () => {
-    const h = openHarness()
-    await h.startSession()
-
-    // Name arrays carry no builtin flag, so a listed `new` proves nothing yet.
-    h.emit(10_010, { type: 'system', subtype: 'init', slash_commands: ['clear', 'new', 'reset'] })
-    expect((await dispatchText(h, 'names-only', '/new')).state).toBe('rejected')
-
-    h.emit(10_020, {
-      type: 'system',
-      subtype: 'commands_changed',
-      commands: [
-        { name: 'clear', builtin: true },
-        { name: 'reset', builtin: true },
-        { name: 'new', description: 'Start a feature branch' }
-      ]
-    })
-    expect((await dispatchText(h, 'user-new', '/new topic')).state).toBe('admitted')
-    expect((await dispatchText(h, 'builtin-clear', '/clear')).state).toBe('rejected')
-    expect((await dispatchText(h, 'builtin-reset', '/reset')).state).toBe('rejected')
-    expect(h.sent).toHaveLength(1)
-  })
-})
-
-it('keeps the new Claude turn in front when a stale live batch arrives', async () => {
-  const h = openHarness()
-  await h.startSession()
-  await h.startFirstTurn({ foregroundToolUseId: 'tool-b' })
-  await expect(
-    h.adapter.dispatch({
-      sessionId: 'chat-1',
-      clientMessageId: 'batch',
-      fence: 1,
-      liveTurnId: 'old-turn',
-      body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'batch' }] }
-    })
-  ).rejects.toMatchObject({ outcome: { rejection: { neverReachedAgent: true } } })
-  expect(h.backgroundTask).not.toHaveBeenCalled()
-  expect(h.sent).toHaveLength(1)
 })

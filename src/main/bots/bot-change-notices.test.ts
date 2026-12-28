@@ -5,7 +5,7 @@ import {
   botIdsForAgentListPanes,
   botPhaseChangeScopes,
   type BotPaneFacts
-} from './bot-change-notices'
+} from './core/bot-change-notices'
 
 const SESSION = testOrcaSessionId('orca-chat')
 

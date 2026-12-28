@@ -14,6 +14,11 @@ import type { AgentLaunchModeReceipt as WorkerStartModeReceipt } from '../../../
 import { tearDownFailedWorkerStart } from '../readiness/failed-worker-start-teardown'
 import type { WorkerStartInput } from '../worker-start-input'
 import type { WorkerEffect, WorkerSetupReceipt } from './worker-placement-topology'
+import {
+  findEarlierSameNameWorker,
+  formatSameNameWorkerWarning,
+  type SameNameWorker
+} from '../../../../../../orchestration/db/worker-dispatch/same-name-worker-start'
 import { createWorkerWorktree, type WorkerWorktreeCreationTarget } from './worker-worktree-creation'
 import { workerSurfaceFactory, type WorkerStructuredSession } from './worker-surface-factory'
 import type { ReopenedWorker, WorkerFollowUp } from '../../follow-up/worker-follow-up-placement'
@@ -48,6 +53,8 @@ export type WorkerAgentPlacement = {
   extraSpec?: string
   /** True when the Windows brief pointer rode the fresh terminal's launch command line. */
   startupPromptCarried?: boolean
+  /** True when the agent runs in its new worktree's startup terminal, the only one wait-for-setup wraps. */
+  inStartupTerminal?: boolean
 }
 
 type WorkerAgentPlacementArgs = {
@@ -55,6 +62,7 @@ type WorkerAgentPlacementArgs = {
   db: OrchestrationDb
   dispatchId: string
   taskId: string
+  terminalTitle: string
   params: WorkerStartInput
   requestedWorktree: string
   /** Present only when this start creates a worktree. */
@@ -144,7 +152,7 @@ export async function placeWorkerAgent(
   const extraSpec = reopened === null ? args.followUp?.earlierWork : undefined
   if (extraSpec) {
     // Persist before spawn so `orchestration brief` sees earlierWork immediately on fresh launch.
-    args.db.recordDispatchBriefContext(args.dispatchId, { extraSpec })
+    args.db.dispatchBriefs.recordDispatchBriefContext(args.dispatchId, { extraSpec })
   }
   const startupPrompt = await resolveWorkerPlacementStartupPrompt(args)
   const launched = await launchWorkerAgent(args, existing, startupPrompt)
@@ -159,6 +167,7 @@ async function launchWorkerAgent(
 ): Promise<WorkerAgentPlacement> {
   const agent = requireAgent(args.agent)
   let created: Awaited<ReturnType<typeof createWorkerWorktree>> | undefined
+  let sameNameWorker: SameNameWorker | undefined
   let structuredSession: WorkerStructuredSession | null = null
   let terminalCreation: RuntimeTerminalCreate | undefined
   let startupPromptCarried = false
@@ -184,7 +193,7 @@ async function launchWorkerAgent(
         args.onStage(stage === 'worktree_create' ? 'worktree_create' : 'terminal_create'),
       workspaces: {
         createRecoveryShell: async (worktreeId) => {
-          const shell = await args.runtime.createTerminal(`id:${worktreeId}`, {
+          const shell = await args.runtime.parts.launches.createTerminal(`id:${worktreeId}`, {
             surfaceOwner: false
           })
           args.effects.push({
@@ -196,12 +205,19 @@ async function launchWorkerAgent(
           })
         },
         createWorktree: async ({ startupAgent, promisedAgentChat, onWorkspaceCreated }) => {
+          const target = requirePlacement(args.creationTarget)
+          sameNameWorker = await findEarlierSameNameWorker(args.runtime, args.db, {
+            dispatchId: args.dispatchId,
+            name: args.params.name,
+            repoSelector: target.repoSelector
+          })
           created = await createWorkerWorktree({
             runtime: args.runtime,
             db: args.db,
             dispatchId: args.dispatchId,
             requestedWorktree: args.requestedWorktree,
-            target: requirePlacement(args.creationTarget),
+            terminalTitle: args.terminalTitle,
+            target,
             orchestrationContext: {
               taskId: args.taskId,
               orchestrationRunId: args.orchestrationRunId
@@ -247,7 +263,11 @@ async function launchWorkerAgent(
     })
     throw error
   }
-  const warning = joinWorkerStartWarnings(created?.warning, launched.warning)
+  const warning = joinWorkerStartWarnings(
+    created && sameNameWorker && formatSameNameWorkerWarning(sameNameWorker, created.worktree.id),
+    created?.warning,
+    launched.warning
+  )
   const agentTerminal = created?.terminalCreation ?? terminalCreation
   return {
     mode: launched.receipt,
@@ -258,6 +278,7 @@ async function launchWorkerAgent(
     structuredSession,
     setupReceipt: created?.setupReceipt ?? EXISTING_WORKTREE_SETUP,
     ...(startupPromptCarried ? { startupPromptCarried: true } : {}),
+    ...(created?.terminalHandle ? { inStartupTerminal: true } : {}),
     ...(warning ? { warning } : {})
   }
 }

@@ -7,33 +7,40 @@ import {
   translateExecutionHostDetail,
   translateHostDisplayLabel
 } from '@/runtime/hosts/display/execution-host-label'
+import { botRefKey } from '@/lib/bot-hosts'
 import { appStoreActions } from '@/store/actions'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { botGroupMemberBots } from '../../../../shared/bots/bot-group-roster'
+import type { BotGroup } from '../../../../shared/bots/groups/bot-group'
+import { botGroupMemberBots } from '../../../../shared/bots/groups/bot-group-roster'
 import type { BotHostDisplayRow, BotHostEntryBase } from '../../../../shared/bots/bot-host-groups'
 import { botHostGroupCollapseKey } from '../../../../shared/sidebar-list/hosts/host-group-tone'
-import type { BotSidebarEntry as BotSidebarEntryComponent } from './BotSidebarEntry'
-import { BotFolderRow } from './BotFolderRow'
-import type { FolderRow } from './bot-sidebar-folders'
-import type { useBotsActiveHome } from './bots-keyboard-cycle-publication'
-import { BotGroupRow } from './BotGroupRow'
+import type { BotSidebarEntry as BotSidebarEntryComponent } from './sidebar/rows/BotSidebarEntry'
+import { BotFolderRow } from './folders/BotFolderRow'
+import type { FolderRow } from './folders/bot-sidebar-folders'
+import type { useBotsActiveHome } from './sidebar/ordering/bots-keyboard-cycle-publication'
+import { BotGroupRow } from './sidebar/rows/BotGroupRow'
 import { BotHostHeaderRow } from './BotHostHeaderRow'
-import { BotSidebarDragFrame, type BotSidebarEntryDrag } from './BotSidebarDragFrame'
-import type { useBotGroupDelete } from './use-bot-group-delete'
-import type { useBotSidebarList } from './use-bot-sidebar-list'
-import type { useBotSidebarRename } from './use-bot-sidebar-rename'
-import type { useBotSidebarReorder } from './use-bot-sidebar-reorder'
-import type { useBotSidebarSearch } from './use-bot-sidebar-search'
-import type { BotSidebarSelectionEntry, useBotSidebarSelection } from './use-bot-sidebar-selection'
-import type { useReviewFolder } from './use-review-folder'
+import { BotSidebarDragFrame } from './sidebar/ordering/BotSidebarDragFrame'
+import type { useBotGroupDelete } from './groups/use-bot-group-delete'
+import type { useBotSidebarList } from './sidebar/use-bot-sidebar-list'
+import type { useBotSidebarRename } from './sidebar/use-bot-sidebar-rename'
+import type { useBotSidebarReorder } from './sidebar/ordering/use-bot-sidebar-reorder'
+import type { useBotSidebarSearch } from './sidebar/use-bot-sidebar-search'
+import type {
+  BotSidebarSelectionEntry,
+  useBotSidebarSelection
+} from './sidebar/ordering/use-bot-sidebar-selection'
+import type { useReviewFolder } from './sharing/use-review-folder'
 
 type BotEntryComponent = typeof BotSidebarEntryComponent
 
 type BotHostEntryRenderArgs = {
   t: ReturnType<typeof useTranslate>
   hostOptionById: ReadonlyMap<string, SidebarHostOption>
-  list: Pick<ReturnType<typeof useBotSidebarList>, 'grouped' | 'permissions' | 'savedIds'>
+  list: Pick<
+    ReturnType<typeof useBotSidebarList>,
+    'folderOf' | 'permissions' | 'savedIds' | 'topCount'
+  >
   arrangedLength: number
   canReorder: boolean
   canDragFolders: boolean
@@ -137,17 +144,9 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
     )
   } else {
     const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
-    const entryDrag: BotSidebarEntryDrag | undefined = canReorder
-      ? {
-          index,
-          dragging: draggingId === entry.id && !drag.listDrag?.grabbedStays,
-          settling: draggingId !== null,
-          offset: drag.offsets?.get(entry.id) ?? 0,
-          onPointerDown
-        }
-      : undefined
+    const dragIndex = canReorder ? index - list.topCount : undefined
     const rename = renameProps(entry.id)
-    const folder = list.grouped?.byKey.get(entry.id)
+    const folder = list.folderOf(entry.id)
     const wrap = (node: React.ReactNode) =>
       folder ? (
         <div data-bot-parent-folder={folder.id} className="pl-3">
@@ -158,7 +157,7 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
       )
     if (entry.kind === 'group') {
       child = wrap(
-        <BotSidebarDragFrame id={entry.id} drag={entryDrag} rowRef={rowRef}>
+        <BotSidebarDragFrame id={entry.id} dragIndex={dragIndex} rowRef={rowRef}>
           <BotGroupRow
             group={entry.group}
             home={entry.home}
@@ -176,11 +175,13 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
     } else {
       const props = {
         bot: entry.bot,
+        asks: list.permissions.get(botRefKey(entry.bot))?.length ?? 0,
         home: entry.home,
         rowRef,
         isActive: isActiveHome(entry.bot, entry.home.id),
+        isPreviewed: keyboardPreview?.botEntryKey === entry.id,
         onOpen: onOpenBot,
-        drag: entryDrag,
+        dragIndex,
         alwaysExpanded: tabScoped,
         ignoreSleepingWorkers: tabScoped,
         onShortcutWorkersChange,

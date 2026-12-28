@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
-import type { BotHandedAgentObservation } from '../../shared/bots/bot-activity-handed-agents'
-import { readBotHandedAgents } from './bot-activity-host'
-import { makeTestBot } from './bot.test-fixture'
+import type { BotHandedAgentObservation } from '../../shared/bots/work/bot-activity-handed-agents'
+import { readBotHandedAgents } from './work/bot-activity-host'
+import { makeTestBot } from './core/bot.test-fixture'
 
 const MAIN = 'wt-main'
 const ORCA = makeTestBot({ id: 'orca', folderWorkspaceId: 'orca-home' })

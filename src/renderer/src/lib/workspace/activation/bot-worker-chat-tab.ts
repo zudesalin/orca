@@ -1,5 +1,5 @@
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { isBotHome, type BotHomeOwner } from '../../../../../shared/bots/bot-homes'
+import { isBotHome, type BotHomeOwner } from '../../../../../shared/bots/workspaces/bot-homes'
 import { useAppStore } from '@/store'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './folder-workspace-activation'

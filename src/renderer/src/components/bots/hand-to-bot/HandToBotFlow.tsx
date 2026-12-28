@@ -28,16 +28,22 @@ import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktre
 import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { botHostHas } from '@/lib/bot-host-status'
 import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/bot-take-over'
+import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/work/bot-take-over'
 import type { Bot } from '../../../../../shared/bot-types'
-import { BotAvatar } from '../BotAvatar'
-import { BotCreateButton } from '../BotCreateButton'
+import { BotAvatar } from '../avatars/BotAvatar'
+import { BotCreateButton } from '../create/BotCreateButton'
 import { BotPickAvatar } from '../BotPickAvatar'
-import { BotPickFilter, BotPickRow, BotPickRows, FILTER_FROM, filterByName } from '../BotPickList'
-import { NewBotDialog } from '../NewBotDialog'
-import { openBotSession } from '../bot-session-open'
-import { botOfFolders, selectFolderAncestors } from '../use-worktree-bot'
-import { useBotPurposes } from '../use-bot-purposes'
+import {
+  BotPickFilter,
+  BotPickRow,
+  BotPickRows,
+  FILTER_FROM,
+  filterByName
+} from '../groups/BotPickList'
+import { NewBotDialog } from '../create/NewBotDialog'
+import { openBotSession } from '../chats/bot-session-open'
+import { botOfFolders, selectFolderAncestors } from '../workspaces/use-worktree-bot'
+import { useBotPurposes } from '../create/use-bot-purposes'
 import { closeHandToBot, type HandToBotRequest } from './hand-to-bot-open'
 import { botsForWorkspaceHost } from './hand-to-bot-bots'
 import { botTakeOverForWorktree } from './bot-take-over-source'
@@ -46,7 +52,7 @@ import {
   suggestedBotAgent,
   suggestedBotName,
   suggestedBotPurpose
-} from '../../../../../shared/bots/hand-over-workspace'
+} from '../../../../../shared/bots/work/hand-over-workspace'
 
 const NEW_BOT_TILE =
   'flex size-7 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground'
@@ -87,10 +93,10 @@ export function HandToBotFlow({
   const owner = botOfFolders(folders, bots)
   const folderWorkspace = projectGroupIdFromRepoId(worktree.repoId) !== null
   const agents = useWorktreeAgentRows(worktree.id).filter((row) => row.rowSource !== 'subagent')
-  const picked = bots.find((bot) => botRefKey(bot) === pickedKey) ?? null
+  const shown = filterByName(bots, query, (bot) => bot.name)
+  const picked = shown.find((bot) => botRefKey(bot) === pickedKey) ?? null
   const pickedMoves =
     picked !== null && !folderWorkspace && !(owner !== null && isSameBot(picked, owner))
-  const shown = filterByName(bots, query, (bot) => bot.name)
   const name = worktree.displayName
 
   /** Moves the workspace, then tells the bot in its Home chat. When either fails the picker stays open on
@@ -173,6 +179,7 @@ export function HandToBotFlow({
         )}
         // Its Home is open by now, if it could open; the hand-over is its first turn there.
         onCreated={(bot) => {
+          setQuery('')
           setPickedKey(botRefKey(bot))
           setBusy(true)
           void handOver(bot).then((done) => {
@@ -234,7 +241,9 @@ export function HandToBotFlow({
           }}
         >
           <div>
-            {bots.length > FILTER_FROM ? <BotPickFilter value={query} onChange={setQuery} /> : null}
+            {bots.length > FILTER_FROM || query !== '' ? (
+              <BotPickFilter value={query} onChange={setQuery} />
+            ) : null}
             <BotPickRows>
               <BotPickRow
                 onClick={() => setStep('new')}

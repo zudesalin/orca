@@ -6,8 +6,8 @@ import {
   botPreviewSignal,
   type BotPreviewFacts,
   type BotPreviewSignal
-} from '../../../../shared/bots/bot-collapsed-preview'
-import { botHostDownText } from './BotRowActivityLine'
+} from '../../../../shared/bots/sidebar/bot-collapsed-preview'
+import { botHostDownText } from './sidebar/rows/BotRowActivityLine'
 
 export type BotPreviewFaceFacts = BotPreviewFacts & { bot: Bot; hostDown: BotHostDown }
 

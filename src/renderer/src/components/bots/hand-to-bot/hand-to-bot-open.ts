@@ -2,7 +2,8 @@
 // so it outlives the card leaving Projects when the workspace moves under the bot.
 import { useSyncExternalStore } from 'react'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import type { BotTakeOverWorker } from '../../../../../shared/bots/bot-take-over'
+import type { BotTakeOverWorker } from '../../../../../shared/bots/work/bot-take-over'
+import { createListenerSet } from '../../../../../shared/collections/listener-set'
 
 /** A worker being handed to a bot with its workspace: its row's title and what it reported. */
 export type HandToBotWorker = Omit<BotTakeOverWorker, 'spec'>
@@ -13,13 +14,11 @@ export type HandToBotRequest = { worktree: Worktree; key: number; worker?: HandT
 
 let request: HandToBotRequest | null = null
 let opened = 0
-const listeners = new Set<() => void>()
+const listeners = createListenerSet()
 
 function publish(next: HandToBotRequest | null): void {
   request = next
-  for (const listener of listeners) {
-    listener()
-  }
+  listeners.notify()
 }
 
 export function openHandToBot(worktree: Worktree): void {
@@ -59,11 +58,5 @@ export function closeHandToBot(): void {
 }
 
 export function useHandToBotRequest(): HandToBotRequest | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => request
-  )
+  return useSyncExternalStore(listeners.subscribe, () => request)
 }

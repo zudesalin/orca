@@ -12,6 +12,7 @@ export function acpLaneTranslatorOptions(
     onTextDropped,
     numbersMessages: deps.requestGeneration !== undefined,
     ...(deps.probeLocalPid ? { probeLocalPid: deps.probeLocalPid } : {}),
-    ...(deps.onModelUnavailable ? { onModelUnavailable: deps.onModelUnavailable } : {})
+    ...(deps.onModelUnavailable ? { onModelUnavailable: deps.onModelUnavailable } : {}),
+    ...(deps.workingContextWindow ? { workingContextWindow: deps.workingContextWindow } : {})
   }
 }

@@ -47,7 +47,7 @@ export function AgentPickerModelRow({
     >
       <span
         className="flex min-w-0 flex-1 items-baseline gap-2"
-        title={hint ?? (detail ? `${label} ${detail}` : undefined)}
+        title={hint ?? (detail ? `${label} ${detail}` : label)}
       >
         <span className="min-w-0 truncate">{label}</span>
         {/* The name gives way first, so long shared names keep their providers apart. */}

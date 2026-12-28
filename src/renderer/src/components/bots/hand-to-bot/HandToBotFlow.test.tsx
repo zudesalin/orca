@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../../shared/bot-types'
-import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../../../shared/bots/core/bot.test-fixture'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import type { HandToBotRequest } from './hand-to-bot-open'
 
@@ -20,10 +20,10 @@ const mocks = vi.hoisted(() => ({
   closeHandToBot: vi.fn()
 }))
 
-vi.mock('@/components/bots/BotAvatar', () => ({ BotAvatar: () => null }))
+vi.mock('@/components/bots/avatars/BotAvatar', () => ({ BotAvatar: () => null }))
 vi.mock('@/components/bots/BotPickAvatar', () => ({ BotPickAvatar: () => null }))
-vi.mock('@/components/bots/NewBotDialog', () => ({ NewBotDialog: () => null }))
-vi.mock('@/components/bots/BotCreateButton', () => ({
+vi.mock('@/components/bots/create/NewBotDialog', () => ({ NewBotDialog: () => null }))
+vi.mock('@/components/bots/create/BotCreateButton', () => ({
   BotCreateButton: ({ busy: _busy, ...props }: ComponentProps<'button'> & { busy?: boolean }) => (
     <button {...props} />
   )
@@ -37,7 +37,10 @@ vi.mock('@/store', () => {
     selector: (state: typeof mocks.storeState | { repos: unknown[] }) => unknown
   ) => selector(mocks.storeState)
   return {
-    useAppStore: Object.assign(useAppStore, { getState: () => mocks.storeState })
+    useAppStore: Object.assign(useAppStore, {
+      getState: () => mocks.storeState,
+      subscribe: () => () => {}
+    })
   }
 })
 vi.mock('@/store/slices/runtime-status/views/use-runtime-status-view', () => ({
@@ -49,14 +52,14 @@ vi.mock('@/lib/workspace/ownership/worktree-runtime-owner', () => ({
 vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: () => mocks.agentRows
 }))
-vi.mock('@/components/bots/use-bot-purposes', () => ({
+vi.mock('@/components/bots/create/use-bot-purposes', () => ({
   useBotPurposes: () => mocks.purposes
 }))
-vi.mock('../use-worktree-bot', () => ({
+vi.mock('@/components/bots/workspaces/use-worktree-bot', () => ({
   botOfFolders: () => mocks.owner,
   selectFolderAncestors: () => []
 }))
-vi.mock('@/components/bots/bot-session-open', () => ({
+vi.mock('@/components/bots/chats/bot-session-open', () => ({
   openBotSession: mocks.openBotSession
 }))
 vi.mock('@/lib/bot-host-status', () => ({ botHostHas: mocks.botHostHas }))

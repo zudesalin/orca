@@ -4,7 +4,7 @@ import {
   BOT_ITEM_STATUSES,
   type BotItemLinkKind,
   type BotItemStatus
-} from '../../shared/bots/bot-items'
+} from '../../shared/bots/items/bot-items'
 import { canonicalJson, sha256Hex } from './sync-record'
 
 type SyncedItemEvent = {

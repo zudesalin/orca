@@ -1,4 +1,4 @@
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import { searchKeywords } from '../search/settings-search-keywords'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
@@ -10,16 +10,16 @@ export const getGeneralComputerSyncSearchEntries = createLocalizedCatalog(() => 
       'settings.general.computerSync.description',
       'Bidirectional sync of bots, projects, workspaces, settings, items and completed bot chats between paired Orca computers.'
     ),
-    keywords: [
-      ...translateSearchKeyword('settings.general.computerSync.keywordSync', 'sync'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordComputer', 'computer'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordCross', 'cross-computer'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordPaired', 'paired'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordBots', 'bots'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordProjects', 'projects'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordItems', 'items'),
-      ...translateSearchKeyword('settings.general.computerSync.keywordBackup', 'backup'),
+    keywords: searchKeywords([
+      ['settings.general.computerSync.keywordSync', 'sync'],
+      ['settings.general.computerSync.keywordComputer', 'computer'],
+      ['settings.general.computerSync.keywordCross', 'cross-computer'],
+      ['settings.general.computerSync.keywordPaired', 'paired'],
+      ['settings.general.computerSync.keywordBots', 'bots'],
+      ['settings.general.computerSync.keywordProjects', 'projects'],
+      ['settings.general.computerSync.keywordItems', 'items'],
+      ['settings.general.computerSync.keywordBackup', 'backup'],
       translate('settings.general.computerSync.title', 'Cross-computer sync')
-    ]
+    ])
   }
 }))

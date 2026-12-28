@@ -3,15 +3,18 @@
 import { takeOverWorkspace } from '@/lib/bot-catalog'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { Translate } from '@/i18n/use-translate'
-import { withBotTakeOverContext, type BotTakeOver } from '../../../../../shared/bots/bot-take-over'
+import {
+  withBotTakeOverContext,
+  type BotTakeOver
+} from '../../../../../shared/bots/work/bot-take-over'
 import {
   handOverWorkspace,
   type HandOverOutcome
-} from '../../../../../shared/bots/hand-over-workspace'
+} from '../../../../../shared/bots/work/hand-over-workspace'
 import type { Bot } from '../../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import { botErrorMessage, botFailureMessage } from '../bot-presentation'
+import { botErrorMessage, botFailureMessage } from '../core/bot-presentation'
 import {
   botHomeParentFor,
   moveUnderParent,

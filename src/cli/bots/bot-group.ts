@@ -2,7 +2,7 @@ import {
   BOT_GROUP_HISTORY_MAX_LIMIT,
   BOT_GROUP_ROOM_HISTORY_REFUSAL,
   type BotGroupRoomHistory
-} from '../../shared/bots/bot-group'
+} from '../../shared/bots/groups/bot-group'
 import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { callerChat } from '../automations/automation-caller-chat'
 import { getOptionalPositiveIntegerFlag, getOptionalStringFlag } from '../arguments/flags'

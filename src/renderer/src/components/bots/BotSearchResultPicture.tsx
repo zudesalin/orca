@@ -3,22 +3,22 @@ import { useBotHostOffline } from '@/lib/bot-host-views'
 import { botRefKey } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { useBotWorkspaceActivityStatus } from './use-bot-home-status'
+import { useBotWorkspaceActivityStatus } from './home-chat/use-bot-home-status'
 import {
   BotAvatarStatusBadge,
   botAvatarBadgeCutout,
   useBotAvatarBadgeSleeping,
   type BotAvatarBadgeState
-} from './bot-avatar-status-badge'
-import { useBotNow } from './use-bot-now'
-import { BotAvatar } from './BotAvatar'
-import { BotGroupFaces } from './BotGroupFaces'
+} from './avatars/bot-avatar-status-badge'
+import { useBotNow } from './needs-you/use-bot-now'
+import { BotAvatar } from './avatars/BotAvatar'
+import { BotGroupFaces } from './groups/BotGroupFaces'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
-import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
-import { botGroupMemberBots } from '../../../../shared/bots/bot-group-roster'
-import { foldBotStatus } from '../../../../shared/bots/bot-row-status'
+import type { BotGroup } from '../../../../shared/bots/groups/bot-group'
+import { botGroupFaces } from '../../../../shared/bots/groups/bot-group-face-layout'
+import { botGroupStatus } from '../../../../shared/bots/groups/bot-group-status'
+import { botGroupMemberBots } from '../../../../shared/bots/groups/bot-group-roster'
+import { foldBotStatus } from '../../../../shared/bots/sidebar/bot-row-status'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 

@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getActiveProfileStateLocation } from '../persistence/profile-state/offline-access/profile-state-active-location'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { profileStateRoot } from '../bots/profile-state-root'
+import { profileStateRoot } from '../bots/core/profile-state-root'
 import {
   getOrcaProfileDirectory,
   getProfileUserDataPath

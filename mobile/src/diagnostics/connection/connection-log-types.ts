@@ -40,6 +40,7 @@ export type ConnectionLogEntry = {
   message: string
   detail?: string
   code?: ConnectionDiagnosticCode
+  verificationProbe?: boolean
   path?: MobileConnectionDiagnosticPath
   // Carry the relay close code separately so diagnostics need not parse detail.
   relayCloseCode?: number

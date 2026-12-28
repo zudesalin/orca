@@ -7,15 +7,15 @@ import {
   BOT_GROUP_ROOM_HISTORY_REFUSAL,
   type BotGroupMemberRead,
   type BotGroupRoomHistory
-} from '../../../../shared/bots/bot-group'
+} from '../../../../shared/bots/groups/bot-group'
 import type { Bot } from '../../../../shared/bot-types'
-import { BOT_TOKEN_ENDED } from '../../../bots/bot-of-caller'
-import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
+import { BOT_TOKEN_ENDED } from '../../../bots/access/bot-of-caller'
+import { runtimeBotGroups } from '../../../bots/groups/bot-group-runtime'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { OrchestrationDb } from '../../orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { RpcContext } from '../core'
-import { BOT_GROUP_METHODS } from './bot-groups'
+import { BOT_GROUP_METHODS } from './bots/groups/bot-groups'
 
 const SCOUT_SESSION = 'bot-group-member-scout-room'
 const FORGE_SESSION = 'bot-group-member-forge-room'

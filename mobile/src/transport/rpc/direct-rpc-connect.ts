@@ -3,6 +3,7 @@ import type { ConnectionLogSink } from '../../diagnostics/connection/connection-
 import type { ConnectionState } from '../connection/connection-state'
 import type { PrepareMobileDeviceKeyAuth } from '../encryption/mobile-device-key-auth-contract'
 import type { RpcClient } from './rpc-client-contract'
+import type { ShowPass } from '../../account/computers/phone-pass'
 
 export type ConnectOptions = {
   onStateChange?: (state: ConnectionState) => void
@@ -20,6 +21,8 @@ export type ConnectOptions = {
   directEndpoints?: readonly string[]
   /** Called when a direct endpoint authenticated and became the preferred address for reconnects. */
   onEndpointConnected?: (endpoint: string) => void
+  /** Only for a computer opened by sign-in: goes before any other call. */
+  showPass?: ShowPass
 }
 
 export function connect(

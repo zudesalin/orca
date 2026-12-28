@@ -1,12 +1,15 @@
 import { shallow } from '@/store/shallow'
 import type { GitFileStatus } from '../../../../../shared/git/status/git-status-types'
 import type { DropIndicator } from '../strip/drop-indicator'
+import type { Bot } from '../../../../../shared/bot-types'
 import type { TabBarItem } from './tab-bar-item-model'
 import type { TabBarItemActions } from './use-tab-bar-item-actions'
 
 // Why only values and `actions`: anything a tab draws must be a compared prop, or a skipped render shows it stale.
 export type TabBarItemRowProps = {
   item: TabBarItem
+  bot: Bot | null
+  legacyOwner?: string | null
   actions: TabBarItemActions
   worktreeId: string
   groupId: string
@@ -16,8 +19,6 @@ export type TabBarItemRowProps = {
   hasTabsToRight: boolean
   isActive: boolean
   isExpanded: boolean
-  /** Live agent from the status projection so mid-chat harness switches update the tab icon without mutating layout. */
-  liveAgent?: string
   /** Display-only disambiguated label for colliding plain-shell tabs in this worktree. */
   displayTitleOverride?: string
   /** Underlying folder title for `displayTitleOverride`, kept as a primitive for memo equality. */

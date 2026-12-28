@@ -17,6 +17,7 @@ export const ORCHESTRATION_WORKER_WORKSPACE_ACTIVITY_METHODS = [
   defineOrchestrationMethod({
     name: ORCHESTRATION_WORKER_WORKSPACE_ACTIVITY_METHOD,
     // Only the worker dispatches this host owns decide whether a worker workspace is still running.
+    callers: { phone: 'refused', teammate: 'refused' },
     access: { kind: 'reads', targets: {} },
     permission: 'workspace',
     share: 'not-shared',
@@ -28,6 +29,7 @@ export const ORCHESTRATION_WORKER_WORKSPACE_ACTIVITY_METHODS = [
   defineOrchestrationMethod({
     name: ORCHESTRATION_BOT_WORKER_HOMES_METHOD,
     // Only the dispatches this host owns name the Home their worker's chat started in.
+    callers: { phone: 'refused', teammate: 'refused' },
     access: { kind: 'reads', targets: {} },
     permission: 'workspace',
     share: 'not-shared',

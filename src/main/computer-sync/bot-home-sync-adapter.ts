@@ -9,7 +9,7 @@ import {
   isSyncableBotHomePath,
   parseBotHomeSyncKey
 } from '../../shared/computer-sync/computer-sync-scope'
-import { botHomeFolder, localBotHomeFilesystem } from '../bots/bot-home'
+import { botHomeFolder, localBotHomeFilesystem } from '../bots/workspaces/bot-home'
 import type { ComputerSyncAdapter, SnapshotRecord, SyncApplyResult } from './sync-adapter'
 import type { StoredSyncRecord } from './sync-state'
 

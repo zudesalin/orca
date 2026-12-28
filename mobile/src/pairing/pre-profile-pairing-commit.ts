@@ -67,6 +67,7 @@ export async function commitDirectPairingResult(args: {
   offer: PairingOffer
   hostId: string
   hostName: string
+  openedBy?: string
   now: number
   client: PairingCandidateClient
   status: HostStatusReply | null
@@ -94,7 +95,14 @@ export async function commitDirectPairingResult(args: {
   assertPairingActive(args.isDisposed)
   await commitPairedHostWithDeviceKey({
     host: {
-      ...directHost(args.offer, args.hostId, args.hostName, args.now, args.selectedEndpoint),
+      ...directHost(
+        args.offer,
+        args.hostId,
+        args.hostName,
+        args.now,
+        args.selectedEndpoint,
+        args.openedBy
+      ),
       deviceToken
     },
     registeredKey,

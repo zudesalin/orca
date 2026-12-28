@@ -1,13 +1,13 @@
-import type { AgentSessionAccountKind } from '../../../shared/agent-session/failures/agent-session-availability'
+import type { AgentSessionAccountKind } from '#shared/agent-session/failures/agent-session-availability'
 import {
   agentSessionFailureFact,
   providerDiagnostic,
   type SubmissionRejectionFact
-} from '../../../shared/agent-session/failures/agent-session-failure'
+} from '#shared/agent-session/failures/agent-session-failure'
 import {
   classifyAgentModelUnavailable,
   type AgentModelUnavailable
-} from '../../../shared/agent-session/options/model-catalog/agent-model-unavailable'
+} from '#shared/agent-session/options/model-catalog/agent-model-unavailable'
 
 import type { AcpDialect, AcpTurnEnding } from '../acp-dialects/acp-dialect'
 

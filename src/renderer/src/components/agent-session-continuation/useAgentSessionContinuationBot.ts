@@ -6,11 +6,11 @@ import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktre
 import { projectGroupIdFromRepoId } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { useAppStoreWithHostStatusesWhen } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useWorktreeAgentRows } from '@/components/sidebar/workspace-card/activity/useWorktreeAgentRows'
-import { useBotPurposes } from '@/components/bots/use-bot-purposes'
-import { botOfFolders, selectFolderAncestors } from '@/components/bots/use-worktree-bot'
+import { useBotPurposes } from '@/components/bots/create/use-bot-purposes'
+import { botOfFolders, selectFolderAncestors } from '@/components/bots/workspaces/use-worktree-bot'
 import { botRefKey, isSameBot } from '@/lib/bot-hosts'
 import { botHostHas } from '@/lib/bot-host-status'
-import { openBotSession } from '@/components/bots/bot-session-open'
+import { openBotSession } from '@/components/bots/chats/bot-session-open'
 import { botsForWorkspaceHost } from '@/components/bots/hand-to-bot/hand-to-bot-bots'
 import { botTakeOverForWorktree } from '@/components/bots/hand-to-bot/bot-take-over-source'
 import {
@@ -30,7 +30,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
-import { filterByName } from '@/components/bots/BotPickList'
+import { filterByName } from '@/components/bots/groups/BotPickList'
 
 const NO_BOTS: Bot[] = []
 const NO_FOLDERS: readonly FolderWorkspace[] = []

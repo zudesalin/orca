@@ -11,7 +11,8 @@ export function directHost(
   hostId: string,
   name: string,
   lastConnected: number,
-  selectedEndpoint?: string
+  selectedEndpoint?: string,
+  openedBy?: string
 ): HostProfile {
   const endpoint = selectedEndpoint ?? offer.endpoint
   const directEndpoints = rememberedDirectEndpoints(offer, endpoint)
@@ -22,7 +23,8 @@ export function directHost(
     ...(directEndpoints.length > 1 ? { directEndpoints } : {}),
     deviceToken: offer.deviceToken,
     publicKeyB64: offer.publicKeyB64,
-    lastConnected
+    lastConnected,
+    openedBy
   }
 }
 

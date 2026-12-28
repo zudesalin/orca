@@ -7,7 +7,7 @@ import {
   BotCompletedTag,
   botAvatarBadgeCutout,
   type BotAvatarBadgeState
-} from './bot-avatar-status-badge'
+} from './avatars/bot-avatar-status-badge'
 
 afterEach(cleanup)
 

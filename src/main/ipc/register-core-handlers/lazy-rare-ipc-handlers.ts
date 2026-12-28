@@ -1,19 +1,10 @@
+import { ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generation/execution/commit-message-agent-environment'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { WECOM_DRAFTS_IPC_CHANNELS } from '../../../shared/wecom/wecom-drafts-contract'
-
-export const NOTEBOOK_IPC_CHANNELS = [
-  'notebook:listPythonEnvironments',
-  'notebook:describePython',
-  'notebook:startKernel',
-  'notebook:installIpykernel',
-  'notebook:createVenv',
-  'notebook:execute',
-  'notebook:interrupt',
-  'notebook:shutdownKernel'
-] as const
+import { registerNotebookHandlersOn } from '../notebook-ipc-registration'
 
 export const PET_IPC_CHANNELS = [
   'pet:import',
@@ -37,7 +28,6 @@ export const BITBUCKET_IPC_CHANNELS = [
 
 export const EXPORT_IPC_CHANNELS = ['export:html-to-pdf'] as const
 export const FEEDBACK_IPC_CHANNELS = ['feedback:submit'] as const
-export const LINK_PREVIEW_IPC_CHANNELS = ['linkPreview:get'] as const
 
 export function registerLazyRareIpcHandlers(
   store: Store,
@@ -68,16 +58,9 @@ export function registerLazyRareIpcHandlers(
     const { registerExportHandlers } = await import('../export')
     registerExportHandlers(ipc)
   })
-  registerLazyIpcHandleGroup(NOTEBOOK_IPC_CHANNELS, async (ipc) => {
-    const { registerNotebookHandlers } = await import('../notebook')
-    registerNotebookHandlers(store, ipc)
-  })
+  registerNotebookHandlersOn(store, ipcMain, registerLazyIpcHandleGroup)
   registerLazyIpcHandleGroup(PET_IPC_CHANNELS, async (ipc) => {
     const { registerPetHandlers } = await import('../pets/pet')
     registerPetHandlers(ipc)
-  })
-  registerLazyIpcHandleGroup(LINK_PREVIEW_IPC_CHANNELS, async (ipc) => {
-    const { registerLinkPreviewHandlers } = await import('../link-preview')
-    registerLinkPreviewHandlers(ipc)
   })
 }

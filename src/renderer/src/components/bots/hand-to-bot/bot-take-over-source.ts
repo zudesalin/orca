@@ -1,7 +1,7 @@
 // What Orca tells a bot about a workspace it takes over: where it is and who works there.
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import type { BotTakeOver } from '../../../../../shared/bots/bot-take-over'
+import type { BotTakeOver } from '../../../../../shared/bots/work/bot-take-over'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 

@@ -14,6 +14,7 @@ import {
 export const COMPUTER_SYNC_UI_METHODS = [
   defineMethod({
     name: 'computerSync.status',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'workspace',
     share: 'not-shared',
     params: null,
@@ -21,6 +22,7 @@ export const COMPUTER_SYNC_UI_METHODS = [
   }),
   defineMethod({
     name: 'computerSync.syncNow',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'settings-write',
     share: 'not-shared',
     params: null,
@@ -28,6 +30,7 @@ export const COMPUTER_SYNC_UI_METHODS = [
   }),
   defineMethod({
     name: 'computerSync.sessions',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'workspace',
     share: 'not-shared',
     params: null,
@@ -37,6 +40,7 @@ export const COMPUTER_SYNC_UI_METHODS = [
   }),
   defineMethod({
     name: 'computerSync.session',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'workspace',
     share: 'not-shared',
     params: ComputerSyncSessionParams,

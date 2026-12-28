@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { BotSchema } from '../../shared/bots/bot-record-schemas'
+import { BotSchema } from '../../shared/bots/core/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
 import {
   botSyncKey,
@@ -8,7 +8,7 @@ import {
   sanitizeBotForSync
 } from '../../shared/computer-sync/computer-sync-scope'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bots/bot-home'
+import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bots/workspaces/bot-home'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { ComputerSyncAdapter, SnapshotRecord, SyncApplyResult } from './sync-adapter'
 import type { StoredSyncRecord } from './sync-state'

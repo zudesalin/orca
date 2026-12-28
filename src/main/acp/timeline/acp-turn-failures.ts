@@ -56,6 +56,8 @@ export class AcpTurnFailures {
     maxEntries: 128
   })
   readonly provisional: AcpProvisionalFailureNotices
+  onUnknownReset?: (turn: string) => void
+  onDispose?: () => void
   private retryRun?: { item: string; turn: string | undefined; attempt: number }
   private retryRuns = 0
   private lost?: Error
@@ -79,6 +81,9 @@ export class AcpTurnFailures {
   has(turn: string): boolean {
     return this.rows.has(turn)
   }
+
+  needsReset = (turn: string): boolean =>
+    this.rows.peek(turn)?.usageLimited === true && !this.rows.peek(turn)?.usageLimit?.resetsAt
 
   /** The agent's notice, once, that it dropped the session although its prompt then ended. */
   takeSessionLoss(): Error | undefined {
@@ -202,9 +207,13 @@ export class AcpTurnFailures {
     return acpStopReasonFailed(ending.stopReason) ? this.row(turn, ending) : []
   }
 
-  row(turn: string, report: AcpTurnFailureReport): ProviderTimelineEvent[] {
+  row(turn: string, report: AcpTurnFailureReport & { readUsageLimitReset?: true }) {
     const evidence = mergeAcpTurnFailureEvidence(this.rows.peek(turn), report)
-    return this.write(turn, evidence, { thread: this.sessionId, turn }, report.stopReason)
+    const events = this.write(turn, evidence, { thread: this.sessionId, turn }, report.stopReason)
+    if (report.readUsageLimitReset && this.needsReset(turn)) {
+      this.onUnknownReset?.(turn)
+    }
+    return events
   }
 
   /** Render already merged evidence; a host command passes its thread-only join. */

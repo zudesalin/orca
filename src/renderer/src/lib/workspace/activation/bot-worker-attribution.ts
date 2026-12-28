@@ -5,7 +5,7 @@ import {
   type FolderWorkspaceChildWorktrees
 } from '../../../../../shared/folder-workspace-child-worktrees'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
-import { isBotHome } from '../../../../../shared/bots/bot-homes'
+import { isBotHome } from '../../../../../shared/bots/workspaces/bot-homes'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,

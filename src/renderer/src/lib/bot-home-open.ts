@@ -1,9 +1,9 @@
 import type { Bot } from '../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { structuredAgentSessionTabId } from '../../../shared/agent-session/view/structured-agent-session-projection'
-import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
-import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
-import { appendNativeChatDraftCache } from '@/components/native-chat/drafts/native-chat-draft-views'
+import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
+import { appendNativeChatDraftCache } from '@/store/native-chat/drafts/native-chat-draft-views'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store'
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
@@ -29,12 +29,16 @@ import {
   type BotHomeOpenOptions
 } from './shared-bot-pending-open'
 import { isSharedBotPlaceholder } from './shared-bot-placeholder'
-import { activateAndRevealFolderWorkspace } from './workspace/activation/worktree-activation'
+import { activateAndRevealFolderWorkspaceWithOutcome } from './workspace/activation/worktree-activation'
+import type { WorkspaceActivationOutcome } from './workspace/activation/worktree-activation-outcome'
 import {
   isBotHomeTabOwnedLocally,
   isFromOwnerRouting,
   routeBotHomeTabToOwner
 } from './workspace/ownership/route-bot-open'
+
+// Only a teammate's shared agent opens this way, so its reveal graph loads on demand.
+const importSharedBotOpener = () => import('./agent-session/open/shared-bot-chat-open')
 
 /** Keeps the bot's Chat, its Home tab, or creates one if it has none that still fits. */
 export async function openBotChat(bot: BotRef, rpc?: BotHomeOpenOptions['rpc']): Promise<string> {
@@ -48,17 +52,23 @@ export async function openBotChat(bot: BotRef, rpc?: BotHomeOpenOptions['rpc']):
   return sessionId
 }
 
+const activateBotHome = (bot: Bot): WorkspaceActivationOutcome =>
+  activateAndRevealFolderWorkspaceWithOutcome(bot.folderWorkspaceId, {
+    executionHostId: bot.hostId,
+    // Bots are not rows of the workspace list, so there is nothing there to reveal.
+    revealInSidebar: false,
+    // Its surface is this account's Home chat, which BotHomeChat opens on the page: never a seeded terminal.
+    providesInitialSurface: true,
+    ...(isFromOwnerRouting() ? { fromOwnerRouting: true } : {})
+  })
+
+/** The activation already said why, and trying the same folder again would only say it twice. */
+const isPathBlocked = (outcome: WorkspaceActivationOutcome): boolean =>
+  'refused' in outcome && outcome.refused.reason === 'path-blocked'
+
 /** False when the home is not in the catalog (or not reachable) yet. */
 export const openBotHome = (bot: Bot): boolean => {
-  const opened =
-    activateAndRevealFolderWorkspace(bot.folderWorkspaceId, {
-      executionHostId: bot.hostId,
-      // Bots are not rows of the workspace list, so there is nothing there to reveal.
-      revealInSidebar: false,
-      // Its surface is this account's Home chat, which BotHomeChat opens on the page: never a seeded terminal.
-      providesInitialSurface: true,
-      ...(isFromOwnerRouting() ? { fromOwnerRouting: true } : {})
-    }) !== false
+  const opened = 'opened' in activateBotHome(bot)
   if (opened) {
     markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
   }
@@ -103,11 +113,17 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
       ? options?.current?.() !== false
       : readSharedBotPendingOpen() === null &&
         (handoffRevision === null || readSharedBotPendingOpenRevision() === handoffRevision)
+  let pathBlocked = false
   const openHomeNow = (): boolean => {
     const before = callerCurrent()
     const pendingBefore = readSharedBotPendingOpen()
     const revisionBefore = readSharedBotPendingOpenRevision()
-    const opened = intent.navigate(() => openBotHome(bot))
+    const outcome = intent.navigate(() => activateBotHome(bot))
+    const opened = 'opened' in outcome
+    pathBlocked = isPathBlocked(outcome)
+    if (opened) {
+      markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
+    }
     // Opening a pending shared agent's real Home ends its remembered-click state via
     // onWorkspaceActivation; that hand-off itself is not a superseding navigation.
     if (
@@ -122,6 +138,10 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
     }
     return opened
   }
+  const stopQuietly = (): false => {
+    options?.onQuietStop?.()
+    return false
+  }
   const shared = sharedBotHostOf(bot.hostId) !== null
   // Switch to the bot's page and known Home tab right away when its home is already in the catalog,
   // so a slow or offline paired host never stalls the click or flashes a stale thread tab.
@@ -129,6 +149,10 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
   let activatedSessionId: string | null = null
   if (callerCurrent() && useAppStore.getState().getKnownWorktreeById(worktreeId, bot.hostId)) {
     homeOpened = openHomeNow()
+    if (pathBlocked) {
+      intent.stop()
+      return stopQuietly()
+    }
     const current = readHostBots(bot.hostId).find((entry) => entry.id === bot.id)
     const knownSessionId = (current && current.updatedAt > bot.updatedAt ? current : bot)
       .chatSessionId
@@ -143,6 +167,10 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
       activatedSessionId = knownSessionId
     }
   }
+  if (shared) {
+    // Loads while the host answers, so the open below rarely waits; a failure is retried there.
+    void importSharedBotOpener().catch(() => undefined)
+  }
   const pickFence = watchChatOpenPickFence({ worktreeId })
   const stillWanted = (sessionId?: string | null): boolean =>
     callerCurrent() && !intent.moved() && pickFence.stillWanted(sessionId)
@@ -152,30 +180,42 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
     const chatSessionId = await readChatSessionId()
     pickFence.setSessionId(chatSessionId)
     if (!stillWanted(chatSessionId)) {
-      return false
+      return stopQuietly()
     }
     if (!homeOpened) {
       // The home must be in the catalog before it can open.
       await useAppStore.getState().fetchFolderWorkspaces({
         runtimeEnvironmentId: runtimeTargetEnvironmentId(botHostTarget(bot.hostId))
       })
-      if (!stillWanted(chatSessionId) || !openHomeNow()) {
-        return false
+      if (!stillWanted(chatSessionId)) {
+        return stopQuietly()
+      }
+      if (!openHomeNow()) {
+        return pathBlocked ? stopQuietly() : false
       }
     }
     if (chatSessionId) {
       // An open Home switches here; one not in this window yet opens when the host's activation
       // arrives, which a shared agent's host sends to this window alone.
       if (shared) {
+        const opener = await loadChunkWithRetry(importSharedBotOpener, {
+          reloadKey: 'shared-bot-chat-open',
+          canRecover: () => stillWanted(chatSessionId)
+        }).catch((error: unknown) => {
+          if (stillWanted(chatSessionId)) {
+            throw error
+          }
+          return null
+        })
+        // A pick made while that loaded wins over Home.
+        if (!opener || !stillWanted(chatSessionId)) {
+          return stopQuietly()
+        }
+        // The opener watches the rest of the way itself.
         pickFence.stop()
         intent.stop()
-        // Only a teammate's shared agent opens this way, so its reveal graph loads on demand.
-        const { openSharedBotChat } = await loadChunkWithRetry(
-          () => import('./agent-session/open/shared-bot-chat-open'),
-          { reloadKey: 'shared-bot-chat-open' }
-        )
         if (
-          !(await openSharedBotChat(bot, worktreeId, chatSessionId, {
+          !(await opener.openSharedBotChat(bot, worktreeId, chatSessionId, {
             current: callerCurrent
           }))
         ) {
@@ -190,7 +230,7 @@ export async function openBotHomeTab(bot: Bot, options?: BotHomeOpenOptions): Pr
         pickFence.resetBaseline()
         await activateStructuredAgentSessionTabOnOwner(worktreeId, chatSessionId)
         if (!stillWanted(chatSessionId)) {
-          return false
+          return stopQuietly()
         }
       }
       if (options?.draft) {

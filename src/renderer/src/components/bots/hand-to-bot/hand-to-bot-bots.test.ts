@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bot } from '../../../../../shared/bot-types'
-import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../../../shared/bots/core/bot.test-fixture'
 import { botsForWorkspaceHost } from './hand-to-bot-bots'
 
 // Bots from other hosts use the hostId the record schema keeps open for future hosts.

@@ -5,7 +5,7 @@ import '../../../../../orchestration/db/dispatch-row-writer'
 import '../../../../../orchestration/db/attempt-outcome-projection'
 import { formatOrcaSessionAddress } from '../../../../../../../shared/agent-session/identity/orca-session-address'
 import { testOrcaSessionId } from '../../../../../../../shared/agent-session/identity/orca-session-address-test-fixture'
-import { makeTestBot } from '../../../../../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../../../../../shared/bots/core/bot.test-fixture'
 import { folderWorkspaceKey } from '../../../../../../../shared/workspace/identity/workspace-scope'
 import type { OrchestrationSessionCaller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
 import { planWorkerFollowUp, startWorkerFollowUp } from '../../messaging/worker-follow-up'
@@ -92,13 +92,7 @@ function createBotReopenedFollowUpFixture(options?: {
   )
   const visible = new Set<string>()
   const host = {
-    isSessionTabVisible: (id: string) => visible.has(id),
-    revealSession: async (sessionId: string) => ({
-      sessionId,
-      workspaceId: records.get(sessionId)?.location.workspaceId ?? 'repo::worktree',
-      agent: records.get(sessionId)?.provider ?? 'grok',
-      readable: true
-    }),
+    tabs: { isSessionTabVisible: (id: string) => visible.has(id) },
     send: async (_caller: unknown, request: { envelope: { clientOperationId: string } }) => ({
       ok: true,
       replayed: false,
@@ -112,7 +106,15 @@ function createBotReopenedFollowUpFixture(options?: {
     mutations: { applyLaunchOptionsBatch },
     captureAgentStartDestination: () => null,
     publishBackgroundTasks: () => {},
-    reads: { childLaunchPermissionMode: () => undefined },
+    reads: {
+      revealSession: async (sessionId: string) => ({
+        sessionId,
+        workspaceId: records.get(sessionId)?.location.workspaceId ?? 'repo::worktree',
+        agent: records.get(sessionId)?.provider ?? 'grok',
+        readable: true
+      }),
+      childLaunchPermissionMode: () => undefined
+    },
     deps: {
       adapter: {
         runningPermissionMode: () => undefined,
@@ -152,9 +154,11 @@ function createBotReopenedFollowUpFixture(options?: {
   vi.spyOn(runtime.botWork, 'started').mockResolvedValue()
   vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
-  vi.spyOn(runtime, 'publishStructuredAgentSessionTab').mockImplementation(async (input) => {
-    visible.add(input.sessionId)
-  })
+  vi.spyOn(runtime.parts.chats, 'publishStructuredAgentSessionTab').mockImplementation(
+    async (input) => {
+      visible.add(input.sessionId)
+    }
+  )
   const caller: OrchestrationSessionCaller = {
     address: formatOrcaSessionAddress(BOT_HOME_SESSION),
     terminalHandle: null,
@@ -164,13 +168,13 @@ function createBotReopenedFollowUpFixture(options?: {
     workspaceId: BOT_HOME_WORKSPACE
   }
   const structuredWorkerHandle = mintStructuredWorkerHandle()
-  const run = db.createRun({
+  const run = db.runs.createRun({
     objective: 'Bot follow-up test Run',
     coordinatorHandle: null,
     coordinatorPaneKey: null,
     coordinatorOrcaSessionId: BOT_HOME_SESSION
   })
-  const { dispatch } = db.createStartingWorkerDispatch({
+  const { dispatch } = db.workerStarts.createStartingWorkerDispatch({
     taskSpec: 'Earlier structured work',
     taskRunId: run.id,
     creator: { kind: 'session', orcaSessionId: BOT_HOME_SESSION },
@@ -192,7 +196,7 @@ function createBotReopenedFollowUpFixture(options?: {
     },
     runtimeEpoch: runtime.getRuntimeId()
   })
-  db.prepareStartingWorkerAuthority({
+  db.workerAuthority.prepareStartingWorkerAuthority({
     dispatchId: dispatch.id,
     handle: structuredWorkerHandle,
     paneKey: mintStructuredWorkerPaneKey(REOPENED_WORKER_SESSION),
@@ -203,7 +207,7 @@ function createBotReopenedFollowUpFixture(options?: {
     effects: [],
     terminalOwnership: 'created'
   })
-  db.failWorkerStart(dispatch.id, 'dispatch_input', 'Prior attempt ended')
+  db.workerDispatches.failWorkerStart(dispatch.id, 'dispatch_input', 'Prior attempt ended')
 
   async function sendFollowUp(): Promise<unknown> {
     const plan = planWorkerFollowUp(db, dispatch.id, 'dispatch')

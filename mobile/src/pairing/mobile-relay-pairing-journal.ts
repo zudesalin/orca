@@ -22,7 +22,8 @@ export const MobileRelayPairingJournalMetadataSchema = z
         endpoint: z.string().min(1),
         directEndpoints: z.array(z.string().min(1)).max(PAIRING_DIRECT_ENDPOINTS_MAX).optional(),
         publicKeyB64: z.string().min(1),
-        lastConnected: z.number().int().nonnegative()
+        lastConnected: z.number().int().nonnegative(),
+        openedBy: z.string().optional()
       })
       .strict(),
     relay: z
@@ -69,6 +70,7 @@ export function createMobileRelayPairingJournal(args: {
   offer: PairingOffer & { relay: PairingRelay }
   hostId: string
   hostName: string
+  openedBy?: string
   now?: number
   randomBytes?: (length: number) => Uint8Array
 }): MobileRelayPairingJournal {
@@ -95,7 +97,8 @@ export function createMobileRelayPairingJournal(args: {
             }
           : {}),
         publicKeyB64: args.offer.publicKeyB64,
-        lastConnected: args.now ?? Date.now()
+        lastConnected: args.now ?? Date.now(),
+        openedBy: args.openedBy
       },
       relay: relayMetadata,
       installReqId,

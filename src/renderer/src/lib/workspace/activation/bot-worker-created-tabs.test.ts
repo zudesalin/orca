@@ -13,7 +13,7 @@ import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/wor
 import { getWorktreeHostIdentity } from '../../../../../shared/worktree/host-qualified-identity'
 import { workspaceIdentityOf } from '../../../../../shared/window-ownership/window-claims'
 import { setWindowOwnershipSnapshot } from '../ownership/window-ownership-client'
-import { createWorktreeEventRuntime } from '@/hooks/ipc-events/workspace-catalog/worktree-event-runtime'
+import { createWorktreeEventRuntime } from '@/app-shell/ipc-events/workspace-catalog/worktree-event-runtime'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { openCreatedBotWorkerTabs } from './bot-worker-created-tabs'
 

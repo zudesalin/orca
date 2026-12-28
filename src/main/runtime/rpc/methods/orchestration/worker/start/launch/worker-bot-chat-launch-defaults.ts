@@ -1,9 +1,9 @@
 // A worker a bot starts from one of its chats follows that chat's current model and effort.
 import { isTuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import { isBotGroupMemberSession } from '../../../../../../../../shared/bots/bot-group'
+import { isBotGroupMemberSession } from '../../../../../../../../shared/bots/groups/bot-group'
 import type { StructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { isInBotHome } from '../../../../../../../bots/bot-home-membership'
+import { isInBotHome } from '../../../../../../../bots/workspaces/bot-home-membership'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import {
   sessionCallerOf,

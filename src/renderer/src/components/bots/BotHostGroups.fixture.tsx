@@ -8,7 +8,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PublicKnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { ConfirmationDialogProvider } from '../dismiss/confirmation/confirmation-dialog'
-import { SidebarBotsSection } from './SidebarBotsSection'
+import { SidebarBotsSection } from './sidebar/SidebarBotsSection'
 import { SidebarBotsSplit } from '../sidebar/SidebarBotsSplit'
 import { SidebarContentViewport } from '../sidebar/SidebarContentViewport'
 

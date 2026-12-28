@@ -6,9 +6,9 @@ vi.mock('../runtime/rpc/methods/orchestration/worker/worker-stop', () => ({
   stopWorkerAndHelpers: mocks.stopWorkerAndHelpers
 }))
 
-import { BOT_TAKE_OVER_METHOD } from '../runtime/rpc/methods/bots-take-over'
-import * as botChatSession from './bot-chat-session'
-import { makeTestBot } from './bot.test-fixture'
+import { BOT_TAKE_OVER_METHOD } from '../runtime/rpc/methods/bots/work/take-over'
+import * as botChatSession from './chats/bot-chat-session'
+import { makeTestBot } from './core/bot.test-fixture'
 
 function stub<T>(value: unknown): T {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture supplies only the members exercised by the unit under test.
@@ -129,28 +129,36 @@ describe('bots.takeOver main-chat hand-off', () => {
 describe('bots.takeOver worker hand-off', () => {
   function workerRuntime(sendToChat: ReturnType<typeof vi.fn>) {
     const db = {
-      getWorkerDispatch: vi.fn((id: string) =>
-        id === 'dispatch-1' ? { dispatch_id: id, worktree_id: 'wt-1', state: 'working' } : undefined
-      ),
-      getDispatchContextById: vi.fn((id: string) =>
-        id === 'dispatch-1'
-          ? {
-              id,
-              task_id: 'task-1',
-              progress_note: 'Redirect loop found',
-              status: 'dispatched'
-            }
-          : undefined
-      ),
-      getTask: vi.fn((id: string) =>
-        id === 'task-1'
-          ? {
-              id,
-              spec: 'Fix the login redirect.',
-              result: 'Tests pass after the fix.'
-            }
-          : undefined
-      )
+      workerDispatches: {
+        getWorkerDispatch: vi.fn((id: string) =>
+          id === 'dispatch-1'
+            ? { dispatch_id: id, worktree_id: 'wt-1', state: 'working' }
+            : undefined
+        )
+      },
+      dispatches: {
+        getDispatchContextById: vi.fn((id: string) =>
+          id === 'dispatch-1'
+            ? {
+                id,
+                task_id: 'task-1',
+                progress_note: 'Redirect loop found',
+                status: 'dispatched'
+              }
+            : undefined
+        )
+      },
+      tasks: {
+        getTask: vi.fn((id: string) =>
+          id === 'task-1'
+            ? {
+                id,
+                spec: 'Fix the login redirect.',
+                result: 'Tests pass after the fix.'
+              }
+            : undefined
+        )
+      }
     }
     const runtime = {
       bots: {

@@ -59,7 +59,9 @@ export const WorkerDockEntry = lazyZodSchema(() =>
     /** The worker's workspace on its host, so a click can open its worktree tab. Older hosts omit it. */
     workspaceId: z.string().optional(),
     stoppable: z.boolean(),
-    ownerActionsAvailable: z.boolean().default(true)
+    ownerActionsAvailable: z.boolean().default(true),
+    /** Where a live worker reports its status, so a client can follow it there. Absent from older hosts. */
+    paneKey: z.string().optional()
   })
 )
 export type WorkerDockEntry = z.infer<typeof WorkerDockEntry>
@@ -90,6 +92,8 @@ export type WorkerDockElsewhereEntry = z.infer<typeof WorkerDockElsewhereEntry>
 export const WorkerDockSnapshot = lazyZodSchema(() =>
   z.object({
     revision: z.number(),
+    /** The host's clock as it sent this, so a paired client can correct for skew. Absent from older hosts. */
+    hostNow: z.number().optional(),
     currentOnly: z.literal(true).optional(),
     nextExpiry: z.number().optional(),
     hasUnverifiedWorkers: z.boolean().optional(),

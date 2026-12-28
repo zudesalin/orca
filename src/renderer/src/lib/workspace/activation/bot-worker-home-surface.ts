@@ -28,7 +28,7 @@ export function ensureEmbeddedWorkerSurface(
   opts: EmbeddedBotWorkerOptions | undefined
 ): ActivateAndRevealResult {
   const workspaceKey = target.workspaceKey
-  signalWorkspaceActivation()
+  signalWorkspaceActivation(workspaceKey)
   noteUserWorkspaceOpen(workspaceKey, opts?.navigationIntent)
   state.markWorktreeVisited(workspaceKey)
   if (!state.isNavigatingHistory) {

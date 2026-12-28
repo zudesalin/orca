@@ -97,7 +97,23 @@ describe('nativeChatSessionOptionDescriptors model availability', () => {
     ])
   })
 
-  it('offers no choices for an empty catalog', () => {
-    expect(modelChoices([])).toEqual([])
+  it('omits the model descriptor for an empty catalog', () => {
+    const descriptors = nativeChatSessionOptionDescriptors({
+      agent: 'grok',
+      catalog: { models: [], modelApply: {} } satisfies AgentSessionOptionCatalog,
+      models: [],
+      mode: 'draft',
+      modelLabel: 'Model',
+      liveTransport: 'agent-session',
+      model: {
+        currentId: 'qwen4-local/qwen4-uncensored',
+        valueSource: 'reported',
+        tracked: undefined
+      },
+      controls: [],
+      values: {},
+      modelIsCliDefault: false
+    })
+    expect(descriptors.find((descriptor) => descriptor.id === 'model')).toBeUndefined()
   })
 })

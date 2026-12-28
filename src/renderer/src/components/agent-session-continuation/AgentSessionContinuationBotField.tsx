@@ -1,5 +1,5 @@
 import { useId, type RefObject } from 'react'
-import { BotAvatar } from '@/components/bots/BotAvatar'
+import { BotAvatar } from '@/components/bots/avatars/BotAvatar'
 import { Badge } from '@/components/ui/badge'
 import {
   BotPickFilter,
@@ -7,7 +7,7 @@ import {
   BotPickRow,
   BotPickRows,
   FILTER_FROM
-} from '@/components/bots/BotPickList'
+} from '@/components/bots/groups/BotPickList'
 import { RadioGroup, RadioGroupItemSlot } from '@/components/ui/radio-group'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { DialogError } from '@/components/ui/dialog-parts'

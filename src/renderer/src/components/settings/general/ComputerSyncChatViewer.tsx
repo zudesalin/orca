@@ -140,7 +140,7 @@ function SessionTranscriptItem({
           {t('settings.general.computerSync.chatTool', 'Tool')} · {tool.name}
           {state ? ` · ${state}` : ''}
         </summary>
-        <pre className="mt-1.5 max-h-52 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-1.5 font-mono text-2xs">
+        <pre className="mt-1.5 max-h-52 overflow-auto scrollbar-sleek whitespace-pre-wrap break-words rounded bg-muted/40 p-1.5 font-mono text-2xs">
           {tool.detail}
         </pre>
       </details>
@@ -196,7 +196,7 @@ function SessionTranscript({
     )
   }
   return (
-    <div className="max-h-96 space-y-2 overflow-y-auto border-t border-border p-2">
+    <div className="max-h-96 space-y-2 overflow-y-auto scrollbar-sleek border-t border-border p-2">
       {rows.map(({ id, row }) => (
         <div key={id}>{row}</div>
       ))}

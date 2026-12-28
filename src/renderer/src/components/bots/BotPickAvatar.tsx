@@ -1,18 +1,18 @@
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { useAppStore } from '@/store'
-import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
+import { selectFolderWorkspaceOnHost } from '@/store/workspaces/catalog/folder-workspace-record-index'
 import type { Bot } from '../../../../shared/bot-types'
-import { foldBotStatus } from '../../../../shared/bots/bot-row-status'
+import { foldBotStatus } from '../../../../shared/bots/sidebar/bot-row-status'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { BotAvatar } from './BotAvatar'
+import { BotAvatar } from './avatars/BotAvatar'
 import {
   BotAvatarStatusBadge,
   botAvatarBadgeCutout,
   useBotAvatarBadgeSleeping,
   type BotAvatarBadgeState
-} from './bot-avatar-status-badge'
-import { useBotWorkspaceActivityStatus } from './use-bot-home-status'
-import { useBotNow } from './use-bot-now'
+} from './avatars/bot-avatar-status-badge'
+import { useBotWorkspaceActivityStatus } from './home-chat/use-bot-home-status'
+import { useBotNow } from './needs-you/use-bot-now'
 
 /** A bot's picture in a picker row, with the same corner badge its sidebar row carries. */
 export function BotPickAvatar({

@@ -8,7 +8,7 @@ import {
   isBotHome,
   isHome,
   type BotHomeOwner
-} from '../../../../../shared/bots/bot-homes'
+} from '../../../../../shared/bots/workspaces/bot-homes'
 import {
   folderWorkspaceKey,
   parseWorkspaceKey

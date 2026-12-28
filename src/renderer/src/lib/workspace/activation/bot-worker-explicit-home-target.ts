@@ -2,7 +2,7 @@ import type { AppState } from '@/store/types'
 import { readBots } from '@/lib/bot-catalog-snapshot'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { selectBotsEnabled } from '@/lib/bots-enabled'
-import { isBotHome } from '../../../../../shared/bots/bot-homes'
+import { isBotHome } from '../../../../../shared/bots/workspaces/bot-homes'
 import {
   folderWorkspaceKey,
   parseWorkspaceKey

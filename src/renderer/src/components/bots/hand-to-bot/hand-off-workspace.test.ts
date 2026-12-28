@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../../../shared/bots/core/bot.test-fixture'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -20,10 +20,11 @@ vi.mock('./hand-to-bot-workspace', () => ({
 }))
 vi.mock('@/lib/bot-catalog', () => ({ takeOverWorkspace: mocks.takeOverWorkspace }))
 vi.mock('@/i18n/i18n', () => ({
+  i18n: { language: 'en' },
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
     fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options?.[name] ?? ''))
 }))
-vi.mock('../bot-presentation', () => ({
+vi.mock('../core/bot-presentation', () => ({
   botErrorMessage: (error: unknown) =>
     error instanceof Error ? error.message : 'Something went wrong. Try again.',
   botFailureMessage: () => null

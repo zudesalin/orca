@@ -9,6 +9,7 @@ import { attributePairingLogPath } from '../diagnostics/connection/pairing-log-p
 import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
 import type { PairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
 import { redactSocketEndpoint } from '../diagnostics/connection/socket-event-debug'
+import { errorMessage } from '../../../src/shared/errors/error-message'
 import { PAIRING_DIRECT_TIER_TIMEOUT_MS, type DirectPairingStage } from './pairing-direct-candidate'
 import {
   PairingCodeRejectedError,
@@ -65,11 +66,7 @@ export async function racePairingPaths(args: {
         throw error
       }
       lastError = error
-      args.log(
-        'warn',
-        `Pairing: ${stage.tier} path unavailable`,
-        error instanceof Error ? error.message : String(error)
-      )
+      args.log('warn', `Pairing: ${stage.tier} path unavailable`, errorMessage(error))
     }
   }
   if (!winner && journal) {
@@ -118,11 +115,7 @@ export async function racePairingPaths(args: {
         throw error
       }
       lastError = error
-      args.log(
-        'warn',
-        'Pairing: relay path unavailable',
-        error instanceof Error ? error.message : String(error)
-      )
+      args.log('warn', 'Pairing: relay path unavailable', errorMessage(error))
     }
   }
   if (!winner && args.plan.lastResort) {

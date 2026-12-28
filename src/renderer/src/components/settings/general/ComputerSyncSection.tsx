@@ -229,7 +229,7 @@ export function ComputerSyncSection({
               <summary className="cursor-pointer select-none text-muted-foreground">
                 {t('settings.general.computerSync.log', 'Recent sync activity')}
               </summary>
-              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 p-2 font-mono text-2xs text-muted-foreground">
+              <pre className="mt-2 max-h-40 overflow-auto scrollbar-sleek whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 p-2 font-mono text-2xs text-muted-foreground">
                 {status.recentLog.slice(-10).join('\n')}
               </pre>
             </details>

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BOT_GROUP_ROOM_HISTORY_REFUSAL,
   type BotGroupRoomHistory
-} from '../../shared/bots/bot-group'
+} from '../../shared/bots/groups/bot-group'
 import { BOT_GROUP_HANDLERS, formatBotGroupHistory } from './bot-group'
 
 const START = 1_700_000_000_000

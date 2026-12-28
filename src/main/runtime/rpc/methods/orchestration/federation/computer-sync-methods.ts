@@ -11,6 +11,7 @@ import {
 export const ORCHESTRATION_COMPUTER_SYNC_METHODS = [
   defineOrchestrationMethod({
     name: COMPUTER_SYNC_EXCHANGE_METHOD,
+    callers: { phone: 'refused', teammate: 'refused' },
     access: { kind: 'localOnly', targets: {} },
     permission: 'workspace',
     share: 'not-shared',

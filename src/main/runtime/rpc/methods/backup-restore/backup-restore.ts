@@ -24,6 +24,7 @@ import {
 export const BACKUP_RESTORE_METHODS = [
   defineMethod({
     name: 'backupRestore.status',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'workspace',
     share: 'not-shared',
     params: null,
@@ -32,6 +33,7 @@ export const BACKUP_RESTORE_METHODS = [
   }),
   defineMethod({
     name: 'backupRestore.export',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'settings-write',
     share: 'not-shared',
     params: BackupRestorePathParamsSchema,
@@ -52,6 +54,7 @@ export const BACKUP_RESTORE_METHODS = [
   }),
   defineMethod({
     name: 'backupRestore.inspect',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'settings-write',
     share: 'not-shared',
     params: BackupRestorePathParamsSchema,
@@ -66,6 +69,7 @@ export const BACKUP_RESTORE_METHODS = [
   }),
   defineMethod({
     name: 'backupRestore.restore',
+    callers: { phone: 'refused', teammate: 'refused' },
     permission: 'settings-write',
     share: 'not-shared',
     params: BackupRestoreRestoreParamsSchema,
