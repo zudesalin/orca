@@ -156,7 +156,7 @@ it('opens the threshold editor from the usage line and saves without compacting'
   expect(document.querySelector('[data-native-chat-auto-compact-editor]')).not.toBeNull()
   expect(onCompact).not.toHaveBeenCalled()
 
-  const input = screen.getByLabelText('Auto-compact threshold percentage') as HTMLInputElement
+  const input = screen.getByLabelText<HTMLInputElement>('Auto-compact threshold percentage')
   expect(input.value).toBe('80')
   fireEvent.change(input, { target: { value: '70' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))

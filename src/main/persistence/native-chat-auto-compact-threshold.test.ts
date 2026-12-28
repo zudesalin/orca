@@ -6,7 +6,7 @@ import {
   projectHostOwnedSettings,
   readHostOwnedSetting,
   resolveHostOwnedSetting
-} from '../../shared/settings/host-owned-settings'
+} from '#shared/settings/host-owned-settings'
 import { closeTestStores, createStore, testState, writeDataFile } from './persistence-test-harness'
 
 vi.mock('electron', () => ({

@@ -6,7 +6,7 @@ import {
   NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT,
   NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MIN_PERCENT,
   SUGGESTED_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT
-} from '../../../../../shared/native-chat/native-chat-auto-compact'
+} from '#shared/native-chat/native-chat-auto-compact'
 import type { NativeChatAutoCompactControl } from './native-chat-auto-compact-control'
 
 export function autoCompactSummaryText(
@@ -27,6 +27,21 @@ export function autoCompactSummaryText(
         percent: control.thresholdPercent
       })
     : t('components.native-chat.contextUsage.autoCompactOff', 'Off')
+}
+
+async function saveAutoCompactThreshold(
+  control: NativeChatAutoCompactControl,
+  percent: number,
+  onDone: () => void,
+  setSaving: (saving: boolean) => void
+): Promise<void> {
+  setSaving(true)
+  try {
+    await control.update(percent)
+    onDone()
+  } finally {
+    setSaving(false)
+  }
 }
 
 function ContextAutoCompactUnsupportedNote(): React.JSX.Element {
@@ -67,17 +82,11 @@ function ContextAutoCompactEditor({
     Number.isInteger(parsed) &&
     parsed >= NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MIN_PERCENT &&
     parsed <= NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT
-  const apply = async (percent: number): Promise<void> => {
+  const apply = (percent: number): void => {
     if (saving) {
       return
     }
-    setSaving(true)
-    try {
-      await control.update(percent)
-      onDone()
-    } finally {
-      setSaving(false)
-    }
+    void saveAutoCompactThreshold(control, percent, onDone, setSaving)
   }
   return (
     <form
@@ -86,7 +95,7 @@ function ContextAutoCompactEditor({
       onSubmit={(event) => {
         event.preventDefault()
         if (valid) {
-          void apply(parsed)
+          apply(parsed)
         }
       }}
     >
@@ -108,7 +117,8 @@ function ContextAutoCompactEditor({
               'components.native-chat.contextUsage.autoCompactInputLabel',
               'Auto-compact threshold percentage'
             )}
-            className="h-7 pr-6 text-xs tabular-nums"
+            density="compact"
+            adornment="trailing"
             onMouseDown={(event) => event.stopPropagation()}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -144,7 +154,7 @@ function ContextAutoCompactEditor({
             disabled={saving}
             data-native-chat-auto-compact-off=""
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void apply(0)}
+            onClick={() => apply(0)}
           >
             {t('components.native-chat.contextUsage.autoCompactTurnOff', 'Turn off')}
           </Button>

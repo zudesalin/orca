@@ -4,17 +4,17 @@
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
-import { agentSessionConversationCommandFields } from '../../../../shared/agent-session/conversation-context/agent-session-conversation-command'
-import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { agentSessionConversationCommandFields } from '#shared/agent-session/conversation-context/agent-session-conversation-command'
+import { computeAgentSessionPayloadFingerprint } from '#shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { randomUUID } from 'node:crypto'
-import { createStructuredAgentSessionOperationId } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
-import { isStructuredAgentSessionCommandTurnId } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
-import type { AgentJournalTurnLifecycleState } from '../../../../shared/agent-session/journal/agent-journal-turn-lifecycle'
-import type { AgentSessionContextUsage } from '../../../../shared/agent-session/conversation-context/agent-session-context-usage'
+import { createStructuredAgentSessionOperationId } from '#shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import { isStructuredAgentSessionCommandTurnId } from '#shared/agent-session/view/structured-agent-session-command-turn-identity'
+import type { AgentJournalTurnLifecycleState } from '#shared/agent-session/journal/agent-journal-turn-lifecycle'
+import type { AgentSessionContextUsage } from '#shared/agent-session/conversation-context/agent-session-context-usage'
 import {
   normalizeNativeChatAutoCompactThresholdPercent,
   shouldAutoCompactContext
-} from '../../../../shared/native-chat/native-chat-auto-compact'
+} from '#shared/native-chat/native-chat-auto-compact'
 
 const AUTO_COMPACTION_CALLER = { callerKey: 'trusted-local:auto-compaction' }
 

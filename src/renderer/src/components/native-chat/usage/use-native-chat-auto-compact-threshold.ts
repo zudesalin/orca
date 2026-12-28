@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { clampNativeChatAutoCompactThresholdPercent } from '../../../../../shared/native-chat/native-chat-auto-compact'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { clampNativeChatAutoCompactThresholdPercent } from '#shared/native-chat/native-chat-auto-compact'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'

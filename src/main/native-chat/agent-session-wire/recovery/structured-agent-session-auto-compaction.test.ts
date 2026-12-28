@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentSessionContextUsage } from '../../../../shared/agent-session/conversation-context/agent-session-context-usage'
-import type { AgentSessionTurnCompletionEvent } from '../../../../shared/agent-session/view/agent-session-turn-completion-wire'
+import type { AgentSessionContextUsage } from '#shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentSessionTurnCompletionEvent } from '#shared/agent-session/view/agent-session-turn-completion-wire'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionTurnCompletionSubscriber } from '../observations/structured-agent-session-turn-completion-subscribers'
 import {
@@ -102,6 +102,7 @@ function complete(
   subscribers: StructuredAgentSessionTurnCompletionSubscriber[],
   sessionId: string
 ) {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: emit only reads type and completion fields in this fixture.
   const event = {
     type: 'completion',
     completion: {
@@ -113,13 +114,20 @@ function complete(
   subscribers.forEach((subscriber) => subscriber.emit(event))
 }
 
+function startAutoCompaction(harness: ReturnType<typeof createHarness>) {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the harness supplies only the mutation-context fields auto-compaction reads.
+  const context = harness.context as unknown as StructuredAgentSessionMutationContext
+  return startStructuredAgentSessionAutoCompaction(
+    () => context,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the harness implements only the host calls auto-compaction uses.
+    harness.host as never
+  )
+}
+
 describe('startStructuredAgentSessionAutoCompaction', () => {
   it('compacts main and work chats through the same host threshold', async () => {
     const harness = createHarness({ threshold: () => 80 })
-    const runtime = startStructuredAgentSessionAutoCompaction(
-      () => harness.context as unknown as StructuredAgentSessionMutationContext,
-      harness.host as never
-    )
+    const runtime = startAutoCompaction(harness)
     complete(harness.subscribers, 'main-chat')
     complete(harness.subscribers, 'work-chat')
     await vi.waitFor(() => expect(harness.compactions).toEqual(['main-chat', 'work-chat']))
@@ -128,20 +136,14 @@ describe('startStructuredAgentSessionAutoCompaction', () => {
 
   it('leaves chats alone when the threshold is off or the agent cannot compact', async () => {
     const off = createHarness({ threshold: () => 0 })
-    const offRuntime = startStructuredAgentSessionAutoCompaction(
-      () => off.context as unknown as StructuredAgentSessionMutationContext,
-      off.host as never
-    )
+    const offRuntime = startAutoCompaction(off)
     complete(off.subscribers, 'main-chat')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(off.compactions).toEqual([])
     offRuntime.dispose()
 
     const unsupported = createHarness({ threshold: () => 80, compactSupported: false })
-    const unsupportedRuntime = startStructuredAgentSessionAutoCompaction(
-      () => unsupported.context as unknown as StructuredAgentSessionMutationContext,
-      unsupported.host as never
-    )
+    const unsupportedRuntime = startAutoCompaction(unsupported)
     complete(unsupported.subscribers, 'main-chat')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(unsupported.compactions).toEqual([])
