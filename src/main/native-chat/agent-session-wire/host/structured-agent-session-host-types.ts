@@ -232,7 +232,11 @@ export type StructuredAgentSessionHostDeps = {
   /** Read when a turn ends and again before compacting, so a settings change applies at once. */
   idleCompaction?: { enabled: () => boolean }
   /** Host-wide auto-compaction threshold percentage (0 off), read per turn for every chat. */
-  autoCompaction?: { thresholdPercent: () => number }
+  autoCompaction?: {
+    thresholdPercent: () => number
+    /** Host-wide context-window override in tokens (0 follows the model). */
+    contextWindowTokens?: () => number
+  }
   usageLimitAutoContinue?: usageLimitAccounts.UsageLimitAccountSwitching & {
     isEnabled: () => boolean
     isAccountSwitchingEnabled?: () => boolean

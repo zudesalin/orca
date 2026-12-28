@@ -58,3 +58,60 @@ describe('auto-compact threshold setting', () => {
     expect(reopened.getSettings().nativeChatAutoCompactThresholdPercent).toBe(65)
   })
 })
+
+describe('context-window size setting', () => {
+  beforeEach(() => {
+    testState.dir = mkdtempSync(join(tmpdir(), 'orca-context-window-'))
+  })
+
+  afterEach(async () => {
+    await closeTestStores()
+    rmSync(testState.dir, { recursive: true, force: true })
+  })
+
+  it('defaults to following the model and accepts only 0 or bounded whole token counts', () => {
+    expect(resolveHostOwnedSetting({}, 'nativeChatContextWindowSize')).toBe(0)
+    expect(
+      readHostOwnedSetting({ nativeChatContextWindowSize: 0 }, 'nativeChatContextWindowSize')
+    ).toBe(0)
+    expect(
+      readHostOwnedSetting({ nativeChatContextWindowSize: 200_000 }, 'nativeChatContextWindowSize')
+    ).toBe(200_000)
+    expect(
+      readHostOwnedSetting({ nativeChatContextWindowSize: 1_000 }, 'nativeChatContextWindowSize')
+    ).toBe(1_000)
+    expect(
+      readHostOwnedSetting({ nativeChatContextWindowSize: 999 }, 'nativeChatContextWindowSize')
+    ).toBeUndefined()
+    expect(
+      readHostOwnedSetting(
+        { nativeChatContextWindowSize: 10_000_001 },
+        'nativeChatContextWindowSize'
+      )
+    ).toBeUndefined()
+    expect(
+      readHostOwnedSetting(
+        { nativeChatContextWindowSize: 200_000.5 },
+        'nativeChatContextWindowSize'
+      )
+    ).toBeUndefined()
+    const projected = projectHostOwnedSettings({ nativeChatContextWindowSize: 200_000 })
+    expect(projected.nativeChatContextWindowSize).toBe(200_000)
+    expect(projected.hostSettingWrites).toContain('nativeChatContextWindowSize')
+  })
+
+  it('persists the override and resets to the model default across store reopen', async () => {
+    writeDataFile({
+      schemaVersion: 1,
+      settings: { nativeChatContextWindowSize: 500_000 }
+    })
+    const first = createStore()
+    expect(first.getSettings().nativeChatContextWindowSize).toBe(500_000)
+    first.updateSettings({ nativeChatContextWindowSize: 0 })
+    expect(first.getSettings().nativeChatContextWindowSize).toBe(0)
+    await first.flushAsync()
+    await closeTestStores()
+    const reopened = createStore()
+    expect(reopened.getSettings().nativeChatContextWindowSize).toBe(0)
+  })
+})

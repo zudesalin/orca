@@ -44,9 +44,25 @@ describe('autoCompactionDueForTurn', () => {
     expect(autoCompactionDueForTurn({ ...base, turnId: 'compact:abc' })).toBe(false)
     expect(autoCompactionDueForTurn({ ...base, compactSupported: false })).toBe(false)
   })
+
+  it('measures the turn against the host context-window override', () => {
+    const halfFull = usageAt(50)
+    expect(autoCompactionDueForTurn({ ...base, usage: halfFull })).toBe(false)
+    expect(
+      autoCompactionDueForTurn({ ...base, usage: halfFull, contextWindowTokens: 600_000 })
+    ).toBe(true)
+    expect(
+      autoCompactionDueForTurn({ ...base, usage: halfFull, contextWindowTokens: 1_000_000 })
+    ).toBe(false)
+  })
 })
 
-function createHarness(options: { threshold: () => number; compactSupported?: boolean }) {
+function createHarness(options: {
+  threshold: () => number
+  compactSupported?: boolean
+  contextWindowTokens?: () => number
+  percentage?: number
+}) {
   const subscribers: StructuredAgentSessionTurnCompletionSubscriber[] = []
   const compactions: string[] = []
   const journals = new Map(
@@ -57,7 +73,7 @@ function createHarness(options: { threshold: () => number; compactSupported?: bo
           newestTurn: vi.fn(async () => ({
             turnId: `turn-${sessionId}`,
             state: 'completed' as const,
-            contextUsage: usageAt(86)
+            contextUsage: usageAt(options.percentage ?? 86)
           })),
           pendingSubmissions: vi.fn(async () => [])
         },
@@ -75,7 +91,10 @@ function createHarness(options: { threshold: () => number; compactSupported?: bo
       agents: {
         capabilities: () => ({ compact: options.compactSupported !== false })
       },
-      autoCompaction: { thresholdPercent: options.threshold },
+      autoCompaction: {
+        thresholdPercent: options.threshold,
+        ...(options.contextWindowTokens ? { contextWindowTokens: options.contextWindowTokens } : {})
+      },
       logger: { warn: vi.fn() }
     },
     sessions: new Map(),
@@ -148,5 +167,25 @@ describe('startStructuredAgentSessionAutoCompaction', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(unsupported.compactions).toEqual([])
     unsupportedRuntime.dispose()
+  })
+
+  it('compacts main and work chats with the shared context-window override', async () => {
+    const withoutOverride = createHarness({ threshold: () => 80, percentage: 50 })
+    const withoutRuntime = startAutoCompaction(withoutOverride)
+    complete(withoutOverride.subscribers, 'main-chat')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(withoutOverride.compactions).toEqual([])
+    withoutRuntime.dispose()
+
+    const withOverride = createHarness({
+      threshold: () => 80,
+      percentage: 50,
+      contextWindowTokens: () => 600_000
+    })
+    const withRuntime = startAutoCompaction(withOverride)
+    complete(withOverride.subscribers, 'main-chat')
+    complete(withOverride.subscribers, 'work-chat')
+    await vi.waitFor(() => expect(withOverride.compactions).toEqual(['main-chat', 'work-chat']))
+    withRuntime.dispose()
   })
 })

@@ -166,6 +166,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     nativeChatBackgroundCompaction?: boolean
     /** Host-owned: compact automatically at this context-window percentage (1-99); 0 is off. */
     nativeChatAutoCompactThresholdPercent?: number
+    /** Host-owned: context window tokens used by usage and auto-compact (1,000-10,000,000); 0 follows the model. */
+    nativeChatContextWindowSize?: number
     /** Claude chats this host starts get Claude's Artifact tool, which adds context to every request. Absent means off. */
     nativeChatClaudeArtifactTool?: boolean
     /** Main-owned: which settings settings.json decides and which changes it still lacks. */

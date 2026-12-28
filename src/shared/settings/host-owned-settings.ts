@@ -20,6 +20,11 @@ import {
   DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT,
   NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT
 } from '../native-chat/native-chat-auto-compact'
+import {
+  DEFAULT_NATIVE_CHAT_CONTEXT_WINDOW_TOKENS,
+  NATIVE_CHAT_CONTEXT_WINDOW_MAX_TOKENS,
+  NATIVE_CHAT_CONTEXT_WINDOW_MIN_TOKENS
+} from '../native-chat/native-chat-context-window'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
   DEFAULT_TERMINAL_THEME_DARK,
@@ -183,6 +188,19 @@ const HOST_OWNED_SETTINGS = {
   nativeChatAutoCompactThresholdPercent: hostSetting(
     () => z.number().int().min(0).max(NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT),
     DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT
+  ),
+  // 0 follows the model's window; positive values override the denominator shared by every chat on the host.
+  nativeChatContextWindowSize: hostSetting(
+    () =>
+      z.union([
+        z.literal(0),
+        z
+          .number()
+          .int()
+          .min(NATIVE_CHAT_CONTEXT_WINDOW_MIN_TOKENS)
+          .max(NATIVE_CHAT_CONTEXT_WINDOW_MAX_TOKENS)
+      ]),
+    DEFAULT_NATIVE_CHAT_CONTEXT_WINDOW_TOKENS
   ),
   nativeChatClaudeArtifactTool: hostSwitch(false),
   nativeChatPromptSuggestionsFallback: hostSwitch(false),

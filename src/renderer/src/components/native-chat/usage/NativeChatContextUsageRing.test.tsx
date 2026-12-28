@@ -40,7 +40,8 @@ afterEach(() => {
 
 function renderRing(
   compaction: Omit<NativeChatContextUsageRingProps['compaction'], 'onCompact'>,
-  autoCompact?: NativeChatContextUsageRingProps['autoCompact']
+  autoCompact?: NativeChatContextUsageRingProps['autoCompact'],
+  contextWindow?: NativeChatContextUsageRingProps['contextWindow']
 ): {
   onCompact: ReturnType<typeof vi.fn>
 } {
@@ -50,6 +51,7 @@ function renderRing(
       usage={usage}
       compaction={{ ...compaction, onCompact }}
       autoCompact={autoCompact}
+      contextWindow={contextWindow}
     />
   )
   return { onCompact }
@@ -206,4 +208,124 @@ it('explains degradation for agents without compaction and older hosts', async (
   expect(
     document.querySelector<HTMLButtonElement>('[data-native-chat-auto-compact-trigger]')?.disabled
   ).toBe(true)
+})
+
+it('edits and saves the context size without compacting', async () => {
+  const update = vi.fn(async () => {})
+  const { onCompact } = renderRing(
+    {},
+    { thresholdPercent: 0, state: 'ready', supported: true, update: vi.fn(async () => {}) },
+    { overrideTokens: 0, modelWindowTokens: 1_000_000, state: 'ready', update }
+  )
+  await openPopover()
+  const row = document.querySelector<HTMLButtonElement>(
+    '[data-native-chat-context-window-trigger]'
+  )!
+  expect(row.textContent).toBe('Auto (1M)')
+  fireEvent.click(row)
+  const editor = document.querySelector<HTMLFormElement>(
+    '[data-native-chat-context-window-editor]'
+  )!
+  expect(editor).not.toBeNull()
+  expect(document.querySelector('[data-native-chat-auto-compact-editor]')).toBeNull()
+  const input = screen.getByLabelText<HTMLInputElement>('Context window size in tokens')
+  expect(input.value).toBe('1000000')
+  fireEvent.change(input, { target: { value: '200000' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(200_000))
+  await waitFor(() =>
+    expect(document.querySelector('[data-native-chat-context-window-editor]')).toBeNull()
+  )
+  expect(onCompact).not.toHaveBeenCalled()
+})
+
+it('shows an override, warns above the model window, and resets to the model default', async () => {
+  const update = vi.fn(async () => {})
+  const { onCompact } = renderRing({}, undefined, {
+    overrideTokens: 2_000_000,
+    modelWindowTokens: 1_000_000,
+    state: 'ready',
+    update
+  })
+  await openPopover()
+  const row = document.querySelector<HTMLButtonElement>(
+    '[data-native-chat-context-window-trigger]'
+  )!
+  expect(row.textContent).toBe('2M')
+  fireEvent.click(row)
+  const warning = document.querySelector('[data-native-chat-context-window-warning]')
+  expect(warning?.textContent).toContain("Larger than this model's 1M window")
+  expect(screen.getByLabelText<HTMLInputElement>('Context window size in tokens').value).toBe(
+    '2000000'
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Use model default' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(0))
+  await waitFor(() =>
+    expect(document.querySelector('[data-native-chat-context-window-editor]')).toBeNull()
+  )
+  expect(onCompact).not.toHaveBeenCalled()
+})
+
+it('rejects an invalid context size and disables the row on unsupported hosts', async () => {
+  const update = vi.fn(async () => {})
+  renderRing({}, undefined, {
+    overrideTokens: 0,
+    modelWindowTokens: 1_000_000,
+    state: 'ready',
+    update
+  })
+  await openPopover()
+  fireEvent.click(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-context-window-trigger]')!
+  )
+  const input = screen.getByLabelText<HTMLInputElement>('Context window size in tokens')
+  fireEvent.change(input, { target: { value: '999' } })
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  expect(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-context-window-save]')?.disabled
+  ).toBe(true)
+  fireEvent.submit(
+    document.querySelector<HTMLFormElement>('[data-native-chat-context-window-editor]')!
+  )
+  expect(update).not.toHaveBeenCalled()
+  cleanup()
+
+  const unsupportedUpdate = vi.fn(async () => {})
+  renderRing({}, undefined, {
+    overrideTokens: 0,
+    modelWindowTokens: 1_000_000,
+    state: 'unsupported',
+    update: unsupportedUpdate
+  })
+  await openPopover()
+  const row = document.querySelector<HTMLButtonElement>(
+    '[data-native-chat-context-window-trigger]'
+  )!
+  expect(row.textContent).toBe('Update Orca on this host to change context size.')
+  expect(row.disabled).toBe(true)
+})
+
+it('switches between the threshold and context-size editors and keeps double-click compaction', async () => {
+  const updateThreshold = vi.fn(async () => {})
+  const updateWindow = vi.fn(async () => {})
+  const { onCompact } = renderRing(
+    {},
+    { thresholdPercent: 80, state: 'ready', supported: true, update: updateThreshold },
+    { overrideTokens: 0, modelWindowTokens: 1_000_000, state: 'ready', update: updateWindow }
+  )
+  await openPopover()
+  fireEvent.click(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-context-window-trigger]')!
+  )
+  expect(document.querySelector('[data-native-chat-context-window-editor]')).not.toBeNull()
+  fireEvent.click(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-auto-compact-trigger]')!
+  )
+  expect(document.querySelector('[data-native-chat-auto-compact-editor]')).not.toBeNull()
+  expect(document.querySelector('[data-native-chat-context-window-editor]')).toBeNull()
+
+  fireEvent.doubleClick(trigger())
+  expect(onCompact).toHaveBeenCalledTimes(1)
+  expect(updateThreshold).not.toHaveBeenCalled()
+  expect(updateWindow).not.toHaveBeenCalled()
 })
