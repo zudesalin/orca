@@ -38,11 +38,20 @@ afterEach(() => {
   globalThis.ResizeObserver = resizeObserver
 })
 
-function renderRing(compaction: Omit<NativeChatContextUsageRingProps['compaction'], 'onCompact'>): {
+function renderRing(
+  compaction: Omit<NativeChatContextUsageRingProps['compaction'], 'onCompact'>,
+  autoCompact?: NativeChatContextUsageRingProps['autoCompact']
+): {
   onCompact: ReturnType<typeof vi.fn>
 } {
   const onCompact = vi.fn()
-  render(<NativeChatContextUsageRing usage={usage} compaction={{ ...compaction, onCompact }} />)
+  render(
+    <NativeChatContextUsageRing
+      usage={usage}
+      compaction={{ ...compaction, onCompact }}
+      autoCompact={autoCompact}
+    />
+  )
   return { onCompact }
 }
 
@@ -132,4 +141,69 @@ it('disables compaction with the reason when the session cannot compact', async 
   const hint = document.getElementById(button.getAttribute('aria-describedby')!)
   expect(hint?.textContent).toBe("This agent can't compact the conversation.")
   expect(onCompact).not.toHaveBeenCalled()
+})
+
+it('opens the threshold editor from the usage line and saves without compacting', async () => {
+  const update = vi.fn(async () => {})
+  const { onCompact } = renderRing(
+    {},
+    { thresholdPercent: 0, state: 'ready', supported: true, update }
+  )
+  await openPopover()
+  const line = document.querySelector<HTMLButtonElement>('[data-native-chat-context-usage-line]')!
+  expect(line.textContent).toBe('159.6k/1M (15%)')
+  fireEvent.click(line)
+  expect(document.querySelector('[data-native-chat-auto-compact-editor]')).not.toBeNull()
+  expect(onCompact).not.toHaveBeenCalled()
+
+  const input = screen.getByLabelText('Auto-compact threshold percentage') as HTMLInputElement
+  expect(input.value).toBe('80')
+  fireEvent.change(input, { target: { value: '70' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(70))
+  await waitFor(() =>
+    expect(document.querySelector('[data-native-chat-auto-compact-editor]')).toBeNull()
+  )
+  expect(onCompact).not.toHaveBeenCalled()
+})
+
+it('shows the current threshold, turns it off, and keeps double-click compaction working', async () => {
+  const update = vi.fn(async () => {})
+  const { onCompact } = renderRing(
+    {},
+    { thresholdPercent: 85, state: 'ready', supported: true, update }
+  )
+  fireEvent.doubleClick(trigger())
+  await waitFor(() => {
+    expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+  })
+  expect(onCompact).toHaveBeenCalledTimes(1)
+  const summary = document.querySelector<HTMLButtonElement>(
+    '[data-native-chat-auto-compact-trigger]'
+  )!
+  expect(summary.textContent).toBe('At 85%')
+  fireEvent.click(summary)
+  expect(onCompact).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(0))
+})
+
+it('explains degradation for agents without compaction and older hosts', async () => {
+  const update = vi.fn(async () => {})
+  renderRing({}, { thresholdPercent: 80, state: 'ready', supported: false, update })
+  await openPopover()
+  expect(document.querySelector('[data-native-chat-auto-compact-unsupported]')?.textContent).toBe(
+    "This agent can't compact the conversation, so the threshold won't run here."
+  )
+  cleanup()
+
+  renderRing({}, { thresholdPercent: 0, state: 'unsupported', update })
+  await openPopover()
+  expect(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-auto-compact-trigger]')
+      ?.textContent
+  ).toBe('Update Orca on this host to change auto-compact.')
+  expect(
+    document.querySelector<HTMLButtonElement>('[data-native-chat-auto-compact-trigger]')?.disabled
+  ).toBe(true)
 })

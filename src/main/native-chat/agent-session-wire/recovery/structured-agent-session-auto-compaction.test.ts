@@ -1,0 +1,150 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { AgentSessionContextUsage } from '../../../../shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentSessionTurnCompletionEvent } from '../../../../shared/agent-session/view/agent-session-turn-completion-wire'
+import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionTurnCompletionSubscriber } from '../observations/structured-agent-session-turn-completion-subscribers'
+import {
+  autoCompactionDueForTurn,
+  startStructuredAgentSessionAutoCompaction
+} from './structured-agent-session-auto-compaction'
+
+const usageAt = (percentage: number): AgentSessionContextUsage => ({
+  used: {
+    kind: 'report',
+    model: 'claude',
+    usedTokens: percentage * 10_000,
+    windowTokens: 1_000_000,
+    percentage,
+    categories: [],
+    capturedAt: 1
+  }
+})
+
+describe('autoCompactionDueForTurn', () => {
+  const base = {
+    thresholdPercent: 80,
+    turnId: 'turn-1',
+    turnState: 'completed' as const,
+    usage: usageAt(85),
+    pending: 0,
+    queued: 0,
+    compactSupported: true
+  }
+
+  it('asks once a finished idle turn crosses the threshold', () => {
+    expect(autoCompactionDueForTurn(base)).toBe(true)
+    expect(autoCompactionDueForTurn({ ...base, usage: usageAt(79) })).toBe(false)
+    expect(autoCompactionDueForTurn({ ...base, thresholdPercent: 0 })).toBe(false)
+  })
+
+  it('waits when work or a prompt is outstanding, or the turn was a compaction', () => {
+    expect(autoCompactionDueForTurn({ ...base, pending: 1 })).toBe(false)
+    expect(autoCompactionDueForTurn({ ...base, queued: 1 })).toBe(false)
+    expect(autoCompactionDueForTurn({ ...base, turnState: 'interrupted' })).toBe(false)
+    expect(autoCompactionDueForTurn({ ...base, turnId: 'compact:abc' })).toBe(false)
+    expect(autoCompactionDueForTurn({ ...base, compactSupported: false })).toBe(false)
+  })
+})
+
+function createHarness(options: { threshold: () => number; compactSupported?: boolean }) {
+  const subscribers: StructuredAgentSessionTurnCompletionSubscriber[] = []
+  const compactions: string[] = []
+  const journals = new Map(
+    ['main-chat', 'work-chat'].map((sessionId) => [
+      sessionId,
+      {
+        reads: {
+          newestTurn: vi.fn(async () => ({
+            turnId: `turn-${sessionId}`,
+            state: 'completed' as const,
+            contextUsage: usageAt(86)
+          })),
+          pendingSubmissions: vi.fn(async () => [])
+        },
+        queuedMessages: { list: vi.fn(async () => []) }
+      }
+    ])
+  )
+  const context = {
+    deps: {
+      store: {
+        getRecord: (sessionId: string) => ({ sessionId, provider: 'claude', location: {} }),
+        getConversation: () => ({ currentFence: 3 }),
+        isSessionExplicitlyClosed: () => false
+      },
+      agents: {
+        capabilities: () => ({ compact: options.compactSupported !== false })
+      },
+      autoCompaction: { thresholdPercent: options.threshold },
+      logger: { warn: vi.fn() }
+    },
+    sessions: new Map(),
+    conversation: async (sessionId: string) => ({ journal: journals.get(sessionId) }),
+    now: () => 1_700_000_000_000
+  }
+  const host = {
+    conversationCommand: vi.fn(
+      async (_caller: unknown, params: { envelope: { sessionId: string } }) => {
+        compactions.push(params.envelope.sessionId)
+        return { ok: true, value: { command: 'compact', state: 'completed' } }
+      }
+    ),
+    releaseIdleSession: vi.fn(async () => {}),
+    subscribeTurnCompletions: (subscriber: StructuredAgentSessionTurnCompletionSubscriber) => {
+      subscribers.push(subscriber)
+      return () => {}
+    }
+  }
+  return { context, host, subscribers, compactions, threshold: options.threshold }
+}
+
+function complete(
+  subscribers: StructuredAgentSessionTurnCompletionSubscriber[],
+  sessionId: string
+) {
+  const event = {
+    type: 'completion',
+    completion: {
+      sessionId,
+      turnId: `turn-${sessionId}`,
+      outcome: 'success'
+    }
+  } as AgentSessionTurnCompletionEvent
+  subscribers.forEach((subscriber) => subscriber.emit(event))
+}
+
+describe('startStructuredAgentSessionAutoCompaction', () => {
+  it('compacts main and work chats through the same host threshold', async () => {
+    const harness = createHarness({ threshold: () => 80 })
+    const runtime = startStructuredAgentSessionAutoCompaction(
+      () => harness.context as unknown as StructuredAgentSessionMutationContext,
+      harness.host as never
+    )
+    complete(harness.subscribers, 'main-chat')
+    complete(harness.subscribers, 'work-chat')
+    await vi.waitFor(() => expect(harness.compactions).toEqual(['main-chat', 'work-chat']))
+    runtime.dispose()
+  })
+
+  it('leaves chats alone when the threshold is off or the agent cannot compact', async () => {
+    const off = createHarness({ threshold: () => 0 })
+    const offRuntime = startStructuredAgentSessionAutoCompaction(
+      () => off.context as unknown as StructuredAgentSessionMutationContext,
+      off.host as never
+    )
+    complete(off.subscribers, 'main-chat')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(off.compactions).toEqual([])
+    offRuntime.dispose()
+
+    const unsupported = createHarness({ threshold: () => 80, compactSupported: false })
+    const unsupportedRuntime = startStructuredAgentSessionAutoCompaction(
+      () => unsupported.context as unknown as StructuredAgentSessionMutationContext,
+      unsupported.host as never
+    )
+    complete(unsupported.subscribers, 'main-chat')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(unsupported.compactions).toEqual([])
+    unsupportedRuntime.dispose()
+  })
+})

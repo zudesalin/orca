@@ -40,6 +40,12 @@ const compactedUsage = summarizeContextUsage({
 
 const noop = (): void => {}
 const readyCompaction = { onCompact: noop }
+const readyAutoCompact = {
+  thresholdPercent: 80,
+  state: 'ready' as const,
+  supported: true,
+  update: async (): Promise<void> => {}
+}
 
 const settle = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -82,6 +88,7 @@ function compactProbeWith(
               onCompact?.()
             }
           }}
+          autoCompact={readyAutoCompact}
         />
         <output ref={probe} data-compact-count="0" hidden />
       </>
@@ -94,7 +101,11 @@ export const deferredTools = defineFixture({
   width: 360,
   render: () => (
     <div className="flex h-96 items-end justify-end bg-background p-4">
-      <NativeChatContextUsageRing usage={usage} compaction={readyCompaction} />
+      <NativeChatContextUsageRing
+        usage={usage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+      />
     </div>
   ),
   interact: (frame) => {
@@ -119,7 +130,11 @@ export const localizedZh = defineFixture({
   ...deferredTools,
   render: () => (
     <div className="flex h-96 items-end justify-end bg-background p-4">
-      <NativeChatContextUsageRing usage={localizedBreakdown} compaction={readyCompaction} />
+      <NativeChatContextUsageRing
+        usage={localizedBreakdown}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+      />
     </div>
   ),
   interact: async (frame) => {
@@ -132,7 +147,11 @@ export const percentOnly = defineFixture({
   width: 360,
   render: () => (
     <div className="flex h-40 items-end justify-end bg-background p-4">
-      <NativeChatContextUsageRing usage={percentOnlyUsage} compaction={readyCompaction} />
+      <NativeChatContextUsageRing
+        usage={percentOnlyUsage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+      />
     </div>
   ),
   interact: (frame) => {
@@ -147,6 +166,7 @@ export const compacting = defineFixture({
       <NativeChatContextUsageRing
         usage={compactedUsage}
         compaction={{ compacting: true, onCompact: noop }}
+        autoCompact={readyAutoCompact}
       />
     </div>
   ),
@@ -174,6 +194,7 @@ function UnavailableRing(): React.JSX.Element {
         ),
         onCompact: noop
       }}
+      autoCompact={{ ...readyAutoCompact, supported: false }}
     />
   )
 }
@@ -234,5 +255,33 @@ export const doubleClickCompacts = defineFixture({
       throw new Error(`A double-click compacted ${count} times.`)
     }
     popoverContent()
+  }
+})
+
+export const autoCompactEditing = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-80 items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing
+        usage={usage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+      />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const line = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-usage-line]'
+    )
+    if (!line) {
+      throw new Error('The context usage line is missing.')
+    }
+    line.click()
+    await settle()
+    if (!popoverContent().querySelector('[data-native-chat-auto-compact-editor]')) {
+      throw new Error('The auto-compact threshold editor did not open.')
+    }
   }
 })

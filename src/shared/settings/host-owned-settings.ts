@@ -16,6 +16,10 @@ import { PausedAccountsSchema } from './paused-accounts'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { PromptSuggestionPredictorSchema } from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
+import {
+  DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT,
+  NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT
+} from '../native-chat/native-chat-auto-compact'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
   DEFAULT_TERMINAL_THEME_DARK,
@@ -175,6 +179,11 @@ const HOST_OWNED_SETTINGS = {
   ),
   nativeChatIdleCompaction: hostSwitch(true),
   nativeChatBackgroundCompaction: hostSwitch(false),
+  // 0 turns the host's threshold off; 1-99 compacts when any chat on the host reaches that share.
+  nativeChatAutoCompactThresholdPercent: hostSetting(
+    () => z.number().int().min(0).max(NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT),
+    DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT
+  ),
   nativeChatClaudeArtifactTool: hostSwitch(false),
   nativeChatPromptSuggestionsFallback: hostSwitch(false),
   nativeChatPromptSuggestionPredictor: hostSetting(() => PromptSuggestionPredictorSchema, {
