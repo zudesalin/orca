@@ -2,7 +2,8 @@ import { useRef } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { summarizeContextUsage } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
+import { summarizeContextUsage } from '#shared/native-chat/native-chat-context-usage-summary'
+import { applyNativeChatContextWindowOverride } from '#shared/native-chat/native-chat-context-window'
 import { NativeChatContextUsageRing } from './NativeChatContextUsageRing'
 
 const usage = summarizeContextUsage({
@@ -47,6 +48,44 @@ const readyAutoCompact = {
   update: async (): Promise<void> => {}
 }
 
+const readyContextWindow = {
+  overrideTokens: 0,
+  modelWindowTokens: 1_000_000,
+  state: 'ready' as const,
+  update: async (): Promise<void> => {}
+}
+
+const overriddenUsage = summarizeContextUsage(
+  applyNativeChatContextWindowOverride(
+    {
+      usedTokens: 159_600,
+      windowTokens: 1_000_000,
+      percentage: 16,
+      estimated: true,
+      categories: [{ name: 'Messages', tokens: 150_000 }]
+    },
+    200_000
+  )
+)
+
+const largerThanModelWindow = {
+  ...readyContextWindow,
+  overrideTokens: 2_000_000
+}
+
+const aboveModelUsage = summarizeContextUsage(
+  applyNativeChatContextWindowOverride(
+    {
+      usedTokens: 159_600,
+      windowTokens: 1_000_000,
+      percentage: 16,
+      estimated: true,
+      categories: [{ name: 'Messages', tokens: 150_000 }]
+    },
+    2_000_000
+  )
+)
+
 const settle = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 
@@ -89,6 +128,7 @@ function compactProbeWith(
             }
           }}
           autoCompact={readyAutoCompact}
+          contextWindow={readyContextWindow}
         />
         <output ref={probe} data-compact-count="0" hidden />
       </>
@@ -105,6 +145,7 @@ export const deferredTools = defineFixture({
         usage={usage}
         compaction={readyCompaction}
         autoCompact={readyAutoCompact}
+        contextWindow={readyContextWindow}
       />
     </div>
   ),
@@ -134,6 +175,7 @@ export const localizedZh = defineFixture({
         usage={localizedBreakdown}
         compaction={readyCompaction}
         autoCompact={readyAutoCompact}
+        contextWindow={readyContextWindow}
       />
     </div>
   ),
@@ -151,6 +193,7 @@ export const percentOnly = defineFixture({
         usage={percentOnlyUsage}
         compaction={readyCompaction}
         autoCompact={readyAutoCompact}
+        contextWindow={{ ...readyContextWindow, modelWindowTokens: null }}
       />
     </div>
   ),
@@ -167,6 +210,7 @@ export const compacting = defineFixture({
         usage={compactedUsage}
         compaction={{ compacting: true, onCompact: noop }}
         autoCompact={readyAutoCompact}
+        contextWindow={readyContextWindow}
       />
     </div>
   ),
@@ -195,6 +239,7 @@ function UnavailableRing(): React.JSX.Element {
         onCompact: noop
       }}
       autoCompact={{ ...readyAutoCompact, supported: false }}
+      contextWindow={readyContextWindow}
     />
   )
 }
@@ -266,6 +311,7 @@ export const autoCompactEditing = defineFixture({
         usage={usage}
         compaction={readyCompaction}
         autoCompact={readyAutoCompact}
+        contextWindow={readyContextWindow}
       />
     </div>
   ),
@@ -282,6 +328,84 @@ export const autoCompactEditing = defineFixture({
     await settle()
     if (!popoverContent().querySelector('[data-native-chat-auto-compact-editor]')) {
       throw new Error('The auto-compact threshold editor did not open.')
+    }
+  }
+})
+
+export const contextWindowEditing = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-[40rem] items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing
+        usage={compactedUsage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+        contextWindow={readyContextWindow}
+      />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const trigger = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-window-trigger]'
+    )
+    if (!trigger) {
+      throw new Error('The context size trigger is missing.')
+    }
+    trigger.click()
+    await settle()
+    if (!popoverContent().querySelector('[data-native-chat-context-window-editor]')) {
+      throw new Error('The context size editor did not open.')
+    }
+  }
+})
+
+export const contextWindowOverride = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-[40rem] items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing
+        usage={overriddenUsage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+        contextWindow={{ ...readyContextWindow, overrideTokens: 200_000 }}
+      />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const trigger = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-window-trigger]'
+    )
+    trigger?.click()
+    await settle()
+  }
+})
+
+export const contextWindowAboveModel = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="flex h-[40rem] items-end justify-end bg-background p-4">
+      <NativeChatContextUsageRing
+        usage={aboveModelUsage}
+        compaction={readyCompaction}
+        autoCompact={readyAutoCompact}
+        contextWindow={largerThanModelWindow}
+      />
+    </div>
+  ),
+  interact: async (frame) => {
+    ringIn(frame).click()
+    await settle()
+    const trigger = popoverContent().querySelector<HTMLButtonElement>(
+      'button[data-native-chat-context-window-trigger]'
+    )
+    trigger?.click()
+    await settle()
+    if (!popoverContent().querySelector('[data-native-chat-context-window-warning]')) {
+      throw new Error('The above-model warning is missing.')
     }
   }
 })

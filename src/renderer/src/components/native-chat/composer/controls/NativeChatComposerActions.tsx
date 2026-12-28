@@ -314,6 +314,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
                 usage={contextCard.usage}
                 compaction={contextCard.compaction}
                 autoCompact={contextCard.autoCompact}
+                contextWindow={contextCard.contextWindow}
               />
             ) : (
               <span aria-hidden className="size-7 pointer-coarse:size-11" />

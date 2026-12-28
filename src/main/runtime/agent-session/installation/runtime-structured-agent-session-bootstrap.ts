@@ -178,6 +178,11 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           resolveHostOwnedSetting(
             context.requireStore().getSettings(),
             'nativeChatAutoCompactThresholdPercent'
+          ),
+        contextWindowTokens: () =>
+          resolveHostOwnedSetting(
+            context.requireStore().getSettings(),
+            'nativeChatContextWindowSize'
           )
       },
       nativeChatVisuals: {

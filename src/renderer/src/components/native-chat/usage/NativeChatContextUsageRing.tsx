@@ -12,7 +12,9 @@ import {
   type NativeChatContextUsageSummary
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatAutoCompactControl } from './native-chat-auto-compact-control'
+import type { NativeChatContextWindowControl } from './native-chat-context-window-control'
 import { ContextAutoCompactSection } from './NativeChatContextAutoCompact'
+import { ContextWindowSection } from './NativeChatContextWindow'
 import type { NativeChatContextCompactionControl } from './native-chat-context-compaction'
 
 const RING_SIZE = 16
@@ -152,22 +154,33 @@ export type NativeChatContextUsageRingProps = {
   usage: NativeChatContextUsageSummary
   compaction: NativeChatContextCompactionControl
   autoCompact?: NativeChatAutoCompactControl
+  contextWindow?: NativeChatContextWindowControl
 }
 
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
   usage,
   compaction,
-  autoCompact
+  autoCompact,
+  contextWindow
 }: NativeChatContextUsageRingProps): React.JSX.Element {
   const t = useTranslate()
   const hintId = useId()
   const [autoCompactOpen, setAutoCompactOpen] = useState(false)
+  const [contextWindowOpen, setContextWindowOpen] = useState(false)
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
   const percent = String(Math.round(usage.percentage * 10) / 10)
   const usageText = tokens ? `${tokens.used}/${tokens.window} (${percent}%)` : `${percent}%`
   const autoCompactEditable = autoCompact?.state === 'ready' && autoCompact.readOnly !== true
-  const toggleAutoCompactEditor = (): void => setAutoCompactOpen((editing) => !editing)
+  const contextWindowEditable = contextWindow?.state === 'ready' && contextWindow.readOnly !== true
+  const toggleAutoCompactEditor = (): void => {
+    setContextWindowOpen(false)
+    setAutoCompactOpen((editing) => !editing)
+  }
+  const toggleContextWindowEditor = (): void => {
+    setAutoCompactOpen(false)
+    setContextWindowOpen((editing) => !editing)
+  }
   const busy = compaction.pending === true || compaction.compacting === true
   const blocked =
     compaction.unavailableReason && compaction.unavailableReason.length > 0
@@ -215,6 +228,7 @@ export function NativeChatContextUsageRing({
           setOpen(next)
           if (!next) {
             setAutoCompactOpen(false)
+            setContextWindowOpen(false)
           }
         }}
       >
@@ -318,6 +332,14 @@ export function NativeChatContextUsageRing({
                 open={autoCompactOpen}
                 editable={autoCompactEditable}
                 onToggle={toggleAutoCompactEditor}
+              />
+            ) : null}
+            {contextWindow ? (
+              <ContextWindowSection
+                control={contextWindow}
+                open={contextWindowOpen}
+                editable={contextWindowEditable}
+                onToggle={toggleContextWindowEditor}
               />
             ) : null}
             {counted.length > 0 ? <ContextUsageRowList rows={counted} className="mt-3" /> : null}

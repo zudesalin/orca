@@ -4,6 +4,7 @@ import {
   contextTokensFromUsage,
   type AgentSessionContextUsage
 } from '../agent-session/conversation-context/agent-session-context-usage'
+import { normalizeNativeChatContextWindowTokens } from './native-chat-context-window'
 
 export const NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MIN_PERCENT = 1
 export const NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_MAX_PERCENT = 99
@@ -42,13 +43,22 @@ export type NativeChatAutoCompactUsage = {
 
 /** The same measurement the context ring displays, so the threshold compares one estimate everywhere. */
 export function nativeChatAutoCompactUsage(
-  usage: AgentSessionContextUsage | null | undefined
+  usage: AgentSessionContextUsage | null | undefined,
+  contextWindowTokens: number = 0
 ): NativeChatAutoCompactUsage | null {
   const used = usage?.used
   if (!used) {
     return null
   }
+  const override = normalizeNativeChatContextWindowTokens(contextWindowTokens)
   if (used.kind === 'report') {
+    if (override > 0) {
+      return {
+        percentage: Math.round((used.usedTokens / override) * 100),
+        usedTokens: used.usedTokens,
+        windowTokens: override
+      }
+    }
     return {
       percentage: used.percentage,
       usedTokens: used.usedTokens,
@@ -58,14 +68,19 @@ export function nativeChatAutoCompactUsage(
   if (used.kind === 'percentage') {
     return { percentage: Math.round(used.percentage), usedTokens: null, windowTokens: null }
   }
-  if (used.kind !== 'estimate' || !usage?.window || usage.window.tokens <= 0) {
+  if (used.kind !== 'estimate') {
+    return null
+  }
+  const modelWindow = usage?.window && usage.window.tokens > 0 ? usage.window.tokens : null
+  const windowTokens = override > 0 ? override : modelWindow
+  if (windowTokens === null) {
     return null
   }
   const usedTokens = contextTokensFromUsage(used.usage)
   return {
-    percentage: Math.round((usedTokens / usage.window.tokens) * 100),
+    percentage: Math.round((usedTokens / windowTokens) * 100),
     usedTokens,
-    windowTokens: usage.window.tokens
+    windowTokens
   }
 }
 
@@ -75,10 +90,12 @@ export function nativeChatAutoCompactUsage(
  */
 export function providerOwnsAutoCompaction(
   usage: AgentSessionContextUsage | null | undefined,
-  thresholdPercent: number
+  thresholdPercent: number,
+  contextWindowTokens: number = 0
 ): boolean {
   const used = usage?.used
   const threshold = normalizeNativeChatAutoCompactThresholdPercent(thresholdPercent)
+  const override = normalizeNativeChatContextWindowTokens(contextWindowTokens)
   if (
     threshold === 0 ||
     used?.kind !== 'report' ||
@@ -87,20 +104,22 @@ export function providerOwnsAutoCompaction(
   ) {
     return false
   }
-  return (used.autoCompactAtTokens / used.windowTokens) * 100 <= threshold
+  const windowTokens = override > 0 ? override : used.windowTokens
+  return (used.autoCompactAtTokens / windowTokens) * 100 <= threshold
 }
 
 export function shouldAutoCompactContext(
   thresholdPercent: number,
-  usage: AgentSessionContextUsage | null | undefined
+  usage: AgentSessionContextUsage | null | undefined,
+  contextWindowTokens: number = 0
 ): boolean {
   const threshold = normalizeNativeChatAutoCompactThresholdPercent(thresholdPercent)
   if (threshold === 0) {
     return false
   }
-  const measured = nativeChatAutoCompactUsage(usage)
+  const measured = nativeChatAutoCompactUsage(usage, contextWindowTokens)
   if (!measured || measured.percentage < threshold) {
     return false
   }
-  return !providerOwnsAutoCompaction(usage, threshold)
+  return !providerOwnsAutoCompaction(usage, threshold, contextWindowTokens)
 }

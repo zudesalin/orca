@@ -12,6 +12,10 @@ import { isStructuredAgentSessionCommandTurnId } from '#shared/agent-session/vie
 import type { AgentJournalTurnLifecycleState } from '#shared/agent-session/journal/agent-journal-turn-lifecycle'
 import type { AgentSessionContextUsage } from '#shared/agent-session/conversation-context/agent-session-context-usage'
 import {
+  clampNativeChatContextWindowTokens,
+  DEFAULT_NATIVE_CHAT_CONTEXT_WINDOW_TOKENS
+} from '#shared/native-chat/native-chat-context-window'
+import {
   normalizeNativeChatAutoCompactThresholdPercent,
   shouldAutoCompactContext
 } from '#shared/native-chat/native-chat-auto-compact'
@@ -20,6 +24,8 @@ const AUTO_COMPACTION_CALLER = { callerKey: 'trusted-local:auto-compaction' }
 
 export type StructuredAutoCompactionTurn = {
   thresholdPercent: number
+  /** Host-wide context-window override in tokens (0 follows the model). */
+  contextWindowTokens?: number
   turnId: string
   turnState: AgentJournalTurnLifecycleState
   usage: AgentSessionContextUsage | undefined
@@ -37,7 +43,7 @@ export function autoCompactionDueForTurn(turn: StructuredAutoCompactionTurn): bo
   if (turn.pending > 0 || turn.queued > 0 || isStructuredAgentSessionCommandTurnId(turn.turnId)) {
     return false
   }
-  return shouldAutoCompactContext(threshold, turn.usage)
+  return shouldAutoCompactContext(threshold, turn.usage, turn.contextWindowTokens ?? 0)
 }
 
 /** Reads the host lazily: it starts while the host is still being built. */
@@ -59,6 +65,13 @@ export function startStructuredAgentSessionAutoCompaction(
       ? 0
       : normalizeNativeChatAutoCompactThresholdPercent(
           ctx().deps.autoCompaction?.thresholdPercent()
+        )
+  const contextWindowTokens = () =>
+    disposed
+      ? DEFAULT_NATIVE_CHAT_CONTEXT_WINDOW_TOKENS
+      : clampNativeChatContextWindowTokens(
+          ctx().deps.autoCompaction?.contextWindowTokens?.() ??
+            DEFAULT_NATIVE_CHAT_CONTEXT_WINDOW_TOKENS
         )
   const warn = (message: string, sessionId: string, error: unknown) =>
     ctx().deps.logger.warn(message, { scope: 'auto-compaction', sessionId, error })
@@ -121,10 +134,12 @@ export function startStructuredAgentSessionAutoCompaction(
         return
       }
       const wantedThreshold = threshold()
+      const wantedContextWindowTokens = contextWindowTokens()
       if (
         wantedThreshold === 0 ||
         !autoCompactionDueForTurn({
           thresholdPercent: wantedThreshold,
+          contextWindowTokens: wantedContextWindowTokens,
           turnId,
           turnState: turn.state,
           usage: turn.contextUsage,
