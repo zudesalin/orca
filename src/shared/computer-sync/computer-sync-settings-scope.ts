@@ -80,6 +80,7 @@ export const SAFE_SETTING_KEYS = [
   'nativeChatIdleCompaction',
   'nativeChatIdleStopMinutes',
   'nativeChatBackgroundCompaction',
+  'nativeChatAutoCompactThresholdPercent',
   'nativeChatQueueFollowUps',
   'nativeChatCiResultLines',
   'botFollowUps',

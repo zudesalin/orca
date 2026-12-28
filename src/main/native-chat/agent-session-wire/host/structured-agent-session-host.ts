@@ -222,7 +222,9 @@ export class StructuredAgentSessionHost {
   stopDelivery = () => {
     this.clientDelivery.stopDelivery()
     ;[this.conversationDelivery, this.queued.drain, this.background].forEach((d) => d.dispose())
-    ;[this.usageLimitContinue, this.idleCompaction, this.checkpoints].forEach((d) => d.dispose())
+    ;[this.usageLimitContinue, this.idleCompaction, this.autoCompaction, this.checkpoints].forEach(
+      (d) => d.dispose()
+    )
   }
 
   async flushAllStreamedEvents(options?: { trigger?: 'quit' | 'update' }): Promise<void> {
@@ -301,6 +303,7 @@ export class StructuredAgentSessionHost {
 
   subscribeTurnCompletions = this.clientDelivery.subscribeTurnCompletions
   private readonly idleCompaction = usageLimit.startIdleCompaction(this.mutationContext, this)
+  private readonly autoCompaction = usageLimit.startAutoCompaction(this.mutationContext, this)
   readStatusSummary = this.clientDelivery.readStatusSummary
   willAskAgain = this.clientDelivery.turnCompletionFeed.reopened.willAsk
   /** The usage-limit continue as the journal stands now, ahead of the next status publish. */

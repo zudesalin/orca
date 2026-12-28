@@ -1,5 +1,6 @@
 import type { GlobalSettings } from './global-settings-types'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import { DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT } from '../native-chat/native-chat-auto-compact'
 
 /** Built per call so no profile shares the array and object values. */
 export function getDefaultNativeChatSettings() {
@@ -10,6 +11,7 @@ export function getDefaultNativeChatSettings() {
     nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
     nativeChatIdleCompaction: true,
     nativeChatBackgroundCompaction: false,
+    nativeChatAutoCompactThresholdPercent: DEFAULT_NATIVE_CHAT_AUTO_COMPACT_THRESHOLD_PERCENT,
     nativeChatClaudeArtifactTool: false,
     nativeChatPromptSuggestionsFallback: false,
     nativeChatPromptSuggestionPredictor: { mode: 'auto' as const },

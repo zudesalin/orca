@@ -11,6 +11,8 @@ import {
   keyContextUsageRows,
   type NativeChatContextUsageSummary
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
+import type { NativeChatAutoCompactControl } from './native-chat-auto-compact-control'
+import { ContextAutoCompactSection } from './NativeChatContextAutoCompact'
 import type { NativeChatContextCompactionControl } from './native-chat-context-compaction'
 
 const RING_SIZE = 16
@@ -149,17 +151,23 @@ function ContextUsageRowList({
 export type NativeChatContextUsageRingProps = {
   usage: NativeChatContextUsageSummary
   compaction: NativeChatContextCompactionControl
+  autoCompact?: NativeChatAutoCompactControl
 }
 
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
   usage,
-  compaction
+  compaction,
+  autoCompact
 }: NativeChatContextUsageRingProps): React.JSX.Element {
   const t = useTranslate()
   const hintId = useId()
+  const [autoCompactOpen, setAutoCompactOpen] = useState(false)
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
   const percent = String(Math.round(usage.percentage * 10) / 10)
+  const usageText = tokens ? `${tokens.used}/${tokens.window} (${percent}%)` : `${percent}%`
+  const autoCompactEditable = autoCompact?.state === 'ready' && autoCompact.readOnly !== true
+  const toggleAutoCompactEditor = (): void => setAutoCompactOpen((editing) => !editing)
   const busy = compaction.pending === true || compaction.compacting === true
   const blocked =
     compaction.unavailableReason && compaction.unavailableReason.length > 0
@@ -201,7 +209,15 @@ export function NativeChatContextUsageRing({
       }}
       onContextMenu={() => setOpen(false)}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) {
+            setAutoCompactOpen(false)
+          }
+        }}
+      >
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -274,11 +290,36 @@ export function NativeChatContextUsageRing({
               <span className="font-medium text-foreground">
                 {t('components.native-chat.contextUsage.title', 'Context')}
               </span>
-              <span className="tabular-nums text-muted-foreground">
-                {tokens ? `${tokens.used}/${tokens.window} (${percent}%)` : `${percent}%`}
-              </span>
+              {autoCompact ? (
+                <button
+                  type="button"
+                  data-native-chat-context-usage-line=""
+                  aria-expanded={autoCompactOpen}
+                  disabled={!autoCompactEditable}
+                  className="rounded-sm tabular-nums text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    if (autoCompactEditable) {
+                      toggleAutoCompactEditor()
+                    }
+                  }}
+                >
+                  {usageText}
+                </button>
+              ) : (
+                <span className="tabular-nums text-muted-foreground">{usageText}</span>
+              )}
             </div>
             <Progress value={filled} aria-label={label} className="mt-2 h-1.5" />
+            {autoCompact ? (
+              <ContextAutoCompactSection
+                control={autoCompact}
+                open={autoCompactOpen}
+                editable={autoCompactEditable}
+                onToggle={toggleAutoCompactEditor}
+              />
+            ) : null}
             {counted.length > 0 ? <ContextUsageRowList rows={counted} className="mt-3" /> : null}
             {deferred.length > 0 ? (
               <div className="mt-3 border-t border-border pt-3">

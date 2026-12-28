@@ -313,6 +313,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
               <NativeChatContextUsageRing
                 usage={contextCard.usage}
                 compaction={contextCard.compaction}
+                autoCompact={contextCard.autoCompact}
               />
             ) : (
               <span aria-hidden className="size-7 pointer-coarse:size-11" />
