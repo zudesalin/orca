@@ -14,7 +14,8 @@ function paneFacts(overrides: Partial<BotPaneFacts> = {}): BotPaneFacts {
     botOfWorkspace: () => 'models',
     botOfPane: () => 'orca',
     groupRoomOf: () => null,
-    workerPane: () => true,
+    terminalDispatch: () => 'dispatch_test',
+    workerPhase: () => {},
     readEveryBot: () => true,
     ...overrides
   }

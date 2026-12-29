@@ -35,15 +35,19 @@ describe('bots.takeOver saved session context', () => {
       const sendToSession = vi.fn()
       const startBotSession = vi.spyOn(botChatSession, 'startBotSession')
       const runtime = {
-        bots: {
-          assertEnabled: () => {},
-          list: () => [
-            makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })
-          ],
-          update: vi.fn(async () => {})
+        parts: {
+          bots: {
+            records: {
+              assertEnabled: () => {},
+              list: () => [
+                makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })
+              ],
+              update: vi.fn(async () => {})
+            }
+          },
+          host: { readStoreInstallationId: async () => 'inst-alpha' },
+          workspaces: { updateManagedWorktreeMeta: vi.fn(async () => ({})) }
         },
-        readStoreInstallationId: async () => 'inst-alpha',
-        updateManagedWorktreeMeta: vi.fn(async () => ({})),
         getUIState: () => ({ workspaceStatuses: [] })
       }
       vi.spyOn(botChatSession, 'runtimeBotChats').mockReturnValue(
@@ -89,13 +93,19 @@ describe('bots.takeOver main-chat hand-off', () => {
       fingerprint: 'fp-main'
     }))
     const runtime = {
-      bots: {
-        assertEnabled: () => {},
-        list: () => [makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })],
-        update: vi.fn(async () => {})
+      parts: {
+        bots: {
+          records: {
+            assertEnabled: () => {},
+            list: () => [
+              makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })
+            ],
+            update: vi.fn(async () => {})
+          }
+        },
+        host: { readStoreInstallationId: async () => 'inst-alpha' },
+        workspaces: { updateManagedWorktreeMeta: vi.fn(async () => ({})) }
       },
-      readStoreInstallationId: async () => 'inst-alpha',
-      updateManagedWorktreeMeta: vi.fn(async () => ({})),
       getUIState: () => ({ workspaceStatuses: [] })
     }
     vi.spyOn(botChatSession, 'runtimeBotChats').mockReturnValue(
@@ -121,8 +131,8 @@ describe('bots.takeOver main-chat hand-off', () => {
     const text = sendToChat.mock.calls[0]?.[2]
     expect(text).toContain('Saved session context:\n\nContinue from the saved session.')
     expect(text).toContain('Orca left it where it is')
-    expect(runtime.updateManagedWorktreeMeta).not.toHaveBeenCalled()
-    expect(runtime.bots.update).not.toHaveBeenCalled()
+    expect(runtime.parts.workspaces.updateManagedWorktreeMeta).not.toHaveBeenCalled()
+    expect(runtime.parts.bots.records.update).not.toHaveBeenCalled()
   })
 })
 
@@ -161,15 +171,21 @@ describe('bots.takeOver worker hand-off', () => {
       }
     }
     const runtime = {
-      bots: {
-        assertEnabled: () => {},
-        list: () => [makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })],
-        update: vi.fn(async () => {})
+      parts: {
+        bots: {
+          records: {
+            assertEnabled: () => {},
+            list: () => [
+              makeTestBot({ id: 'bot-nova', name: 'Nova', folderWorkspaceId: 'home-nova' })
+            ],
+            update: vi.fn(async () => {})
+          }
+        },
+        host: { readStoreInstallationId: async () => 'inst-alpha' },
+        workspaces: { updateManagedWorktreeMeta: vi.fn(async () => ({})) },
+        orchestration: { getOrchestrationDb: () => db }
       },
-      readStoreInstallationId: async () => 'inst-alpha',
-      updateManagedWorktreeMeta: vi.fn(async () => ({})),
-      getUIState: () => ({ workspaceStatuses: [] }),
-      getOrchestrationDb: () => db
+      getUIState: () => ({ workspaceStatuses: [] })
     }
     vi.spyOn(botChatSession, 'runtimeBotChats').mockReturnValue(
       stub({ sendToChat, sendToSession: vi.fn() })
@@ -246,8 +262,8 @@ describe('bots.takeOver worker hand-off', () => {
     )
 
     expect(sendToChat).not.toHaveBeenCalled()
-    expect(runtime.updateManagedWorktreeMeta).not.toHaveBeenCalled()
-    expect(runtime.bots.update).not.toHaveBeenCalled()
+    expect(runtime.parts.workspaces.updateManagedWorktreeMeta).not.toHaveBeenCalled()
+    expect(runtime.parts.bots.records.update).not.toHaveBeenCalled()
     expect(mocks.stopWorkerAndHelpers).not.toHaveBeenCalled()
   })
 

@@ -51,7 +51,7 @@ export const BOT_GROUP_HANDLERS: Record<string, CommandHandler> = {
     }
     const beforeSequence = getOptionalPositiveIntegerFlag(flags, 'before')
     const botToken = readInjectedBotToken()
-    const result = await callBots<BotGroupRoomHistory>(client, 'bots.groups.history', {
+    const result = await callBots(client, 'bots.groups.history', {
       callerSessionId,
       ...(botToken ? { botToken } : {}),
       ...(groupId !== undefined ? { groupId } : {}),

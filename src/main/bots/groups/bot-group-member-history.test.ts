@@ -150,8 +150,10 @@ beforeEach(() => {
   notify = vi.fn()
   bots = [scout, forge, ghost]
   const runtime = {
-    getOrchestrationDb: () => db,
-    bots: { assertEnabled: () => {}, enabled: () => true, list: () => bots },
+    parts: {
+      orchestration: { getOrchestrationDb: () => db },
+      bots: { records: { assertEnabled: () => {}, enabled: () => true, list: () => bots } }
+    },
     notifyBotGroupsChanged: notify
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: history reads only the store and bot names.

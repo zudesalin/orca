@@ -23,7 +23,10 @@ export const ORCHESTRATION_WORKER_WORKSPACE_ACTIVITY_METHODS = [
     share: 'not-shared',
     params: WorkerWorkspaceActivityParams,
     handler: (params, { runtime }): OrchestrationWorkerWorkspaceActivityResult => ({
-      workspaces: listWorkerWorkspaceActivity(runtime.getOrchestrationDb(), params.workspaces)
+      workspaces: listWorkerWorkspaceActivity(
+        runtime.parts.orchestration.getOrchestrationDb(),
+        params.workspaces
+      )
     })
   }),
   defineOrchestrationMethod({
@@ -36,7 +39,7 @@ export const ORCHESTRATION_WORKER_WORKSPACE_ACTIVITY_METHODS = [
     params: BotWorkerHomesParams,
     handler: (_params, { runtime }): OrchestrationBotWorkerHomesResult => ({
       homes: listActiveWorkerStarterHomes(
-        runtime.getOrchestrationDb(),
+        runtime.parts.orchestration.getOrchestrationDb(),
         readAgentSessionRecordStore()
       )
     })

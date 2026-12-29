@@ -11,7 +11,8 @@ import type {
   AgentJournalAnsweredTurnIdentity,
   AgentJournalNotAnswered
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { ContentBlock } from '../generated/acp-protocol.generated'
+import type { StructuredAgentSessionOptionsReportedEvent } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { ContentBlock, SessionConfigOption } from '../generated/acp-protocol.generated'
 
 export type AcpDispatchSettlement = { clientMessageId: string } & (
   | {
@@ -30,6 +31,9 @@ export type AcpTurnSend = {
   prompt: ContentBlock[]
   requestedAt: number
   adopted?: true
+  commandSelection?: (
+    options: SessionConfigOption[]
+  ) => StructuredAgentSessionOptionsReportedEvent['commandSelection']
   steerCommand?: () => ReturnType<AcpStructuredConnection['prompt']> | undefined
   /** Synchronous pre-release guard for queued steers whose preconditions can drift while waiting. */
   rejectBeforeStart?: () => SubmissionRejectionFact | null

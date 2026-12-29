@@ -44,8 +44,10 @@ beforeEach(async () => {
   db = new OrchestrationDb(join(directory, 'orchestration.db'))
   const bots = [makeBot('bot-scout', 'Scout'), makeBot('bot-forge', 'Forge')]
   runtime = {
-    getOrchestrationDb: () => db,
-    bots: { assertEnabled: () => {}, enabled: () => true, list: () => bots },
+    parts: {
+      orchestration: { getOrchestrationDb: () => db },
+      bots: { records: { assertEnabled: () => {}, enabled: () => true, list: () => bots } }
+    },
     notifyBotGroupsChanged: () => {}
   }
   vi.spyOn(botToolRelay, 'botOf').mockImplementation((token) =>

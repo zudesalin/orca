@@ -36,7 +36,7 @@ function fakeRuntime(results: Record<string, AgentSessionModelCatalogResult | Er
     }
   )
   const runtime: WecomModelCatalogRuntime = {
-    structuredAgentModelCatalog: async () => ({ read })
+    parts: { chatHost: { structuredAgentModelCatalog: async () => ({ read }) } }
   }
   return { runtime, calls, read }
 }
@@ -133,7 +133,7 @@ describe('readWecomMainChatModelCatalogs', () => {
     expect(await readWecomMainChatModelCatalogs(['codex'])).toEqual({})
     expect(
       await readWecomMainChatModelCatalogs(['codex'], {
-        structuredAgentModelCatalog: async () => undefined
+        parts: { chatHost: { structuredAgentModelCatalog: async () => undefined } }
       })
     ).toEqual({})
   })

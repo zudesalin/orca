@@ -117,11 +117,13 @@ async function withBotChatHost(
       ...args.settings
     })
   } as never)
-  vi.spyOn(runtime.bots, 'enabled').mockReturnValue(args.botsEnabled ?? true)
-  vi.spyOn(runtime.bots, 'list').mockReturnValue([...args.bots])
-  vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
-  vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue()
-  vi.spyOn(runtime, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
+  vi.spyOn(runtime.parts.bots.records, 'enabled').mockReturnValue(args.botsEnabled ?? true)
+  vi.spyOn(runtime.parts.bots.records, 'list').mockReturnValue([...args.bots])
+  vi.spyOn(runtime.parts.chatHost, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({
+    supported: true
+  })
+  vi.spyOn(runtime.parts.chatHost, 'ensureStructuredAgentSessionHost').mockResolvedValue()
+  vi.spyOn(runtime.parts.chatHost, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
     async ({ envelope, agent: provider }) => ({
       envelope: { ...envelope, expectedRuntimeFence: null, payloadFingerprint: '' },
       provider,
@@ -129,7 +131,7 @@ async function withBotChatHost(
       runtimeKind: 'native',
       location: base.location,
       accountHome: base.accountHome,
-      options: runtime.structuredAgentSessionLaunchSeedOptions(provider)
+      options: runtime.parts.chatHost.structuredAgentSessionLaunchSeedOptions(provider)
     })
   )
   const host = {

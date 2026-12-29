@@ -30,7 +30,8 @@ export function expiresAgentModelListing(agent: string): boolean {
     agent === 'claude' ||
     agent === 'codex' ||
     agent === 'pi' ||
-    agent === 'grok'
+    agent === 'grok' ||
+    agent === 'zcode'
   )
 }
 

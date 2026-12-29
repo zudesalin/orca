@@ -11,7 +11,7 @@ import { readWecomMainChatModelCatalogs } from './wecom-main-chat-models'
 export type WecomDraftsHandlerOptions = {
   getSettings?: () => SourceControlAiSettingsInput
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers
-  runtime?: Pick<OrcaRuntimeService, 'structuredAgentModelCatalog'>
+  runtime?: Pick<OrcaRuntimeService, 'parts'>
   service?: WecomDraftsService
   aiService?: WecomDraftsAiService
 }

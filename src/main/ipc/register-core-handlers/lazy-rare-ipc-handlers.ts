@@ -32,7 +32,7 @@ export const FEEDBACK_IPC_CHANNELS = ['feedback:submit'] as const
 export function registerLazyRareIpcHandlers(
   store: Store,
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers,
-  runtime?: Pick<OrcaRuntimeService, 'structuredAgentModelCatalog'>
+  runtime?: Pick<OrcaRuntimeService, 'parts'>
 ): void {
   registerLazyIpcHandleGroup(WECOM_DRAFTS_IPC_CHANNELS, async (ipc) => {
     const { registerWecomDraftsHandlers } = await import('../../wecom/wecom-drafts-ipc')

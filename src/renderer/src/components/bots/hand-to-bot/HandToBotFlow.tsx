@@ -29,6 +29,10 @@ import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../../shar
 import { botHostHas } from '@/lib/bot-host-status'
 import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/work/bot-take-over'
+import {
+  worktreeOwnerHostIds,
+  worktreeOwnerMatchesHost
+} from '@/lib/workspace/ownership/workspace-catalog-owner-index'
 import type { Bot } from '../../../../../shared/bot-types'
 import { BotAvatar } from '../avatars/BotAvatar'
 import { BotCreateButton } from '../create/BotCreateButton'
@@ -74,7 +78,13 @@ export function HandToBotFlow({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
-  const workspaceHostId = useAppStore((s) => getExecutionHostIdForWorktree(s, worktree.id))
+  // The same id can also name a copy on another computer, so the clicked row says which one this is.
+  const workspaceHostId = useAppStore((s) => {
+    const hostId = getExecutionHostIdForWorktree(s, worktree.id)
+    return !worktree.hostId || worktreeOwnerMatchesHost(worktree, hostId)
+      ? hostId
+      : worktreeOwnerHostIds(worktree)[0]
+  })
   const listed = useBots()
   // This computer's bots can take a workspace anywhere; a server's bot only one on its own server.
   const bots = useMemo(

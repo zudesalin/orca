@@ -4,15 +4,15 @@ import { isBotGroupMemberSession } from '../../../../../../../../shared/bots/gro
 import type { StructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { isInBotHome } from '../../../../../../../bots/workspaces/bot-home-membership'
-import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
+import type { RuntimeBotsPart } from '../../../../../../agent-session/runtime-bots-part'
+import type { ChatHostRuntime } from '../../../../../../session-tabs/chat/structured-chat-host-contract'
 import {
   sessionCallerOf,
   type OrchestrationEntryCaller
 } from '../../../../../../orchestration/addressing/orchestration-caller-identity'
 import type { WorkerStartInput } from '../worker-start-input'
 
-type BotChatRuntime = Pick<OrcaRuntimeService, 'bots'> &
-  Partial<Pick<OrcaRuntimeService, 'ensureStructuredAgentSessionHost'>>
+type BotChatRuntime = ChatHostRuntime & { parts: { bots: Pick<RuntimeBotsPart, 'records'> } }
 
 export type BotChatLaunchDefaults = {
   params: WorkerStartInput
@@ -65,16 +65,19 @@ async function resolveBotChatLaunchDefaults(args: {
     return unchanged
   }
   const session = sessionCallerOf(args.caller)
-  if (!session || !args.runtime.bots?.enabled()) {
+  if (!session || !args.runtime.parts.bots.records.enabled()) {
     return unchanged
   }
   // Group members run in their bot's home folder too, but keep the check for rooms elsewhere.
-  if (!isBotGroupMemberSession(session.sessionId) && !isInBotHome(args.runtime.bots, session)) {
+  if (
+    !isBotGroupMemberSession(session.sessionId) &&
+    !isInBotHome(args.runtime.parts.bots.records, session)
+  ) {
     return unchanged
   }
   let host = getStructuredAgentSessionHost()
-  if (!host && typeof args.runtime.ensureStructuredAgentSessionHost === 'function') {
-    await args.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
+  if (!host) {
+    await args.runtime.parts.chatHost.ensureStructuredAgentSessionHost().catch(() => undefined)
     host = getStructuredAgentSessionHost()
   }
   if (!host) {

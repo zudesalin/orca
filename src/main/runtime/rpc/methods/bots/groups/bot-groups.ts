@@ -44,7 +44,7 @@ function assertRemoteRosterCaller(
 ): void {
   if (remoteBots !== undefined && context.caller?.kind !== 'desktop') {
     throw new Error(
-      `To add or remove bots from other computers, use ${context.runtime.readMachineName()}.`
+      `To add or remove bots from other computers, use ${context.runtime.parts.host.readMachineName()}.`
     )
   }
 }
@@ -65,7 +65,9 @@ export const BOT_GROUP_METHODS = [
     callers: { phone: 'execution-host', teammate: 'refused' },
     params: null,
     handler: async (_params, { runtime }) => {
-      const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
+      const groups = runtime.parts.bots.records.enabled()
+        ? await discoverStoredBotGroups(runtime)
+        : null
       return { groups: groups?.store.listing() ?? [] }
     }
   }),
@@ -76,7 +78,7 @@ export const BOT_GROUP_METHODS = [
     callers: { phone: 'refused', teammate: 'refused' },
     params: BotGroupMemberRead,
     handler: async (params, { runtime, pairedDeviceId }) => {
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       if (pairedDeviceId !== undefined) {
         throw new InvalidArgumentError(BOT_GROUP_ROOM_HISTORY_REFUSAL)
       }
@@ -131,7 +133,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupReorder,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       const groups = await botGroups(context.runtime)
       groups.store.get(params.groupId)
       groups.store.setSidebarOrder(params.groupId, params.sidebarOrder)
@@ -147,7 +149,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupRead,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       const groups = await botGroups(context.runtime)
       return groups.read(params)
     }
@@ -160,7 +162,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupTurnRows,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       const groups = await botGroups(context.runtime)
       return {
         items: await groups.turnRows(params, context.signal)
@@ -205,7 +207,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupNewThread,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       const groups = await botGroups(context.runtime)
       return groups.newThread(params.groupId, {
         openTab: opensRoomTabOnHost(context, params.openTab)
@@ -220,7 +222,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupRenameThread,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       const groups = await botGroups(context.runtime)
       return { group: await groups.renameThread(params) }
     }

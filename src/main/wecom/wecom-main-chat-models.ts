@@ -13,7 +13,11 @@ import type {
 } from './wecom-drafts-ai-service'
 
 export type WecomModelCatalogRuntime = {
-  structuredAgentModelCatalog: () => Promise<Pick<AgentModelCatalogService, 'read'> | undefined>
+  parts: {
+    chatHost: {
+      structuredAgentModelCatalog: () => Promise<Pick<AgentModelCatalogService, 'read'> | undefined>
+    }
+  }
 }
 
 function catalogFromResult(
@@ -52,7 +56,7 @@ export async function readWecomMainChatModelCatalogs(
   if (!runtime || agentIds.length === 0) {
     return {}
   }
-  const catalog = await runtime.structuredAgentModelCatalog()
+  const catalog = await runtime.parts.chatHost.structuredAgentModelCatalog()
   if (!catalog) {
     return {}
   }

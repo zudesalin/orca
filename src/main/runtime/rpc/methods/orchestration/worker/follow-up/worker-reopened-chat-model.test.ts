@@ -133,15 +133,15 @@ function createBotReopenedFollowUpFixture(options?: {
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stub supplies only the host reads and mutation worker follow-up uses.
   setStructuredAgentSessionHost(host as never)
-  vi.spyOn(runtime, 'requireStore').mockReturnValue({
+  vi.spyOn(runtime.parts.host, 'requireStore').mockReturnValue({
     getSettings: () => ({
       nativeChatProviders: { grok: true },
       nativeChatPermissionMode: 'full-access',
       agentLaunchChoices: { grok: { model: 'grok-4.7', options: { effort: 'low' } } }
     })
   } as never)
-  vi.spyOn(runtime.bots, 'enabled').mockReturnValue(true)
-  vi.spyOn(runtime.bots, 'list').mockReturnValue([
+  vi.spyOn(runtime.parts.bots.records, 'enabled').mockReturnValue(true)
+  vi.spyOn(runtime.parts.bots.records, 'list').mockReturnValue([
     makeTestBot({
       id: 'orca',
       name: 'Orca',
@@ -152,8 +152,10 @@ function createBotReopenedFollowUpFixture(options?: {
   ])
   vi.spyOn(runtime.botWork, 'turnOf').mockResolvedValue(null)
   vi.spyOn(runtime.botWork, 'started').mockResolvedValue()
-  vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
-  vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
+  vi.spyOn(runtime.parts.chatHost, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({
+    supported: true
+  })
+  vi.spyOn(runtime.parts.chatHost, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
   vi.spyOn(runtime.parts.chats, 'publishStructuredAgentSessionTab').mockImplementation(
     async (input) => {
       visible.add(input.sessionId)
@@ -194,7 +196,7 @@ function createBotReopenedFollowUpFixture(options?: {
         }
       }
     },
-    runtimeEpoch: runtime.getRuntimeId()
+    runtimeEpoch: runtime.parts.host.getRuntimeId()
   })
   db.workerAuthority.prepareStartingWorkerAuthority({
     dispatchId: dispatch.id,

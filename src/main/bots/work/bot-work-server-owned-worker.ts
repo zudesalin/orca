@@ -5,7 +5,7 @@ import {
   orchestrationWorkerFallbackTitle
 } from '#shared/orchestration/orchestration-task-display'
 import type { OrchestrationSessionWorkerState } from '#shared/orchestration-session-workers'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RuntimeOrchestrationPart } from '../../runtime/orchestration/runtime-orchestration-part'
 import {
   ABANDONED_HERE,
   isRemoteDispatchTerminal,
@@ -17,10 +17,14 @@ import { remoteServerName } from '../../runtime/orchestration/federation/remote-
 import type { ServerOwnedWorkerRow } from './bot-work-server-owned-worker-rows'
 import type { BotWorkWorker } from './bot-work-types'
 
-type ServerOwnedRuntime = Pick<
-  OrcaRuntimeService,
-  'getOrchestrationDb' | 'resolveOrchestrationWorkerServer'
->
+type ServerOwnedRuntime = {
+  parts: {
+    orchestration: Pick<
+      RuntimeOrchestrationPart,
+      'getOrchestrationDb' | 'resolveOrchestrationWorkerServer'
+    >
+  }
+}
 
 function workerState(
   record: Pick<RemoteDispatchRow, 'status' | 'worker_state' | 'task_settled_here'>,
@@ -101,7 +105,7 @@ export async function readServerOwnedWorkers(
     return out
   }
   const rows = await orchestrationReader().read(
-    runtime.getOrchestrationDb(),
+    runtime.parts.orchestration.getOrchestrationDb(),
     'serverOwnedWorkerRows',
     { dispatchIds: unique }
   )
