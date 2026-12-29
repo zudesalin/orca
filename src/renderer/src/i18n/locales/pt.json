@@ -33793,7 +33793,8 @@
       "settings": "Configurações do bot…",
       "connecting": "Conectando…",
       "share": "Compartilhar…",
-      "permissionNeeded": "Permissão necessária"
+      "permissionNeeded": "Permissão necessária",
+      "sync": "Sincronizar com…"
     },
     "items": {
       "view": {
@@ -36988,6 +36989,85 @@
       "unreadable": {
         "team": "{{name}} não consegue ler mensagens anteriores em {{team}}. Um proprietário da equipe pode resolver: remover {{name}} da equipe e adicionar de novo.",
         "unnamed": "{{name}} não consegue ler mensagens anteriores em uma equipe. Um proprietário da equipe pode resolver: remover {{name}} da equipe e adicionar de novo."
+      }
+    },
+    "sync": {
+      "title": "Sincronizar {{name}} com outro computador",
+      "subtitle": "Adiciona apenas o que falta no computador de destino. O conteúdo existente permanece intacto.",
+      "appendOnlyNotice": "Somente adição: sessões, mensagens, arquivos, configurações e itens existentes no computador de destino nunca são sobrescritos nem excluídos.",
+      "hosts": {
+        "label": "Computador de destino",
+        "retry": "Tentar novamente",
+        "loading": "Procurando computadores pareados…",
+        "empty": "Ainda não há computadores pareados. Pareie outro computador primeiro.",
+        "online": "Online",
+        "offline": "Offline"
+      },
+      "target": {
+        "label": "Bot de destino",
+        "offline": "Este computador está offline. Conecte-o e pareie o Orca antes de sincronizar.",
+        "create": "Criar novo bot “{{name}}”",
+        "createHint": "Cria se estiver ausente.",
+        "sameIdHint": "Corresponde ao bot de origem pelo ID.",
+        "existingHint": "Apenas o conteúdo ausente é adicionado a este bot existente.",
+        "sameId": "Mesmo ID",
+        "createSummary": "Cria {{name}} ({{id}}) em {{host}}",
+        "writeTo": "Grava em {{host}} › {{name}} ({{id}})"
+      },
+      "scopes": {
+        "label": "O que sincronizar",
+        "conversations": "Conversas",
+        "conversationsHint": "Sessões e mensagens. Sessões ausentes são criadas e mensagens ausentes são adicionadas em ordem.",
+        "botConfig": "Configurações e memória do bot",
+        "botConfigHint": "SOUL.md, MEMORY.md, arquivos memory e configurações do bot. Apenas arquivos e chaves ausentes são adicionados; os existentes são ignorados.",
+        "items": "Itens",
+        "itemsHint": "Itens e registros de atividade. Apenas itens ausentes são adicionados; os existentes são ignorados.",
+        "required": "Escolha pelo menos um tipo de conteúdo para sincronizar."
+      },
+      "actions": {
+        "cancel": "Cancelar",
+        "preview": "Pré-visualizar",
+        "previewing": "Verificando…",
+        "back": "Voltar",
+        "sync": "Sincronizar agora",
+        "syncing": "Sincronizando…",
+        "done": "Concluído"
+      },
+      "preview": {
+        "title": "Revisar sincronização",
+        "subtitle": "Nada muda até você confirmar.",
+        "creating": "Um novo bot será criado no computador de destino.",
+        "existing": "O bot existente permanece; apenas o conteúdo ausente é adicionado.",
+        "summary": "{{added}} para adicionar · {{skipped}} ignorados",
+        "empty": "Tudo o que foi selecionado já está no computador de destino. Nada será adicionado.",
+        "addedColumn": "Adicionar",
+        "skippedColumn": "Ignorar"
+      },
+      "result": {
+        "title": "Sincronização concluída",
+        "subtitle": "Apenas conteúdo ausente foi adicionado a {{name}} em {{host}}.",
+        "created": "{{name}} ({{id}}) foi criado em {{host}}.",
+        "noChanges": "Tudo já estava no computador de destino. Nada foi alterado."
+      },
+      "stats": {
+        "sessions": "Sessões",
+        "messages": "Mensagens",
+        "files": "Arquivos",
+        "config": "Chaves de configuração",
+        "items": "Itens"
+      },
+      "conflicts": {
+        "title": "Ignorados por já existirem"
+      },
+      "errors": {
+        "targetOffline": "O computador de destino está offline ou inacessível. Verifique o pareamento e a conexão e tente novamente.",
+        "targetUnpaired": "Esse computador não está pareado com este. Pareie os dois computadores Orca e tente novamente.",
+        "targetBotMissing": "O bot selecionado não existe mais no computador de destino. Escolha outro bot de destino ou crie um novo.",
+        "sourceBotMissing": "Este bot não existe mais neste computador.",
+        "sourceBotNotLocal": "Apenas bots deste computador podem ser sincronizados.",
+        "tooLarge": "Este bot é grande demais para sincronizar de uma vez. Escolha menos tipos de conteúdo e tente novamente.",
+        "unavailable": "A sincronização não está disponível neste computador.",
+        "failed": "Não foi possível concluir a sincronização. {{message}}"
       }
     }
   },

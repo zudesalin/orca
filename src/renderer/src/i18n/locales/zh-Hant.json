@@ -33264,7 +33264,8 @@
       "waitingForUntil": "正在等待 {{label}} · 直到 {{time}}",
       "connecting": "正在連線…",
       "share": "分享…",
-      "permissionNeeded": "需要權限"
+      "permissionNeeded": "需要權限",
+      "sync": "同步到…"
     },
     "items": {
       "view": {
@@ -36271,6 +36272,85 @@
       "unreadable": {
         "team": "{{name}} 無法讀取 {{team}} 中較早的訊息。團隊擁有者可以解決：將 {{name}} 從該團隊移除，再重新新增。",
         "unnamed": "{{name}} 無法讀取某個團隊中較早的訊息。團隊擁有者可以解決：將 {{name}} 從該團隊移除，再重新新增。"
+      }
+    },
+    "sync": {
+      "title": "將 {{name}} 同步到另一台電腦",
+      "subtitle": "只補上目標電腦缺少的內容，現有內容保持不變。",
+      "appendOnlyNotice": "僅新增模式：目標電腦上既有的工作階段、訊息、檔案、設定與項目絕不會被覆寫或刪除。",
+      "hosts": {
+        "label": "目標電腦",
+        "retry": "重試",
+        "loading": "正在尋找已配對的電腦…",
+        "empty": "還沒有已配對的電腦，請先配對另一台電腦。",
+        "online": "上線",
+        "offline": "離線"
+      },
+      "target": {
+        "label": "目標 bot",
+        "offline": "這台電腦離線。請先連線並配對 Orca，再同步。",
+        "create": "建立新 bot「{{name}}」",
+        "createHint": "若目標電腦上不存在則建立。",
+        "sameIdHint": "依 ID 對應來源 bot。",
+        "existingHint": "只向這個現有 bot 新增缺少的內容。",
+        "sameId": "相同 ID",
+        "createSummary": "將在 {{host}} 上建立 {{name}}（{{id}}）",
+        "writeTo": "寫入 {{host}} › {{name}}（{{id}}）"
+      },
+      "scopes": {
+        "label": "同步內容",
+        "conversations": "對話記錄",
+        "conversationsHint": "工作階段與訊息。只建立缺少的工作階段，並依順序補上缺少的訊息。",
+        "botConfig": "Bot 設定與記憶",
+        "botConfigHint": "SOUL.md、MEMORY.md、memory 檔案與 bot 設定。只新增缺少的檔案與鍵值，既有的略過。",
+        "items": "項目",
+        "itemsHint": "項目與活動記錄。只新增缺少的項目，既有的略過。",
+        "required": "請至少選擇一種要同步的內容。"
+      },
+      "actions": {
+        "cancel": "取消",
+        "preview": "預覽",
+        "previewing": "檢查中…",
+        "back": "返回",
+        "sync": "立即同步",
+        "syncing": "同步中…",
+        "done": "完成"
+      },
+      "preview": {
+        "title": "確認同步",
+        "subtitle": "確認之前不會做任何變更。",
+        "creating": "將在目標電腦上建立新 bot。",
+        "existing": "現有 bot 保持不變，只新增缺少的內容。",
+        "summary": "將新增 {{added}} 項 · 略過 {{skipped}} 項",
+        "empty": "所選內容已全部存在於目標電腦上，不會新增任何內容。",
+        "addedColumn": "新增",
+        "skippedColumn": "略過"
+      },
+      "result": {
+        "title": "同步完成",
+        "subtitle": "只向 {{host}} 上的 {{name}} 新增了缺少的內容。",
+        "created": "已在 {{host}} 上建立 {{name}}（{{id}}）。",
+        "noChanges": "所有內容都已存在於目標電腦上，未做任何變更。"
+      },
+      "stats": {
+        "sessions": "工作階段",
+        "messages": "訊息",
+        "files": "檔案",
+        "config": "設定鍵",
+        "items": "項目"
+      },
+      "conflicts": {
+        "title": "因已存在而略過"
+      },
+      "errors": {
+        "targetOffline": "目標電腦離線或無法連線。請檢查其配對與連線後重試。",
+        "targetUnpaired": "該電腦尚未與本機配對。請先將兩台 Orca 電腦配對後重試。",
+        "targetBotMissing": "目標電腦上選取的 bot 已不存在。請選擇其他目標 bot 或建立新 bot。",
+        "sourceBotMissing": "這台電腦上的該 bot 已不存在。",
+        "sourceBotNotLocal": "只能同步這台電腦上的 bot。",
+        "tooLarge": "此 bot 資料過大，無法一次同步。請減少內容類型後重試。",
+        "unavailable": "這台電腦無法使用同步功能。",
+        "failed": "同步未能完成。{{message}}"
       }
     }
   },

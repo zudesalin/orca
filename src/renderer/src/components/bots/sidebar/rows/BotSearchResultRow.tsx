@@ -27,6 +27,7 @@ import { BotGroupContextMenuBody, BotRowContextMenuBody } from './BotRowContextM
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
 import { BotGroupResultPicture, BotResultPicture } from '../../BotSearchResultPicture'
 import { BotTeamShareDialogHost } from '../../team-share/BotTeamShareDialogHost'
+import { BotSyncDialogHost } from '../../sync/BotSyncDialogHost'
 
 export type BotSearchEntry =
   | { kind: 'bot'; id: string; bot: Bot; home: FolderWorkspace }
@@ -35,10 +36,11 @@ export type BotSearchEntry =
 export type BotSearchResultMenuActions = {
   onRename: (entryId: string) => void
   onShareBot?: (botKey: string) => void
+  onSyncBot?: (botKey: string) => void
   onManageGroupMembers: (group: BotGroup) => void
 }
 
-/** Owns search result menu callbacks and the Share dialog so it survives search dismissal. */
+/** Owns search result menu callbacks and the Share/Sync dialogs so they survive search dismissal. */
 export function useBotSearchMenuActions({
   bots,
   onRenameEntry,
@@ -47,8 +49,13 @@ export function useBotSearchMenuActions({
   bots: readonly Bot[]
   onRenameEntry: (entryId: string) => void
   onManageGroupMembers: (group: BotGroup) => void
-}): { menuActions: BotSearchResultMenuActions; shareDialog: React.JSX.Element | null } {
+}): {
+  menuActions: BotSearchResultMenuActions
+  shareDialog: React.JSX.Element | null
+  syncDialog: React.JSX.Element | null
+} {
   const [sharingBotKey, setSharingBotKey] = useState<string | null>(null)
+  const [syncingBotKey, setSyncingBotKey] = useState<string | null>(null)
   const sharingOffered = useTeamSharingOffered()
   const sharingBot =
     sharingOffered && sharingBotKey !== null
@@ -57,10 +64,18 @@ export function useBotSearchMenuActions({
   if (sharingBotKey !== null && sharingBot === null) {
     setSharingBotKey(null)
   }
+  const syncingBot =
+    syncingBotKey !== null
+      ? (bots.find((bot) => botSidebarEntryKey(bot) === syncingBotKey) ?? null)
+      : null
+  if (syncingBotKey !== null && syncingBot === null) {
+    setSyncingBotKey(null)
+  }
   const menuActions = useMemo<BotSearchResultMenuActions>(
     () => ({
       onRename: onRenameEntry,
       onShareBot: sharingOffered ? setSharingBotKey : undefined,
+      onSyncBot: setSyncingBotKey,
       onManageGroupMembers
     }),
     [onRenameEntry, sharingOffered, onManageGroupMembers]
@@ -68,7 +83,11 @@ export function useBotSearchMenuActions({
   const shareDialog = sharingBot ? (
     <BotTeamShareDialogHost bot={sharingBot} onClose={() => setSharingBotKey(null)} />
   ) : null
-  return { menuActions, shareDialog }
+  const syncDialog =
+    syncingBot && syncingBot.hostId === 'local' ? (
+      <BotSyncDialogHost bot={syncingBot} onClose={() => setSyncingBotKey(null)} />
+    ) : null
+  return { menuActions, shareDialog, syncDialog }
 }
 
 // Find's match color; contrast on both themes: dark text on a light tint, light text on a dim one.
@@ -233,6 +252,11 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
             onShare={
               menuActions.onShareBot
                 ? () => menuActions.onShareBot?.(botSidebarEntryKey(entry.bot))
+                : undefined
+            }
+            onSync={
+              menuActions.onSyncBot
+                ? () => menuActions.onSyncBot?.(botSidebarEntryKey(entry.bot))
                 : undefined
             }
           />

@@ -32124,7 +32124,8 @@
       "hostFull": "Connection limit reached",
       "connecting": "Connecting…",
       "runsOn": "Runs on {{host}}",
-      "permissionNeeded": "Permission needed"
+      "permissionNeeded": "Permission needed",
+      "sync": "Sync to…"
     },
     "new": {
       "agentClaude": "Claude Code",
@@ -36407,6 +36408,85 @@
         "done": "Your Microsoft account is connected",
         "why": "so your assistants know you in Teams",
         "title": "Connect your Microsoft account"
+      }
+    },
+    "sync": {
+      "title": "Sync {{name}} to another computer",
+      "subtitle": "Adds only what is missing on the target computer. Existing content stays untouched.",
+      "appendOnlyNotice": "Append-only: existing sessions, messages, files, settings, and items on the target computer are never overwritten or deleted.",
+      "hosts": {
+        "label": "Target computer",
+        "retry": "Try again",
+        "loading": "Looking for paired computers…",
+        "empty": "No paired computers yet. Pair another computer first.",
+        "online": "Online",
+        "offline": "Offline"
+      },
+      "target": {
+        "label": "Target bot",
+        "offline": "This computer is offline. Connect it and pair Orca before syncing.",
+        "create": "Create new bot “{{name}}”",
+        "createHint": "Creates the bot if it is missing.",
+        "sameIdHint": "Matches the source bot by ID.",
+        "existingHint": "Only missing content is added to this existing bot.",
+        "sameId": "Same ID",
+        "createSummary": "Creates {{name}} ({{id}}) on {{host}}",
+        "writeTo": "Writes to {{host}} › {{name}} ({{id}})"
+      },
+      "scopes": {
+        "label": "What to sync",
+        "conversations": "Conversations",
+        "conversationsHint": "Sessions and messages. Missing sessions are created and missing messages are appended in order.",
+        "botConfig": "Bot settings and memory",
+        "botConfigHint": "SOUL.md, MEMORY.md, memory files, and bot settings. Missing files and keys are added; existing ones are skipped.",
+        "items": "Items",
+        "itemsHint": "Items and activity records. Missing items are added; existing ones are skipped.",
+        "required": "Choose at least one type of content to sync."
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "previewing": "Checking…",
+        "back": "Back",
+        "sync": "Sync now",
+        "syncing": "Syncing…",
+        "done": "Done"
+      },
+      "preview": {
+        "title": "Review sync",
+        "subtitle": "Nothing changes until you confirm.",
+        "creating": "A new bot will be created on the target computer.",
+        "existing": "The existing bot stays in place; only missing content is added.",
+        "summary": "{{added}} to add · {{skipped}} skipped",
+        "empty": "Everything selected is already on the target computer. Nothing will be added.",
+        "addedColumn": "Add",
+        "skippedColumn": "Skip"
+      },
+      "result": {
+        "title": "Sync complete",
+        "subtitle": "Only missing content was added to {{name}} on {{host}}.",
+        "created": "Created {{name}} ({{id}}) on {{host}}.",
+        "noChanges": "Everything was already on the target computer. Nothing was changed."
+      },
+      "stats": {
+        "sessions": "Sessions",
+        "messages": "Messages",
+        "files": "Files",
+        "config": "Settings keys",
+        "items": "Items"
+      },
+      "conflicts": {
+        "title": "Skipped because they already exist"
+      },
+      "errors": {
+        "targetOffline": "The target computer is offline or unreachable. Check its pairing and connection, then try again.",
+        "targetUnpaired": "That computer is not paired with this one. Pair both Orca computers, then try again.",
+        "targetBotMissing": "The selected bot no longer exists on the target computer. Choose another target bot or create a new one.",
+        "sourceBotMissing": "This bot no longer exists on this computer.",
+        "sourceBotNotLocal": "Only bots on this computer can be synced.",
+        "tooLarge": "This bot is too large to sync in one pass. Choose fewer content types and try again.",
+        "unavailable": "Sync is unavailable on this computer.",
+        "failed": "The sync could not be completed. {{message}}"
       }
     }
   },

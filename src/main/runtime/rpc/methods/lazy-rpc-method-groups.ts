@@ -251,6 +251,10 @@ const SESSION_GROUPS = [
     async () => (await import('./client-state/computer-sync-ui-methods')).COMPUTER_SYNC_UI_METHODS
   ),
   group(
+    ['botSync.'],
+    async () => (await import('./client-state/bot-sync-ui-methods')).BOT_SYNC_UI_METHODS
+  ),
+  group(
     ['backupRestore.'],
     async () => (await import('./backup-restore/backup-restore')).BACKUP_RESTORE_METHODS
   )

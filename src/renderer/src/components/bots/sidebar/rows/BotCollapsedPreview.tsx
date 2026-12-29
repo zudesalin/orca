@@ -36,6 +36,7 @@ import { botPreviewFaceClassName, botPreviewLabel } from '../../bot-collapsed-pr
 import { BotRowContextMenuContent } from './BotRowContextMenu'
 import { botErrorMessage } from '../../core/bot-presentation'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
+import { BotSyncDialogHost } from '../../sync/BotSyncDialogHost'
 import { BotPreviewEdge, BotPreviewWorkingRing } from './bot-preview-indicators'
 import type { BotHomeWorkersEntry } from '../ordering/use-bot-sidebar-arrangement'
 import type { WorktreeStatus } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
@@ -127,8 +128,13 @@ export function BotCollapsedPreview({
   )
   const [openCardKey, setOpenCardKey] = useState<string | null>(null)
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null)
+  const [syncingBotKey, setSyncingBotKey] = useState<string | null>(null)
   const [focusedFace, setFocusedFace] = useState<{ key: string; keyboard: boolean } | null>(null)
   const focusedKey = focusedFace?.key ?? null
+  const syncingFact =
+    syncingBotKey === null
+      ? null
+      : (facts.find((fact) => botSidebarEntryKey(fact.bot) === syncingBotKey) ?? null)
   const { ordered, indexByKey } = useMemo(() => {
     const factByKey = new Map(facts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
     const pinnedFacts = pinned?.flatMap(({ id }) => factByKey.get(id) ?? []) ?? []
@@ -323,6 +329,7 @@ export function BotCollapsedPreview({
                     bot={fact.bot}
                     home={fact.home}
                     onRename={() => onRenameBot(key)}
+                    onSync={fact.bot.hostId === 'local' ? () => setSyncingBotKey(key) : undefined}
                   />
                 </ContextMenu>
               )
@@ -335,6 +342,9 @@ export function BotCollapsedPreview({
           onPage={page}
         />
       </span>
+      {syncingFact && syncingFact.bot.hostId === 'local' ? (
+        <BotSyncDialogHost bot={syncingFact.bot} onClose={() => setSyncingBotKey(null)} />
+      ) : null}
     </span>
   )
 }

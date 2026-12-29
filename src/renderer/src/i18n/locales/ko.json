@@ -33469,7 +33469,8 @@
       "waitingForUntil": "{{label}} 대기 중 · {{time}}까지",
       "connecting": "연결 중…",
       "share": "공유…",
-      "permissionNeeded": "권한 필요"
+      "permissionNeeded": "권한 필요",
+      "sync": "다른 컴퓨터로 동기화…"
     },
     "items": {
       "view": {
@@ -36414,6 +36415,85 @@
       "unreadable": {
         "team": "{{name}}이(가) {{team}}의 이전 메시지를 읽을 수 없습니다. 팀 소유자가 {{name}}을(를) 팀에서 제거하고 다시 추가하면 해결됩니다.",
         "unnamed": "{{name}}이(가) 한 팀의 이전 메시지를 읽을 수 없습니다. 팀 소유자가 {{name}}을(를) 팀에서 제거하고 다시 추가하면 해결됩니다."
+      }
+    },
+    "sync": {
+      "title": "{{name}}을(를) 다른 컴퓨터로 동기화",
+      "subtitle": "대상 컴퓨터에 없는 내용만 추가합니다. 기존 내용은 그대로 유지됩니다.",
+      "appendOnlyNotice": "추가만: 대상 컴퓨터에 있는 기존 세션, 메시지, 파일, 설정 및 항목은 절대 덮어쓰거나 삭제되지 않습니다.",
+      "hosts": {
+        "label": "대상 컴퓨터",
+        "retry": "다시 시도",
+        "loading": "페어링된 컴퓨터 찾는 중…",
+        "empty": "페어링된 컴퓨터가 아직 없습니다. 먼저 다른 컴퓨터를 페어링하세요.",
+        "online": "온라인",
+        "offline": "오프라인"
+      },
+      "target": {
+        "label": "대상 bot",
+        "offline": "이 컴퓨터가 오프라인입니다. 연결하고 Orca를 페어링한 후 동기화하세요.",
+        "create": "새 bot “{{name}}” 만들기",
+        "createHint": "없으면 새로 만듭니다.",
+        "sameIdHint": "ID로 원본 bot과 일치합니다.",
+        "existingHint": "이 기존 bot에는 없는 내용만 추가됩니다.",
+        "sameId": "같은 ID",
+        "createSummary": "{{host}}에 {{name}}({{id}}) 만들기",
+        "writeTo": "{{host}} › {{name}}({{id}})에 쓰기"
+      },
+      "scopes": {
+        "label": "동기화할 내용",
+        "conversations": "대화 기록",
+        "conversationsHint": "세션과 메시지. 없는 세션은 만들고, 없는 메시지는 순서대로 추가합니다.",
+        "botConfig": "Bot 설정 및 메모리",
+        "botConfigHint": "SOUL.md, MEMORY.md, memory 파일 및 bot 설정. 없는 파일과 키만 추가하고 기존 항목은 건너뜁니다.",
+        "items": "항목",
+        "itemsHint": "항목 및 활동 기록. 없는 항목만 추가하고 기존 항목은 건너뜁니다.",
+        "required": "동기화할 내용을 하나 이상 선택하세요."
+      },
+      "actions": {
+        "cancel": "취소",
+        "preview": "미리 보기",
+        "previewing": "확인 중…",
+        "back": "뒤로",
+        "sync": "지금 동기화",
+        "syncing": "동기화 중…",
+        "done": "완료"
+      },
+      "preview": {
+        "title": "동기화 검토",
+        "subtitle": "확인하기 전까지는 아무것도 변경되지 않습니다.",
+        "creating": "대상 컴퓨터에 새 bot이 만들어집니다.",
+        "existing": "기존 bot은 그대로 두고 없는 내용만 추가합니다.",
+        "summary": "추가 {{added}}개 · 건너뜀 {{skipped}}개",
+        "empty": "선택한 내용이 모두 대상 컴퓨터에 이미 있습니다. 추가되는 항목이 없습니다.",
+        "addedColumn": "추가",
+        "skippedColumn": "건너뜀"
+      },
+      "result": {
+        "title": "동기화 완료",
+        "subtitle": "{{host}}의 {{name}}에 없는 내용만 추가했습니다.",
+        "created": "{{host}}에 {{name}}({{id}})을(를) 만들었습니다.",
+        "noChanges": "모든 내용이 이미 대상 컴퓨터에 있었습니다. 변경된 내용이 없습니다."
+      },
+      "stats": {
+        "sessions": "세션",
+        "messages": "메시지",
+        "files": "파일",
+        "config": "설정 키",
+        "items": "항목"
+      },
+      "conflicts": {
+        "title": "이미 있어서 건너뜀"
+      },
+      "errors": {
+        "targetOffline": "대상 컴퓨터가 오프라인이거나 연결할 수 없습니다. 페어링과 연결을 확인한 후 다시 시도하세요.",
+        "targetUnpaired": "해당 컴퓨터가 이 컴퓨터와 페어링되지 않았습니다. 두 Orca 컴퓨터를 페어링한 후 다시 시도하세요.",
+        "targetBotMissing": "선택한 bot이 대상 컴퓨터에 더 이상 없습니다. 다른 대상 bot을 선택하거나 새 bot을 만드세요.",
+        "sourceBotMissing": "이 bot은 이 컴퓨터에 더 이상 없습니다.",
+        "sourceBotNotLocal": "이 컴퓨터의 bot만 동기화할 수 있습니다.",
+        "tooLarge": "이 bot은 한 번에 동기화하기에 너무 큽니다. 동기화할 내용을 줄이고 다시 시도하세요.",
+        "unavailable": "이 컴퓨터에서는 동기화를 사용할 수 없습니다.",
+        "failed": "동기화를 완료할 수 없습니다. {{message}}"
       }
     }
   },

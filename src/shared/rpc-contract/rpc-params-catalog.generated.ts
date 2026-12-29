@@ -59,6 +59,7 @@ import {
   DesktopBrowserBridgeResultParams,
   DesktopBrowserBridgeSetUnroutedStatusParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
+import { BotSyncPushParams, BotSyncRequestParams } from '../computer-sync/bot-sync-protocol'
 import { ComputerSyncExchangeParams } from '../computer-sync/computer-sync-protocol'
 import { ComputerSyncSessionParams } from '../computer-sync/computer-sync-session'
 import {
@@ -1550,6 +1551,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bitbucket.status': null,
   'botShare.provisionPhone': BotShareProvisionPhoneParams,
   'botShare.revokePhone': BotShareRevokePhoneParams,
+  'botSync.hosts': null,
+  'botSync.preview': BotSyncRequestParams,
+  'botSync.push': BotSyncRequestParams,
   'bots.access.decide': BotAccessDecide,
   'bots.access.list': null,
   'bots.access.redeem': BotAccessRedeem,
@@ -2374,6 +2378,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orcad.terminalCensus': OrcadTerminalCensusParamsSchema,
   'orchestration.approvalAnswer': ApprovalAnswerParams,
   'orchestration.ask': AskParams,
+  'orchestration.botSyncPush': BotSyncPushParams,
   'orchestration.botWorkerHomes': BotWorkerHomesParams,
   'orchestration.brief': BriefParams,
   'orchestration.callerShow': null,

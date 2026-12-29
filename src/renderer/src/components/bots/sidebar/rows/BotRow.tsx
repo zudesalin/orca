@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Server } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
@@ -45,6 +45,7 @@ import {
   useSharedBotHostOf
 } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { BotTeamShareDialogHost } from '../../team-share/BotTeamShareDialogHost'
+import { BotSyncDialogHost } from '../../sync/BotSyncDialogHost'
 import { useBotPanelSharing } from '../../team-share/use-bot-panel-sharing'
 
 type BotRowFold = {
@@ -160,6 +161,8 @@ export function BotRow({
     openBotFromSidebar(bot, onOpen)
   }
   const { sharing, setSharing, sharingOffered } = useBotPanelSharing()
+  const [syncOpen, setSyncOpen] = useState(false)
+  const canSync = !shared && bot.hostId === 'local'
   return (
     <>
       <BotSidebarRow
@@ -248,6 +251,7 @@ export function BotRow({
               home={home}
               offline={offline}
               onShare={sharingOffered ? () => setSharing('people') : undefined}
+              onSync={canSync ? () => setSyncOpen(true) : undefined}
             />
           )
         }
@@ -256,6 +260,9 @@ export function BotRow({
       />
       {sharing === 'people' ? (
         <BotTeamShareDialogHost bot={bot} onClose={() => setSharing(null)} />
+      ) : null}
+      {syncOpen && canSync ? (
+        <BotSyncDialogHost bot={bot} onClose={() => setSyncOpen(false)} />
       ) : null}
     </>
   )

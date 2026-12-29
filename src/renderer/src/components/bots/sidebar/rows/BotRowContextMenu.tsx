@@ -10,6 +10,7 @@ import {
   Pause,
   Pencil,
   Play,
+  RefreshCw,
   Settings,
   Trash2,
   UserPlus,
@@ -106,12 +107,14 @@ export function BotRowMenuItems({
   bot,
   home,
   offline,
-  onShare
+  onShare,
+  onSync
 }: {
   bot: Bot
   home: FolderWorkspace
   offline: boolean
   onShare?: () => void
+  onSync?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const run = (work: Promise<unknown>): void => {
@@ -127,6 +130,12 @@ export function BotRowMenuItems({
         <ContextMenuItem disabled={offline} onSelect={onShare}>
           <UserPlus className="size-3.5" />
           {t('bots.row.share', 'Share…')}
+        </ContextMenuItem>
+      ) : null}
+      {onSync ? (
+        <ContextMenuItem disabled={offline} onSelect={onSync}>
+          <RefreshCw className="size-3.5" />
+          {t('bots.row.sync', 'Sync to…')}
         </ContextMenuItem>
       ) : null}
       <ContextMenuItem
@@ -175,16 +184,19 @@ export function BotRowContextMenuBody({
   home,
   windowKey,
   onRename,
-  onShare
+  onShare,
+  onSync
 }: {
   bot: Bot
   home: FolderWorkspace
   windowKey: string | null
   onRename: () => void
   onShare?: () => void
+  onSync?: () => void
 }): React.JSX.Element {
   const offline = useBotHostOffline(bot.hostId)
   const shared = useSharedBotHostOf(bot.hostId) !== null
+  const canSync = !shared && bot.hostId === 'local'
   return (
     <BotSidebarRowMenuItems
       entryKey={botSidebarEntryKey(bot)}
@@ -198,7 +210,13 @@ export function BotRowContextMenuBody({
       }
       menuItems={
         shared ? null : (
-          <BotRowMenuItems bot={bot} home={home} offline={offline} onShare={onShare} />
+          <BotRowMenuItems
+            bot={bot}
+            home={home}
+            offline={offline}
+            onShare={onShare}
+            onSync={canSync ? onSync : undefined}
+          />
         )
       }
       menuFooter={shared ? null : <BotRowMenuFooter bot={bot} offline={offline} />}
@@ -255,11 +273,13 @@ export function BotGroupContextMenuBody({
 export function BotRowContextMenuContent({
   bot,
   home,
-  onRename
+  onRename,
+  onSync
 }: {
   bot: Bot
   home: FolderWorkspace
   onRename: () => void
+  onSync?: () => void
 }): React.JSX.Element {
   const windowKey = getSidebarWorkspaceMarkerWindowKey(
     folderWorkspaceKey(home.id),
@@ -268,7 +288,13 @@ export function BotRowContextMenuContent({
   )
   return (
     <ContextMenuContent className={windowKey ? 'w-56' : 'w-52'}>
-      <BotRowContextMenuBody bot={bot} home={home} windowKey={windowKey} onRename={onRename} />
+      <BotRowContextMenuBody
+        bot={bot}
+        home={home}
+        windowKey={windowKey}
+        onRename={onRename}
+        onSync={onSync}
+      />
     </ContextMenuContent>
   )
 }

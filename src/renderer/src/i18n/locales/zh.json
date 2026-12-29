@@ -32994,7 +32994,8 @@
       "delete": "删除 bot",
       "settings": "Bot 设置…",
       "share": "共享…",
-      "permissionNeeded": "需要权限"
+      "permissionNeeded": "需要权限",
+      "sync": "同步到…"
     },
     "panel": {
       "needYou_other": "{{count}} 个需要你",
@@ -36312,6 +36313,85 @@
       "unreadable": {
         "team": "{{name}} 无法读取 {{team}} 中较早的消息。团队所有者可以解决：将 {{name}} 从该团队移除，再重新添加。",
         "unnamed": "{{name}} 无法读取某个团队中较早的消息。团队所有者可以解决：将 {{name}} 从该团队移除，再重新添加。"
+      }
+    },
+    "sync": {
+      "title": "将 {{name}} 同步到另一台电脑",
+      "subtitle": "只补充目标电脑上缺少的内容，已有内容保持不变。",
+      "appendOnlyNotice": "只增模式：目标电脑上已有的会话、消息、文件、设置和条目绝不会被覆盖或删除。",
+      "hosts": {
+        "label": "目标电脑",
+        "retry": "重试",
+        "loading": "正在查找已配对的电脑…",
+        "empty": "还没有已配对的电脑，请先配对另一台电脑。",
+        "online": "在线",
+        "offline": "离线"
+      },
+      "target": {
+        "label": "目标 bot",
+        "offline": "这台电脑离线。请先连接并配对 Orca，再同步。",
+        "create": "创建新 bot“{{name}}”",
+        "createHint": "如果目标电脑上不存在则创建。",
+        "sameIdHint": "按 ID 匹配源 bot。",
+        "existingHint": "只向这个已有 bot 添加缺少的内容。",
+        "sameId": "相同 ID",
+        "createSummary": "将在 {{host}} 上创建 {{name}}（{{id}}）",
+        "writeTo": "写入 {{host}} › {{name}}（{{id}}）"
+      },
+      "scopes": {
+        "label": "同步内容",
+        "conversations": "对话记录",
+        "conversationsHint": "会话和消息。只创建缺少的会话，并按顺序补充缺少的消息。",
+        "botConfig": "Bot 设定与记忆",
+        "botConfigHint": "SOUL.md、MEMORY.md、memory 文件和 bot 设置。只添加缺少的文件和键，已有的跳过。",
+        "items": "条目",
+        "itemsHint": "条目和活动记录。只添加缺少的条目，已有的跳过。",
+        "required": "请至少选择一种要同步的内容。"
+      },
+      "actions": {
+        "cancel": "取消",
+        "preview": "预览",
+        "previewing": "检查中…",
+        "back": "返回",
+        "sync": "立即同步",
+        "syncing": "同步中…",
+        "done": "完成"
+      },
+      "preview": {
+        "title": "确认同步",
+        "subtitle": "确认之前不会做任何更改。",
+        "creating": "将在目标电脑上创建一个新 bot。",
+        "existing": "已有 bot 保持不变，只添加缺少的内容。",
+        "summary": "将新增 {{added}} 项 · 跳过 {{skipped}} 项",
+        "empty": "所选内容已全部存在于目标电脑上，不会添加任何内容。",
+        "addedColumn": "新增",
+        "skippedColumn": "跳过"
+      },
+      "result": {
+        "title": "同步完成",
+        "subtitle": "只向 {{host}} 上的 {{name}} 添加了缺少的内容。",
+        "created": "已在 {{host}} 上创建 {{name}}（{{id}}）。",
+        "noChanges": "所有内容都已存在于目标电脑上，未做任何更改。"
+      },
+      "stats": {
+        "sessions": "会话",
+        "messages": "消息",
+        "files": "文件",
+        "config": "设置键",
+        "items": "条目"
+      },
+      "conflicts": {
+        "title": "因已存在而跳过"
+      },
+      "errors": {
+        "targetOffline": "目标电脑离线或无法连接。请检查它的配对和连接后重试。",
+        "targetUnpaired": "这台电脑尚未与本机配对。请先将两台 Orca 电脑配对后重试。",
+        "targetBotMissing": "目标电脑上所选 bot 已不存在。请选择其他目标 bot 或创建新 bot。",
+        "sourceBotMissing": "这台电脑上的该 bot 已不存在。",
+        "sourceBotNotLocal": "只能同步这台电脑上的 bot。",
+        "tooLarge": "该 bot 数据过大，无法一次同步。请减少内容类型后重试。",
+        "unavailable": "这台电脑无法使用同步功能。",
+        "failed": "同步未能完成。{{message}}"
       }
     }
   },

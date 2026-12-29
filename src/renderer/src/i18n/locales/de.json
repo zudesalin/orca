@@ -33211,7 +33211,8 @@
       "waitingForUntil": "Wartet auf {{label}} · bis {{time}}",
       "connecting": "Verbindung wird hergestellt…",
       "share": "Teilen…",
-      "permissionNeeded": "Berechtigung erforderlich"
+      "permissionNeeded": "Berechtigung erforderlich",
+      "sync": "Synchronisieren mit…"
     },
     "items": {
       "view": {
@@ -36272,6 +36273,85 @@
       "unreadable": {
         "team": "{{name}} kann frühere Nachrichten in {{team}} nicht lesen. Ein Besitzer des Teams kann das beheben: {{name}} aus dem Team entfernen und wieder hinzufügen.",
         "unnamed": "{{name}} kann frühere Nachrichten in einem Team nicht lesen. Ein Besitzer des Teams kann das beheben: {{name}} aus dem Team entfernen und wieder hinzufügen."
+      }
+    },
+    "sync": {
+      "title": "{{name}} mit einem anderen Computer synchronisieren",
+      "subtitle": "Fügt nur hinzu, was auf dem Zielcomputer fehlt. Vorhandene Inhalte bleiben unverändert.",
+      "appendOnlyNotice": "Nur hinzufügen: Vorhandene Sitzungen, Nachrichten, Dateien, Einstellungen und Einträge auf dem Zielcomputer werden niemals überschrieben oder gelöscht.",
+      "hosts": {
+        "label": "Zielcomputer",
+        "retry": "Erneut versuchen",
+        "loading": "Suche nach gekoppelten Computern…",
+        "empty": "Noch keine gekoppelten Computer. Kopple zuerst einen anderen Computer.",
+        "online": "Online",
+        "offline": "Offline"
+      },
+      "target": {
+        "label": "Ziel-Bot",
+        "offline": "Dieser Computer ist offline. Stelle die Verbindung her und kopple Orca, bevor du synchronisierst.",
+        "create": "Neuen Bot „{{name}}“ erstellen",
+        "createHint": "Wird erstellt, falls er fehlt.",
+        "sameIdHint": "Entspricht dem Quell-Bot anhand der ID.",
+        "existingHint": "Nur fehlende Inhalte werden diesem vorhandenen Bot hinzugefügt.",
+        "sameId": "Gleiche ID",
+        "createSummary": "Erstellt {{name}} ({{id}}) auf {{host}}",
+        "writeTo": "Schreibt nach {{host}} › {{name}} ({{id}})"
+      },
+      "scopes": {
+        "label": "Was synchronisieren",
+        "conversations": "Unterhaltungen",
+        "conversationsHint": "Sitzungen und Nachrichten. Fehlende Sitzungen werden erstellt, fehlende Nachrichten der Reihe nach angehängt.",
+        "botConfig": "Bot-Einstellungen und Erinnerungen",
+        "botConfigHint": "SOUL.md, MEMORY.md, memory-Dateien und Bot-Einstellungen. Fehlende Dateien und Schlüssel werden hinzugefügt; vorhandene übersprungen.",
+        "items": "Einträge",
+        "itemsHint": "Einträge und Aktivitätsdatensätze. Fehlende Einträge werden hinzugefügt; vorhandene übersprungen.",
+        "required": "Wähle mindestens eine Art von Inhalten zum Synchronisieren."
+      },
+      "actions": {
+        "cancel": "Abbrechen",
+        "preview": "Vorschau",
+        "previewing": "Wird geprüft…",
+        "back": "Zurück",
+        "sync": "Jetzt synchronisieren",
+        "syncing": "Synchronisiere…",
+        "done": "Fertig"
+      },
+      "preview": {
+        "title": "Synchronisierung prüfen",
+        "subtitle": "Bis du bestätigst, ändert sich nichts.",
+        "creating": "Auf dem Zielcomputer wird ein neuer Bot erstellt.",
+        "existing": "Der vorhandene Bot bleibt bestehen; nur fehlende Inhalte werden hinzugefügt.",
+        "summary": "{{added}} hinzuzufügen · {{skipped}} übersprungen",
+        "empty": "Alle ausgewählten Inhalte sind bereits auf dem Zielcomputer. Es wird nichts hinzugefügt.",
+        "addedColumn": "Neu",
+        "skippedColumn": "Übersprungen"
+      },
+      "result": {
+        "title": "Synchronisierung abgeschlossen",
+        "subtitle": "Nur fehlende Inhalte wurden {{name}} auf {{host}} hinzugefügt.",
+        "created": "{{name}} ({{id}}) wurde auf {{host}} erstellt.",
+        "noChanges": "Alles war bereits auf dem Zielcomputer. Es wurde nichts geändert."
+      },
+      "stats": {
+        "sessions": "Sitzungen",
+        "messages": "Nachrichten",
+        "files": "Dateien",
+        "config": "Einstellungsschlüssel",
+        "items": "Einträge"
+      },
+      "conflicts": {
+        "title": "Übersprungen, weil bereits vorhanden"
+      },
+      "errors": {
+        "targetOffline": "Der Zielcomputer ist offline oder nicht erreichbar. Prüfe Kopplung und Verbindung und versuche es erneut.",
+        "targetUnpaired": "Dieser Computer ist nicht mit diesem Computer gekoppelt. Kopple beide Orca-Computer und versuche es erneut.",
+        "targetBotMissing": "Der ausgewählte Bot existiert auf dem Zielcomputer nicht mehr. Wähle einen anderen Ziel-Bot oder erstelle einen neuen.",
+        "sourceBotMissing": "Dieser Bot existiert auf diesem Computer nicht mehr.",
+        "sourceBotNotLocal": "Nur Bots auf diesem Computer können synchronisiert werden.",
+        "tooLarge": "Dieser Bot ist zu groß für eine Synchronisierung. Wähle weniger Inhaltstypen und versuche es erneut.",
+        "unavailable": "Synchronisierung ist auf diesem Computer nicht verfügbar.",
+        "failed": "Die Synchronisierung konnte nicht abgeschlossen werden. {{message}}"
       }
     }
   },

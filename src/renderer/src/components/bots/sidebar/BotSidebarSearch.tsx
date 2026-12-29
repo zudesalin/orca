@@ -102,7 +102,7 @@ export function BotSidebarSearchHost({
   children: React.ReactNode
 }): React.JSX.Element {
   const { open, showingResults, setHasQuery, regionRef, select, supersede, cancel } = search
-  const { menuActions, shareDialog } = useBotSearchMenuActions(panel)
+  const { menuActions, shareDialog, syncDialog } = useBotSearchMenuActions(panel)
   // Cmd+K leaves the list alone while it is hidden behind results.
   useEffect(() => {
     setBotSidebarSearchHasQuery(showingResults)
@@ -168,6 +168,7 @@ export function BotSidebarSearchHost({
         {children}
       </div>
       {shareDialog}
+      {syncDialog}
     </div>
   )
 }
