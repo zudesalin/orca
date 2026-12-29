@@ -419,6 +419,8 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'automation.update': { phone: 'execution-host', teammate: 'refused' },
   'backupRestore.export': { phone: 'refused', teammate: 'refused' },
   'backupRestore.inspect': { phone: 'refused', teammate: 'refused' },
+  'backupRestore.missingPaths': { phone: 'refused', teammate: 'refused' },
+  'backupRestore.relocatePath': { phone: 'refused', teammate: 'refused' },
   'backupRestore.restore': { phone: 'refused', teammate: 'refused' },
   'backupRestore.status': { phone: 'refused', teammate: 'refused' },
   'bitbucket.connect': { phone: 'refused', teammate: 'refused' },

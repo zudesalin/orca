@@ -1,9 +1,12 @@
 import { defineMethod } from '../../core'
 import {
+  BackupRelocatePathParamsSchema,
   BackupRestorePathParamsSchema,
   BackupRestoreRestoreParamsSchema,
   type BackupExportResult,
   type BackupInspectResult,
+  type BackupMissingPathsResult,
+  type BackupRelocatePathResult,
   type BackupRestorePrepareResult,
   type BackupRestoreStatus
 } from '../../../../../shared/backup-restore/backup-restore-contract'
@@ -15,6 +18,10 @@ import {
   ensureBackupExtension
 } from '../../../../backup-restore/backup-restore-dialogs'
 import { getBackupRestoreStatus } from '../../../../backup-restore/backup-restore-state'
+import {
+  detectMissingLocalPaths,
+  relocateBackupMissingPath
+} from '../../../../backup-restore/backup-restore-path-relocation'
 import {
   exportBackup,
   inspectBackupArchive,
@@ -77,5 +84,24 @@ export const BACKUP_RESTORE_METHODS = [
       const environment = backupEnvironment()
       return prepareBackupRestore({ ...environment, backupPath: params.backupPath })
     }
+  }),
+  defineMethod({
+    name: 'backupRestore.missingPaths',
+    callers: { phone: 'refused', teammate: 'refused' },
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (): Promise<BackupMissingPathsResult> => ({
+      entries: detectMissingLocalPaths({ userDataPath: getProfileUserDataPath() })
+    })
+  }),
+  defineMethod({
+    name: 'backupRestore.relocatePath',
+    callers: { phone: 'refused', teammate: 'refused' },
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BackupRelocatePathParamsSchema,
+    handler: async (params, context): Promise<BackupRelocatePathResult> =>
+      relocateBackupMissingPath(context.runtime, params)
   })
 ]

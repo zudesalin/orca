@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
@@ -6,6 +6,8 @@ import {
   getOrcaProfileStateDatabaseFile
 } from '../../shared/orca-profiles/profile-state-storage-paths'
 import SyncDatabase from '../sqlite/sync-database'
+import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
+import { importProfileStateJson } from '../persistence/profile-state/documents/profile-state-documents'
 import type { BackupRestoreEnvironment } from './backup-restore-paths'
 import { hashProfileStatePayload } from './backup-sqlite'
 export const FIXED_NOW = Date.UTC(2026, 11, 23, 10, 30, 0)
@@ -87,29 +89,18 @@ export function writeProfileStateDatabase(
 ): string {
   const path = getOrcaProfileStateDatabaseFile(profileId, userDataPath)
   mkdirSync(dirname(path), { recursive: true })
-  const db = new SyncDatabase(path)
+  const legacyPath = getOrcaProfileDataFile(profileId, userDataPath)
+  const acceptedLegacyJsonHash = existsSync(legacyPath)
+    ? hashProfileStatePayload(readFileSync(legacyPath, 'utf-8'))
+    : undefined
+  const opened = openWritableProfileStateDatabase(path, profileId)
   try {
-    db.exec(`CREATE TABLE profile_state_meta (
-      key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL
-    );
-    CREATE TABLE profile_state_documents (
-      domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,
-      domain_version INTEGER NOT NULL, revision INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL, content_hash TEXT NOT NULL
-    );`)
-    db.prepare('INSERT INTO profile_state_meta (key, value) VALUES (?, ?)').run(
-      'profile_id',
-      profileId
-    )
-    db.prepare('INSERT INTO profile_state_meta (key, value) VALUES (?, ?)').run('revision', '1')
-    for (const [domain, value] of Object.entries(documents)) {
-      const payload = JSON.stringify(value)
-      db.prepare(
-        'INSERT INTO profile_state_documents (domain, payload, domain_version, revision, updated_at, content_hash) VALUES (?, ?, ?, ?, ?, ?)'
-      ).run(domain, payload, 1, 1, FIXED_NOW, hashProfileStatePayload(payload))
-    }
+    importProfileStateJson(opened.db, JSON.stringify(documents), {
+      now: () => FIXED_NOW,
+      ...(acceptedLegacyJsonHash ? { acceptedLegacyJsonHash } : {})
+    })
   } finally {
-    db.close()
+    opened.db.close()
   }
   return path
 }
@@ -158,6 +149,7 @@ export function populateSource(source: ReturnType<typeof createEnv>): { writer: 
     worktreeMeta: [{ id: 'w1', path: '/home/alice/projects/app' }],
     settings: {
       theme: 'dark',
+      fontSize: 14,
       opencodeSessionCookie: 'db-cookie',
       httpProxyUrl: 'http://user:pass@proxy.test:8080',
       opencodeGoApiKey: 'db-go-secret'

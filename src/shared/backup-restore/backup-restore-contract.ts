@@ -297,3 +297,41 @@ export const BackupRestoreRestoreParamsSchema = lazyZodSchema(() =>
     confirm: z.literal(true)
   })
 )
+
+export const BACKUP_MISSING_PATH_KINDS = ['folderWorkspace', 'projectHostSetup'] as const
+export type BackupMissingPathKind = (typeof BACKUP_MISSING_PATH_KINDS)[number]
+
+export type BackupMissingPathEntry = {
+  kind: BackupMissingPathKind
+  id: string
+  hostId?: string
+  name: string
+  path: string
+  targetKind?: 'git' | 'folder'
+}
+
+export type BackupMissingPathsResult = {
+  entries: BackupMissingPathEntry[]
+}
+
+export type BackupRelocatePathParams = {
+  kind: BackupMissingPathKind
+  id: string
+  hostId?: string
+  path: string
+}
+
+export type BackupRelocatePathResult = {
+  kind: BackupMissingPathKind
+  id: string
+  path: string
+}
+
+export const BackupRelocatePathParamsSchema = lazyZodSchema(() =>
+  z.object({
+    kind: z.enum(BACKUP_MISSING_PATH_KINDS),
+    id: z.string().trim().min(1).max(200),
+    hostId: z.string().trim().min(1).max(200).optional(),
+    path: z.string().trim().min(1).max(4096)
+  })
+)
