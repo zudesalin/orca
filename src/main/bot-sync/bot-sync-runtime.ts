@@ -75,11 +75,16 @@ function profileDirectoryOf(store: RuntimeStore | null): string {
   return store?.getProfileStorageDirectory?.() ?? getProfileUserDataPath()
 }
 
-function pathsFor(store: RuntimeStore | null): BotSyncPaths {
+/** Journals, items, and the host identity live in the shared userData root, above per-profile folders. */
+function userDataDirectoryOf(): string {
+  return getProfileUserDataPath()
+}
+
+function pathsFor(): BotSyncPaths {
   return {
     botsRoot: () => botsRootFolder(),
-    agentSessionDbFile: () => join(profileDirectoryOf(store), 'agent-session-domain.db'),
-    botItemsFile: () => botItemsStoreFile(profileDirectoryOf(store))
+    agentSessionDbFile: () => join(userDataDirectoryOf(), 'agent-session-domain.db'),
+    botItemsFile: () => botItemsStoreFile(userDataDirectoryOf())
   }
 }
 
@@ -90,13 +95,17 @@ function runtimeStore(runtime: object): RuntimeStore | null {
 
 export function runtimeBotSyncTargetDeps(runtime: object): BotSyncTargetDeps {
   const store = runtimeStore(runtime)
-  const paths: BotSyncTargetPaths = pathsFor(store)
+  const paths: BotSyncTargetPaths = pathsFor()
   return { store, paths }
 }
 
 export function runtimeBotSyncProjectDeps(runtime: object): BotSyncTargetProjectDeps {
   const store = runtimeStore(runtime)
-  return { store, profileDirectory: () => profileDirectoryOf(store) }
+  return {
+    store,
+    profileDirectory: () => profileDirectoryOf(store),
+    userDataDirectory: () => userDataDirectoryOf()
+  }
 }
 
 export function runtimeBotSyncSourcePaths(runtime: object): {
@@ -104,7 +113,7 @@ export function runtimeBotSyncSourcePaths(runtime: object): {
   paths: BotSyncPaths
 } {
   const store = runtimeStore(runtime)
-  return { store, paths: pathsFor(store) }
+  return { store, paths: pathsFor() }
 }
 
 async function runTargetCall<T>(call: () => Promise<T>): Promise<T> {
@@ -211,14 +220,14 @@ export async function listBotSyncHostsFromRuntime(runtime: object): Promise<BotS
   return { hosts }
 }
 
-function sourceKeyFor(store: RuntimeStore | null): string {
-  return knownHostInstallationId(profileDirectoryOf(store)) ?? 'default'
+function sourceKeyFor(): string {
+  return knownHostInstallationId(userDataDirectoryOf()) ?? 'default'
 }
 
 export async function getBotSyncTargetInfoFromEnv(
   env: BotSyncSourceEnv,
   environmentId: string,
-  sourceKey = sourceKeyFor(env.store)
+  sourceKey = sourceKeyFor()
 ): Promise<BotSyncTargetInfoResult> {
   const servers = await env.orchestration
     .listOrchestrationWorkerServers()
@@ -250,7 +259,7 @@ export function getBotSyncTargetInfo(
   return getBotSyncTargetInfoFromEnv(
     runtimeBotSyncSourceEnv(runtime),
     environmentId,
-    sourceKeyFor(runtimeStore(runtime))
+    sourceKeyFor()
   )
 }
 
@@ -272,7 +281,7 @@ export async function pushBotSyncFromEnv(
   const sourceBot = env.store?.getBots?.().find((bot) => bot.id === request.sourceBotId) ?? null
   let pkg = await buildBotSyncPackage({ store: env.store, paths: env.paths }, request)
   const requestId = randomUUID()
-  const sourceKey = sourceKeyFor(env.store)
+  const sourceKey = sourceKeyFor()
   const projectStats = emptyBotSyncStats()
   const projectConflicts: string[] = []
   let projectRoot: string | undefined

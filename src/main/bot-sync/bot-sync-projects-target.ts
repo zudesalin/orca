@@ -270,7 +270,9 @@ export async function beginBotSyncProjects(
           : {})
       })
       if (store.updateFolderWorkspace) {
-        installationId ??= await targetInstallationId(deps.profileDirectory())
+        installationId ??= await targetInstallationId(
+          deps.userDataDirectory?.() ?? deps.profileDirectory()
+        )
         store.updateFolderWorkspace(created.id, {
           botOwner: {
             installationId,

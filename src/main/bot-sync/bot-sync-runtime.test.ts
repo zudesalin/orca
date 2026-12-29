@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it } from 'vitest'
+﻿import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -16,9 +16,15 @@ import {
   listBotSyncHostsFromRuntime,
   pushBotSync,
   pushBotSyncFromEnv,
+  runtimeBotSyncSourceEnv,
   runtimeBotSyncTargetDeps
 } from './bot-sync-runtime'
 import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
+
+const appPaths = vi.hoisted(() => ({ userData: '' }))
+vi.mock('../orca-profiles/profile-storage-paths', () => ({
+  getProfileUserDataPath: () => appPaths.userData
+}))
 
 const tempDirs: string[] = []
 
@@ -273,6 +279,7 @@ describe('botSync wire protocol', () => {
     const sourceRuntime = {
       parts: { host: { store: sourceStore.store }, orchestration }
     }
+    appPaths.userData = sourceDir
     const newBotId = '11111111-2222-4333-8444-555555555555'
     const request = BotSyncRequestParams.parse({
       sourceBotId: 'source-bot',
@@ -340,6 +347,158 @@ describe('botSync wire protocol', () => {
         true
       )
     ).rejects.toMatchObject({ code: 'target_bot_missing' })
+  })
+
+  it('finds sessions beside the profile folder in the shared userData root and appends new messages', async () => {
+    const root = makeRoot()
+    const sourceUserData = join(root, 'source')
+    const targetUserData = join(root, 'target')
+    const sourceProfile = join(sourceUserData, 'profiles', 'local-default')
+    const targetProfile = join(targetUserData, 'profiles', 'local-default')
+    mkdirSync(join(sourceUserData, 'bots', 'celue'), { recursive: true })
+    mkdirSync(join(targetUserData, 'bots', 'other'), { recursive: true })
+    const sourceStore = createTestSyncStore(sourceProfile)
+    const targetStore = createTestSyncStore(targetProfile)
+    sourceStore.store.saveBot(
+      makeTestBot({
+        id: 'source-bot',
+        name: 'celue',
+        folder: 'celue',
+        folderWorkspaceId: 'fw-src'
+      })
+    )
+    targetStore.store.saveBot(
+      makeTestBot({
+        id: 'other-bot',
+        name: 'Other',
+        folder: 'other',
+        folderWorkspaceId: 'fw-other'
+      })
+    )
+    const sourceDb = join(sourceUserData, 'agent-session-domain.db')
+    seedSession(sourceDb, {
+      sessionId: 's1',
+      workspaceId: folderWorkspaceKey('fw-src'),
+      itemIds: ['m1', 'm2']
+    })
+    appPaths.userData = sourceUserData
+    const targetDeps: BotSyncTargetDeps = {
+      store: targetStore.store,
+      paths: {
+        botsRoot: () => join(targetUserData, 'bots'),
+        agentSessionDbFile: () => join(targetUserData, 'agent-session-domain.db'),
+        botItemsFile: () => join(targetUserData, 'bot-items.sqlite')
+      }
+    }
+    const orchestration = {
+      listOrchestrationWorkerServers: async () => [{ environmentId: 'env-b', name: 'Other PC' }],
+      callOrchestrationWorkerServer: async (
+        _selector: string,
+        method: string,
+        params: unknown
+      ): Promise<unknown> => {
+        expect(method).toBe(BOT_SYNC_PUSH_METHOD)
+        const parsed = BotSyncPushParams.parse(JSON.parse(JSON.stringify(params)))
+        return JSON.parse(JSON.stringify(await applyBotSyncPackage(targetDeps, parsed)))
+      }
+    }
+    const sourceRuntime = { parts: { host: { store: sourceStore.store }, orchestration } }
+    const env = runtimeBotSyncSourceEnv(sourceRuntime)
+    expect(env.paths.agentSessionDbFile()).toBe(sourceDb)
+
+    appPaths.userData = targetUserData
+    expect(
+      runtimeBotSyncTargetDeps({
+        parts: { host: { store: targetStore.store } }
+      }).paths.agentSessionDbFile()
+    ).toBe(join(targetUserData, 'agent-session-domain.db'))
+    appPaths.userData = sourceUserData
+
+    const newBotId = '22222222-3333-4444-8555-666666666666'
+    const request = BotSyncRequestParams.parse({
+      sourceBotId: 'source-bot',
+      environmentId: 'env-b',
+      targetBotId: newBotId,
+      createIfMissing: true,
+      scopes: { conversations: true, botConfig: true, items: false, projects: false }
+    })
+
+    const preview = await pushBotSyncFromEnv(env, request, true)
+    expect(preview.stats.sessions).toEqual({ added: 1, skipped: 0 })
+    expect(preview.stats.messages).toEqual({ added: 2, skipped: 0 })
+
+    const pushed = await pushBotSyncFromEnv(env, request, false)
+    expect(pushed.stats.sessions).toEqual({ added: 1, skipped: 0 })
+    expect(pushed.stats.messages).toEqual({ added: 2, skipped: 0 })
+
+    const created = targetStore.store.getBots().find((bot) => bot.id === newBotId)
+    expect(created).toBeTruthy()
+    const targetDbFile = join(targetUserData, 'agent-session-domain.db')
+    const targetEpoch = 'epoch-a'
+    {
+      const { db } = openJournalDomainDatabase(targetDbFile)
+      try {
+        expect(db.prepare('SELECT session_id FROM agent_session_records').all()).toEqual([
+          { session_id: 's1' }
+        ])
+        expect(
+          db.prepare('SELECT workspace_id FROM journal_chat_state WHERE session_id = ?').get('s1')
+        ).toEqual({ workspace_id: folderWorkspaceKey(created!.folderWorkspaceId) })
+        expect(
+          db
+            .prepare('SELECT item_id FROM journal_items WHERE session_id = ? ORDER BY sequence')
+            .all('s1')
+        ).toEqual([{ item_id: 'm1' }, { item_id: 'm2' }])
+      } finally {
+        db.close()
+      }
+    }
+
+    {
+      const { db } = openJournalDomainDatabase(sourceDb)
+      try {
+        db.prepare(
+          `INSERT INTO journal_items
+             (session_id, epoch, item_id, ordinal, revision, sequence, sequence_index, owner_fence,
+              kind, message_role, hidden, root, payload_json)
+           VALUES ('s1', ?, 'm3', 3, 1, 3, 0, 1, 'message', 'user', 0, 1, ?)`
+        ).run(
+          targetEpoch,
+          JSON.stringify({
+            itemId: 'm3',
+            sequence: 3,
+            body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'm3' }] }
+          })
+        )
+      } finally {
+        db.close()
+      }
+    }
+
+    const appendedPreview = await pushBotSyncFromEnv(env, request, true)
+    expect(appendedPreview.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(appendedPreview.stats.messages).toEqual({ added: 1, skipped: 2 })
+
+    const appended = await pushBotSyncFromEnv(env, request, false)
+    expect(appended.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(appended.stats.messages).toEqual({ added: 1, skipped: 2 })
+    {
+      const { db } = openJournalDomainDatabase(targetDbFile)
+      try {
+        expect(
+          db
+            .prepare('SELECT item_id FROM journal_items WHERE session_id = ? ORDER BY sequence')
+            .all('s1')
+        ).toEqual([{ item_id: 'm1' }, { item_id: 'm2' }, { item_id: 'm3' }])
+      } finally {
+        db.close()
+      }
+    }
+
+    const replay = await pushBotSyncFromEnv(env, request, false)
+    expect(replay.target.created).toBe(false)
+    expect(replay.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(replay.stats.messages).toEqual({ added: 0, skipped: 3 })
   })
 
   it('reports unpaired hosts and offline targets with clear errors', async () => {
