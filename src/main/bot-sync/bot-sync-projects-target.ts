@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path'
 import {
   BOT_SYNC_MAX_CONFLICTS,
   BOT_SYNC_PROJECT_CHUNK_BYTES,
-  type BotSyncProjectBeginParams,
+  BotSyncProjectBeginParams,
+  type BotSyncProjectBeginChunkParams,
+  type BotSyncProjectBeginChunkResult,
   type BotSyncProjectBeginResult,
   type BotSyncProjectChunkParams,
   type BotSyncProjectChunkResult,
@@ -18,6 +20,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-h
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { Repo } from '../../shared/repository/repo-types'
 import { BotSyncError } from './bot-sync-error'
+import { receiveBotSyncJsonChunk } from './bot-sync-chunked-json'
 import {
   addConflict,
   buildRepo,
@@ -317,6 +320,23 @@ export async function beginBotSyncProjects(
     stats,
     conflicts: conflicts.slice(0, BOT_SYNC_MAX_CONFLICTS)
   }
+}
+
+export async function receiveBotSyncProjectBeginChunk(
+  deps: BotSyncTargetProjectDeps,
+  params: BotSyncProjectBeginChunkParams
+): Promise<BotSyncProjectBeginChunkResult> {
+  return receiveBotSyncJsonChunk({
+    kind: 'project-begin',
+    params,
+    apply: (payload) => {
+      const parsed = BotSyncProjectBeginParams.safeParse(payload)
+      if (!parsed.success) {
+        throw new BotSyncError('bot_sync_failed', 'The project sync data was not valid.')
+      }
+      return beginBotSyncProjects(deps, parsed.data)
+    }
+  })
 }
 
 export async function checkBotSyncProjectFiles(

@@ -5,11 +5,17 @@ import { dirname, join } from 'node:path'
 import { openJournalDomainDatabase } from '../native-chat/agent-session-journal/database/journal-domain-database'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
+  BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX,
+  BOT_SYNC_PAYLOAD_CHUNK_BYTES,
+  BOT_SYNC_PUSH_CHUNK_METHOD,
   BOT_SYNC_PUSH_METHOD,
+  BotSyncPushChunkParams,
   BotSyncPushParams,
   BotSyncRequestParams,
   type BotSyncPushResult
 } from '../../shared/computer-sync/bot-sync-protocol'
+import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
+import { REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES } from '../../shared/remote-runtime/remote-runtime-memory-limits'
 import { createTestSyncStore, makeTestBot } from '../computer-sync/computer-sync-test-fixture'
 import type { BotSyncSourceEnv } from './bot-sync-runtime'
 import {
@@ -19,7 +25,11 @@ import {
   runtimeBotSyncSourceEnv,
   runtimeBotSyncTargetDeps
 } from './bot-sync-runtime'
-import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
+import {
+  applyBotSyncPackage,
+  receiveBotSyncPushChunk,
+  type BotSyncTargetDeps
+} from './bot-sync-target'
 
 const appPaths = vi.hoisted(() => ({ userData: '' }))
 vi.mock('../orca-profiles/profile-storage-paths', () => ({
@@ -42,7 +52,7 @@ afterEach(() => {
 
 function seedSession(
   dbFile: string,
-  options: { sessionId: string; workspaceId: string; itemIds: string[] }
+  options: { sessionId: string; workspaceId: string; itemIds: string[]; itemText?: string }
 ): void {
   mkdirSync(dirname(dbFile), { recursive: true })
   const { db } = openJournalDomainDatabase(dbFile)
@@ -90,7 +100,11 @@ function seedSession(
         JSON.stringify({
           itemId,
           sequence: index + 1,
-          body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: itemId }] }
+          body: {
+            kind: 'message',
+            role: 'user',
+            blocks: [{ type: 'text', text: options.itemText ?? itemId }]
+          }
         })
       )
     })
@@ -111,6 +125,21 @@ function makeEnv() {
     makeTestBot({ id: 'bot-1', name: 'Alice', folder: 'alice', folderWorkspaceId: 'fw-a' })
   )
   return { root, sourceDir, targetDir, sourceStore, targetStore }
+}
+
+type RecordedPushChunk = { params: BotSyncPushChunkParams; raw: string }
+
+function expectChunksBelowLimit(chunks: readonly RecordedPushChunk[]): void {
+  expect(chunks.length).toBeGreaterThan(1)
+  chunks.forEach((chunk, index) => {
+    const bytes = Buffer.byteLength(chunk.raw, 'utf8')
+    expect(bytes).toBeLessThanOrEqual(PAIRED_REQUEST_PARAMS_MAX_BYTES)
+    expect(bytes).toBeLessThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
+    expect(chunk.params.chunkIndex).toBe(index)
+    expect(chunk.params.offset).toBe(index * BOT_SYNC_PAYLOAD_CHUNK_BYTES)
+    expect(chunk.params.data.length).toBeLessThanOrEqual(BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX)
+    expect(chunk.params.final).toBe(index === chunks.length - 1)
+  })
 }
 
 describe('botSync wire protocol', () => {
@@ -578,5 +607,221 @@ describe('botSync wire protocol', () => {
         true
       )
     ).rejects.toMatchObject({ code: 'target_bot_missing' })
+  })
+
+  it('streams oversized bot payloads and previews in chunks and stays append-only', async () => {
+    const root = makeRoot()
+    const sourceDir = join(root, 'source')
+    const targetDir = join(root, 'target')
+    mkdirSync(join(sourceDir, 'bots', 'alice'), { recursive: true })
+    mkdirSync(join(targetDir, 'bots', 'bob'), { recursive: true })
+    const sourceStore = createTestSyncStore(sourceDir)
+    const targetStore = createTestSyncStore(targetDir)
+    sourceStore.store.saveBot(
+      makeTestBot({ id: 'bot-1', name: 'Alice', folder: 'alice', folderWorkspaceId: 'fw-a' })
+    )
+    targetStore.store.saveBot(
+      makeTestBot({ id: 'bot-2', name: 'Bob', folder: 'bob', folderWorkspaceId: 'fw-b' })
+    )
+    writeFileSync(join(sourceDir, 'bots', 'alice', 'SOUL.md'), 'alice soul')
+    const longText = 'x'.repeat(30_000)
+    const itemIds = Array.from({ length: 40 }, (_, index) => `m${index + 1}`)
+    seedSession(join(sourceDir, 'agent-session-domain.db'), {
+      sessionId: 's1',
+      workspaceId: folderWorkspaceKey('fw-a'),
+      itemIds,
+      itemText: longText
+    })
+    const targetDeps: BotSyncTargetDeps = {
+      store: targetStore.store,
+      paths: {
+        botsRoot: () => join(targetDir, 'bots'),
+        agentSessionDbFile: () => join(targetDir, 'agent-session-domain.db'),
+        botItemsFile: () => join(targetDir, 'bot-items.sqlite')
+      }
+    }
+    const chunks: RecordedPushChunk[] = []
+    const env = {
+      store: sourceStore.store,
+      paths: {
+        botsRoot: () => join(sourceDir, 'bots'),
+        agentSessionDbFile: () => join(sourceDir, 'agent-session-domain.db'),
+        botItemsFile: () => join(sourceDir, 'bot-items.sqlite')
+      },
+      orchestration: {
+        listOrchestrationWorkerServers: async () => [{ environmentId: 'env-b', name: 'Other Mac' }],
+        callOrchestrationWorkerServer: async (
+          _selector: string,
+          method: string,
+          params: unknown
+        ): Promise<unknown> => {
+          if (method === BOT_SYNC_PUSH_CHUNK_METHOD) {
+            const raw = JSON.stringify(params)
+            const parsed = BotSyncPushChunkParams.parse(JSON.parse(raw))
+            chunks.push({ params: parsed, raw })
+            return JSON.parse(JSON.stringify(await receiveBotSyncPushChunk(targetDeps, parsed)))
+          }
+          throw new Error(`Unexpected method ${method}`)
+        }
+      }
+    } satisfies BotSyncSourceEnv
+    const request = BotSyncRequestParams.parse({
+      sourceBotId: 'bot-1',
+      environmentId: 'env-b',
+      targetBotId: 'bot-2',
+      createIfMissing: false,
+      scopes: { conversations: true, botConfig: true, items: false, projects: false }
+    })
+    const targetDb = join(targetDir, 'agent-session-domain.db')
+
+    const preview = await pushBotSyncFromEnv(env, request, true)
+    expect(preview.dryRun).toBe(true)
+    expect(preview.stats.sessions).toEqual({ added: 1, skipped: 0 })
+    expect(preview.stats.messages).toEqual({ added: 40, skipped: 0 })
+    expectChunksBelowLimit(chunks)
+    expect(chunks[0]!.params.totalBytes).toBeGreaterThan(
+      REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES
+    )
+    expect(existsSync(targetDb)).toBe(false)
+    const previewChunkCount = chunks.length
+
+    chunks.length = 0
+    const pushed = await pushBotSyncFromEnv(env, request, false)
+    expect(pushed.dryRun).toBe(false)
+    expect(pushed.target).toEqual(preview.target)
+    expect(pushed.stats.sessions).toEqual(preview.stats.sessions)
+    expect(pushed.stats.messages).toEqual(preview.stats.messages)
+    expectChunksBelowLimit(chunks)
+    expect(chunks.length).toBe(previewChunkCount)
+
+    const { db } = openJournalDomainDatabase(targetDb)
+    try {
+      expect(
+        db.prepare('SELECT COUNT(*) AS count FROM journal_items WHERE session_id = ?').get('s1')
+      ).toEqual({ count: 40 })
+      const row = db
+        .prepare('SELECT payload_json FROM journal_items WHERE session_id = ? LIMIT 1')
+        .get('s1')
+      const payloadJson =
+        row && typeof row === 'object' && 'payload_json' in row ? String(row.payload_json) : ''
+      expect(JSON.parse(payloadJson).body.blocks[0].text).toBe(longText)
+    } finally {
+      db.close()
+    }
+
+    chunks.length = 0
+    const replayPreview = await pushBotSyncFromEnv(env, request, true)
+    expect(replayPreview.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(replayPreview.stats.messages).toEqual({ added: 0, skipped: 40 })
+    expect(replayPreview.conflicts).toContain('session:s1 (kept existing)')
+    expectChunksBelowLimit(chunks)
+
+    chunks.length = 0
+    const replay = await pushBotSyncFromEnv(env, request, false)
+    expect(replay.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(replay.stats.messages).toEqual({ added: 0, skipped: 40 })
+    expect(replay.conflicts).toContain('session:s1 (kept existing)')
+    expectChunksBelowLimit(chunks)
+    const { db: replayDb } = openJournalDomainDatabase(targetDb)
+    try {
+      expect(
+        replayDb
+          .prepare('SELECT COUNT(*) AS count FROM journal_items WHERE session_id = ?')
+          .get('s1')
+      ).toEqual({ count: 40 })
+    } finally {
+      replayDb.close()
+    }
+  })
+
+  it('retries transient chunk failures and reuses the final result without applying twice', async () => {
+    const root = makeRoot()
+    const sourceDir = join(root, 'source')
+    const targetDir = join(root, 'target')
+    mkdirSync(join(sourceDir, 'bots', 'alice'), { recursive: true })
+    mkdirSync(join(targetDir, 'bots', 'bob'), { recursive: true })
+    const sourceStore = createTestSyncStore(sourceDir)
+    const targetStore = createTestSyncStore(targetDir)
+    sourceStore.store.saveBot(
+      makeTestBot({ id: 'bot-1', name: 'Alice', folder: 'alice', folderWorkspaceId: 'fw-a' })
+    )
+    targetStore.store.saveBot(
+      makeTestBot({ id: 'bot-2', name: 'Bob', folder: 'bob', folderWorkspaceId: 'fw-b' })
+    )
+    const itemIds = Array.from({ length: 30 }, (_, index) => `m${index + 1}`)
+    seedSession(join(sourceDir, 'agent-session-domain.db'), {
+      sessionId: 's1',
+      workspaceId: folderWorkspaceKey('fw-a'),
+      itemIds,
+      itemText: 'y'.repeat(30_000)
+    })
+    const targetDeps: BotSyncTargetDeps = {
+      store: targetStore.store,
+      paths: {
+        botsRoot: () => join(targetDir, 'bots'),
+        agentSessionDbFile: () => join(targetDir, 'agent-session-domain.db'),
+        botItemsFile: () => join(targetDir, 'bot-items.sqlite')
+      }
+    }
+    const chunks: BotSyncPushChunkParams[] = []
+    let chunkOneFailures = 0
+    let finalResponseDropped = false
+    const env = {
+      store: sourceStore.store,
+      paths: {
+        botsRoot: () => join(sourceDir, 'bots'),
+        agentSessionDbFile: () => join(sourceDir, 'agent-session-domain.db'),
+        botItemsFile: () => join(sourceDir, 'bot-items.sqlite')
+      },
+      orchestration: {
+        listOrchestrationWorkerServers: async () => [{ environmentId: 'env-b', name: 'Other Mac' }],
+        callOrchestrationWorkerServer: async (
+          _selector: string,
+          method: string,
+          params: unknown
+        ): Promise<unknown> => {
+          if (method !== BOT_SYNC_PUSH_CHUNK_METHOD) {
+            throw new Error(`Unexpected method ${method}`)
+          }
+          const parsed = BotSyncPushChunkParams.parse(JSON.parse(JSON.stringify(params)))
+          chunks.push(parsed)
+          if (parsed.chunkIndex === 1 && chunkOneFailures === 0) {
+            chunkOneFailures += 1
+            throw Object.assign(new Error('connect ECONNRESET'), { code: 'offline' })
+          }
+          const result = await receiveBotSyncPushChunk(targetDeps, parsed)
+          if (parsed.final && !finalResponseDropped) {
+            finalResponseDropped = true
+            throw Object.assign(new Error('connect ECONNRESET'), { code: 'offline' })
+          }
+          return JSON.parse(JSON.stringify(result))
+        }
+      }
+    } satisfies BotSyncSourceEnv
+    const request = BotSyncRequestParams.parse({
+      sourceBotId: 'bot-1',
+      environmentId: 'env-b',
+      targetBotId: 'bot-2',
+      createIfMissing: false,
+      scopes: { conversations: true, botConfig: false, items: false, projects: false }
+    })
+
+    const pushed = await pushBotSyncFromEnv(env, request, false)
+    expect(pushed.stats.sessions).toEqual({ added: 1, skipped: 0 })
+    expect(pushed.stats.messages).toEqual({ added: 30, skipped: 0 })
+    const totalBytes = chunks[0]!.totalBytes
+    const expectedChunks = Math.ceil(totalBytes / BOT_SYNC_PAYLOAD_CHUNK_BYTES)
+    expect(totalBytes).toBeGreaterThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
+    expect(chunks).toHaveLength(expectedChunks + 2)
+    expect(chunks.filter((chunk) => chunk.chunkIndex === 1)).toHaveLength(2)
+    expect(chunks.filter((chunk) => chunk.final)).toHaveLength(2)
+    const { db } = openJournalDomainDatabase(join(targetDir, 'agent-session-domain.db'))
+    try {
+      expect(
+        db.prepare('SELECT COUNT(*) AS count FROM journal_items WHERE session_id = ?').get('s1')
+      ).toEqual({ count: 30 })
+    } finally {
+      db.close()
+    }
   })
 })

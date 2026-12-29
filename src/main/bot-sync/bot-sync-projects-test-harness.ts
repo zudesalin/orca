@@ -1,14 +1,18 @@
 import { join } from 'node:path'
 import {
+  BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_METHOD,
   BOT_SYNC_PROJECT_CHUNK_METHOD,
   BOT_SYNC_PROJECT_FILES_METHOD,
   BOT_SYNC_PROTOCOL_VERSION,
+  BOT_SYNC_PUSH_CHUNK_METHOD,
   BOT_SYNC_PUSH_METHOD,
   BOT_SYNC_TARGET_INFO_METHOD,
+  BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
   BotSyncProjectFilesParams,
+  BotSyncPushChunkParams,
   BotSyncPushParams,
   BotSyncRequestParams,
   BotSyncTargetInfoParams,
@@ -17,13 +21,18 @@ import {
 import type { TestSyncStore } from '../computer-sync/computer-sync-test-fixture'
 import {
   applyRuntimeBotSyncProjectBegin,
+  applyRuntimeBotSyncProjectBeginChunk,
   applyRuntimeBotSyncProjectChunk,
   applyRuntimeBotSyncProjectFiles,
   applyRuntimeBotSyncTargetInfo,
   pushBotSyncFromEnv,
   type BotSyncSourceEnv
 } from './bot-sync-runtime'
-import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
+import {
+  applyBotSyncPackage,
+  receiveBotSyncPushChunk,
+  type BotSyncTargetDeps
+} from './bot-sync-target'
 
 export type WireCall = { selector: string; method: string; params: unknown }
 
@@ -64,10 +73,17 @@ export function wireProjectSync(
       let result: unknown
       if (method === BOT_SYNC_PUSH_METHOD) {
         result = await applyBotSyncPackage(targetDeps, BotSyncPushParams.parse(params))
+      } else if (method === BOT_SYNC_PUSH_CHUNK_METHOD) {
+        result = await receiveBotSyncPushChunk(targetDeps, BotSyncPushChunkParams.parse(params))
       } else if (method === BOT_SYNC_PROJECT_BEGIN_METHOD) {
         result = await applyRuntimeBotSyncProjectBegin(
           targetRuntime,
           BotSyncProjectBeginParams.parse(params)
+        )
+      } else if (method === BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD) {
+        result = await applyRuntimeBotSyncProjectBeginChunk(
+          targetRuntime,
+          BotSyncProjectBeginChunkParams.parse(params)
         )
       } else if (method === BOT_SYNC_PROJECT_FILES_METHOD) {
         result = await applyRuntimeBotSyncProjectFiles(

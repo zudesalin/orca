@@ -5,6 +5,9 @@ import { dirname, join } from 'node:path'
 import { openJournalDomainDatabase } from '../native-chat/agent-session-journal/database/journal-domain-database'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
+  BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX,
+  BOT_SYNC_PAYLOAD_CHUNK_BYTES,
+  BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_METHOD,
   BOT_SYNC_PROJECT_CHUNK_BASE64_MAX,
   BOT_SYNC_PROJECT_CHUNK_BYTES,
@@ -12,10 +15,14 @@ import {
   BOT_SYNC_PROJECT_FILES_METHOD,
   BOT_SYNC_PROTOCOL_VERSION,
   BOT_SYNC_PUSH_METHOD,
+  BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
-  BotSyncProjectFilesParams
+  BotSyncProjectFilesParams,
+  emptyBotSyncStats
 } from '../../shared/computer-sync/bot-sync-protocol'
+import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
+import { REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES } from '../../shared/remote-runtime/remote-runtime-memory-limits'
 import {
   createTestSyncStore,
   makeTestBot,
@@ -28,7 +35,9 @@ import {
   getBotSyncTargetInfoFromEnv,
   pushBotSyncFromEnv
 } from './bot-sync-runtime'
-import { collectBotSyncProjects } from './bot-sync-projects'
+import { collectBotSyncProjects, type BotSyncSourceProjectFile } from './bot-sync-projects'
+import { syncProjectFiles } from './bot-sync-projects-upload'
+import { sendBotSyncProjectBegin } from './bot-sync-chunked-upload'
 import { readBotSyncTargetInfo } from './bot-sync-projects-target'
 import { projectRequest, wireProjectSync } from './bot-sync-projects-test-harness'
 import type { Project } from '../../shared/project/project-types'
@@ -736,5 +745,93 @@ describe('bot sync projects', () => {
         })
       )
     ).rejects.toMatchObject({ code: 'bot_sync_target_dir_invalid' })
+  })
+
+  it('chunks oversized project manifests and reassembles them on the target', async () => {
+    const fx = makeProjectFixture()
+    const { env, calls } = wireProjectSync(fx)
+    const directories = Array.from(
+      { length: 9_000 },
+      (_, index) => `../${'a'.repeat(90)}-${String(index).padStart(4, '0')}`
+    )
+    const params = BotSyncProjectBeginParams.parse({
+      protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+      targetRoot: fx.targetRoot,
+      dryRun: true,
+      sourceKey: 'default',
+      source: { botId: 'source-bot', botName: 'Strategy' },
+      target: { botId: 'new-bot-1', createIfMissing: true },
+      entries: [
+        {
+          key: 'project:proj-src:repo-src',
+          kind: 'project',
+          sourceId: 'repo-src',
+          name: 'Big Manifest',
+          relativeDir: 'projects/big-manifest',
+          directories
+        }
+      ]
+    })
+
+    const result = await sendBotSyncProjectBegin(env, 'env-target', 'req-big-begin', params)
+    expect(result).toMatchObject({
+      dryRun: true,
+      targetRoot: fx.targetRoot,
+      stats: {
+        projects: { added: 1, skipped: 0 },
+        projectDirs: { added: 0, skipped: 9_000 }
+      }
+    })
+    expect(result.conflicts).toHaveLength(100)
+    const chunkCalls = calls.filter((call) => call.method === BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD)
+    expect(chunkCalls.length).toBeGreaterThan(1)
+    expect(calls.some((call) => call.method === BOT_SYNC_PROJECT_BEGIN_METHOD)).toBe(false)
+    chunkCalls.forEach((call, index) => {
+      const raw = JSON.stringify(call.params)
+      const bytes = Buffer.byteLength(raw, 'utf8')
+      expect(bytes).toBeLessThanOrEqual(PAIRED_REQUEST_PARAMS_MAX_BYTES)
+      expect(bytes).toBeLessThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
+      const chunk = BotSyncProjectBeginChunkParams.parse(JSON.parse(raw))
+      expect(chunk.chunkIndex).toBe(index)
+      expect(chunk.offset).toBe(index * BOT_SYNC_PAYLOAD_CHUNK_BYTES)
+      expect(chunk.data.length).toBeLessThanOrEqual(BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX)
+      expect(chunk.final).toBe(index === chunkCalls.length - 1)
+    })
+  })
+
+  it('splits project file manifest pages so long paths stay under the remote JSON limit', async () => {
+    const fx = makeProjectFixture()
+    const { env, calls } = wireProjectSync(fx)
+    const files: BotSyncSourceProjectFile[] = Array.from({ length: 500 }, (_, index) => ({
+      entryKey: 'project:proj-src:repo-src',
+      relativePath: `projects/${'中'.repeat(900)}-${String(index).padStart(4, '0')}`,
+      sourcePath: join(fx.repoDir, `missing-${index}.txt`),
+      size: 1
+    }))
+    const stats = emptyBotSyncStats()
+    const conflicts: string[] = []
+    await syncProjectFiles(
+      env,
+      projectRequest({ targetDir: fx.targetRoot }),
+      'req-big-files',
+      fx.targetRoot,
+      files,
+      true,
+      stats,
+      conflicts
+    )
+    const fileCalls = calls.filter((call) => call.method === BOT_SYNC_PROJECT_FILES_METHOD)
+    expect(fileCalls.length).toBeGreaterThan(1)
+    const seen: string[] = []
+    for (const call of fileCalls) {
+      const raw = JSON.stringify(call.params)
+      const bytes = Buffer.byteLength(raw, 'utf8')
+      expect(bytes).toBeLessThanOrEqual(PAIRED_REQUEST_PARAMS_MAX_BYTES)
+      expect(bytes).toBeLessThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
+      const parsed = BotSyncProjectFilesParams.parse(JSON.parse(raw))
+      expect(parsed.files.length).toBeLessThanOrEqual(400)
+      seen.push(...parsed.files.map((file) => file.relativePath))
+    }
+    expect(seen).toEqual(files.map((file) => file.relativePath))
   })
 })

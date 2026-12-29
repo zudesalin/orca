@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises'
+import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
 import {
   BOT_SYNC_MAX_CONFLICTS,
   BOT_SYNC_PROJECT_CHUNK_BYTES,
@@ -109,6 +110,40 @@ async function uploadProjectFile(
   )
 }
 
+function buildProjectFilePage(
+  targetRoot: string,
+  dryRun: boolean,
+  files: readonly BotSyncSourceProjectFile[],
+  start: number
+): { page: BotSyncSourceProjectFile[]; refs: BotSyncProjectFileRef[] } {
+  const baseBytes =
+    Buffer.byteLength(
+      JSON.stringify({
+        protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+        targetRoot,
+        dryRun,
+        files: []
+      }),
+      'utf8'
+    ) - 2
+  const page: BotSyncSourceProjectFile[] = []
+  const refs: BotSyncProjectFileRef[] = []
+  let bytes = baseBytes
+  const limit = Math.min(files.length, start + BOT_SYNC_PROJECT_FILES_PAGE_SIZE)
+  for (let index = start; index < limit; index += 1) {
+    const file = files[index]!
+    const ref: BotSyncProjectFileRef = { relativePath: file.relativePath, size: file.size }
+    const added = Buffer.byteLength(JSON.stringify(ref), 'utf8') + (page.length > 0 ? 1 : 0)
+    if (page.length > 0 && bytes + added > PAIRED_REQUEST_PARAMS_MAX_BYTES) {
+      break
+    }
+    page.push(file)
+    refs.push(ref)
+    bytes += added
+  }
+  return { page, refs }
+}
+
 export async function syncProjectFiles(
   env: BotSyncSourceEnv,
   request: BotSyncRequest,
@@ -119,12 +154,10 @@ export async function syncProjectFiles(
   stats: BotSyncStats,
   conflicts: string[]
 ): Promise<void> {
-  for (let start = 0; start < files.length; start += BOT_SYNC_PROJECT_FILES_PAGE_SIZE) {
-    const page = files.slice(start, start + BOT_SYNC_PROJECT_FILES_PAGE_SIZE)
-    const refs: BotSyncProjectFileRef[] = page.map((file) => ({
-      relativePath: file.relativePath,
-      size: file.size
-    }))
+  let start = 0
+  while (start < files.length) {
+    const { page, refs } = buildProjectFilePage(targetRoot, dryRun, files, start)
+    start += page.length
     const raw = await callTarget(
       env,
       request.environmentId,

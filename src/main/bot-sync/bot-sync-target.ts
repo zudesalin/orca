@@ -4,7 +4,8 @@ import { BotSchema } from '../../shared/bots/core/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
 import type {
   BotSyncPackage,
-  BotSyncPushParams,
+  BotSyncPushChunkParams,
+  BotSyncPushChunkResult,
   BotSyncPushResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import {
@@ -17,6 +18,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-h
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
   BOT_SYNC_MAX_CONFLICTS,
+  BotSyncPushParams,
   emptyBotSyncStats
 } from '../../shared/computer-sync/bot-sync-protocol'
 import {
@@ -29,6 +31,7 @@ import {
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { parseItemPayload } from '../computer-sync/bot-items-sync-payload'
 import { BotSyncError } from './bot-sync-error'
+import { receiveBotSyncJsonChunk } from './bot-sync-chunked-json'
 import { mergeItems } from './bot-sync-items'
 import { mergeSessions, messageCount } from './bot-sync-sessions'
 import { addConflict, isRecord, parseRecord, type Stats } from './bot-sync-target-shared'
@@ -424,4 +427,21 @@ export async function applyBotSyncPackage(
     stats,
     conflicts: conflicts.slice(0, BOT_SYNC_MAX_CONFLICTS)
   }
+}
+
+export async function receiveBotSyncPushChunk(
+  deps: BotSyncTargetDeps,
+  params: BotSyncPushChunkParams
+): Promise<BotSyncPushChunkResult> {
+  return receiveBotSyncJsonChunk({
+    kind: 'push',
+    params,
+    apply: (payload) => {
+      const parsed = BotSyncPushParams.safeParse(payload)
+      if (!parsed.success || parsed.data.requestId !== params.requestId) {
+        throw new BotSyncError('bot_sync_failed', 'The synced bot data was not valid.')
+      }
+      return applyBotSyncPackage(deps, parsed.data)
+    }
+  })
 }
