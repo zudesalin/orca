@@ -13,6 +13,7 @@ import {
   RENDERER_BUILD_DIR,
   verifyRendererBootGraph
 } from '../output-contracts/renderer-boot-graph.mjs'
+import { verifyRendererSingleReact } from '../output-contracts/renderer-single-react.mjs'
 import {
   isProductionElectronViteBuild,
   verifyProductionTestSeamsInTarget
@@ -115,5 +116,10 @@ async function finishBuild() {
       process.exit(1)
     }
   }
-  process.exit(builtRenderer ? verifyRendererBootGraph() : 0)
+  if (!builtRenderer) {
+    process.exit(0)
+  }
+  const singleReactExit = verifyRendererSingleReact()
+  const bootGraphExit = verifyRendererBootGraph()
+  process.exit(singleReactExit === 0 && bootGraphExit === 0 ? 0 : 1)
 }
