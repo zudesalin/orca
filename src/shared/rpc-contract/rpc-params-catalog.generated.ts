@@ -61,9 +61,11 @@ import {
   DesktopBrowserBridgeSetUnroutedStatusParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
   BotSyncProjectFilesParams,
+  BotSyncPushChunkParams,
   BotSyncPushParams,
   BotSyncRequestParams,
   BotSyncTargetDirInfoParams,
@@ -2393,9 +2395,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.approvalAnswer': ApprovalAnswerParams,
   'orchestration.ask': AskParams,
   'orchestration.botSyncProjectBegin': BotSyncProjectBeginParams,
+  'orchestration.botSyncProjectBeginChunk': BotSyncProjectBeginChunkParams,
   'orchestration.botSyncProjectChunk': BotSyncProjectChunkParams,
   'orchestration.botSyncProjectFiles': BotSyncProjectFilesParams,
   'orchestration.botSyncPush': BotSyncPushParams,
+  'orchestration.botSyncPushChunk': BotSyncPushChunkParams,
   'orchestration.botSyncTargetInfo': BotSyncTargetInfoParams,
   'orchestration.botWorkerHomes': BotWorkerHomesParams,
   'orchestration.brief': BriefParams,

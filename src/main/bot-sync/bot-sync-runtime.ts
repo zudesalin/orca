@@ -9,16 +9,15 @@ import { OrchestrationError } from '../runtime/orchestration/orchestration-error
 import { readPairedBotRosters } from '../bots/hosts/paired-bot-rosters'
 import {
   BOT_SYNC_MAX_CONFLICTS,
-  BOT_SYNC_PROJECT_BEGIN_METHOD,
-  BOT_SYNC_PROJECT_TIMEOUT_MS,
   BOT_SYNC_PROTOCOL_VERSION,
-  BOT_SYNC_PUSH_METHOD,
   BOT_SYNC_TARGET_INFO_METHOD,
   BOT_SYNC_TIMEOUT_MS,
   BotSyncProjectBeginParams,
-  BotSyncProjectBeginResultSchema,
+  type BotSyncProjectBeginChunkParams,
+  type BotSyncProjectBeginChunkResult,
   type BotSyncProjectChunkParams,
-  BotSyncPushResultSchema,
+  type BotSyncPushChunkParams,
+  type BotSyncPushChunkResult,
   BotSyncTargetInfoParams,
   BotSyncTargetInfoResultSchema,
   emptyBotSyncStats,
@@ -31,12 +30,14 @@ import {
   type BotSyncTargetInfoResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { BotSyncError } from './bot-sync-error'
+import { sendBotSyncProjectBegin, sendBotSyncPush } from './bot-sync-chunked-upload'
 import { collectBotSyncProjects, type BotSyncSourceProjectFile } from './bot-sync-projects'
 import { syncProjectFiles } from './bot-sync-projects-upload'
 import {
   beginBotSyncProjects,
   checkBotSyncProjectFiles,
   readBotSyncTargetInfo,
+  receiveBotSyncProjectBeginChunk,
   receiveBotSyncProjectChunk,
   type BotSyncTargetProjectDeps
 } from './bot-sync-projects-target'
@@ -45,6 +46,7 @@ import { callTarget, invalidResponse, type BotSyncSourceEnv } from './bot-sync-s
 import { isRecord } from './bot-sync-target-shared'
 import {
   applyBotSyncPackage,
+  receiveBotSyncPushChunk,
   type BotSyncTargetDeps,
   type BotSyncTargetPaths
 } from './bot-sync-target'
@@ -135,11 +137,27 @@ export async function applyRuntimeBotSyncPush(
   return runTargetCall(() => applyBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params))
 }
 
+export async function applyRuntimeBotSyncPushChunk(
+  runtime: object,
+  params: BotSyncPushChunkParams
+): Promise<BotSyncPushChunkResult> {
+  return runTargetCall(() => receiveBotSyncPushChunk(runtimeBotSyncTargetDeps(runtime), params))
+}
+
 export async function applyRuntimeBotSyncProjectBegin(
   runtime: object,
   params: BotSyncProjectBeginParams
 ) {
   return runTargetCall(() => beginBotSyncProjects(runtimeBotSyncProjectDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncProjectBeginChunk(
+  runtime: object,
+  params: BotSyncProjectBeginChunkParams
+): Promise<BotSyncProjectBeginChunkResult> {
+  return runTargetCall(() =>
+    receiveBotSyncProjectBeginChunk(runtimeBotSyncProjectDeps(runtime), params)
+  )
 }
 
 export async function applyRuntimeBotSyncProjectFiles(
@@ -304,26 +322,22 @@ export async function pushBotSyncFromEnv(
         'Choose an absolute folder on the target computer.'
       )
     }
-    const beginRaw = await callTarget(
+    const beginParams = BotSyncProjectBeginParams.parse({
+      protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+      targetRoot: targetDir,
+      dryRun,
+      sourceKey,
+      source: { botId: sourceBot.id, botName: sourceBot.name },
+      target: { botId: pkg.target.botId, createIfMissing: pkg.target.createIfMissing },
+      entries: manifest.entries
+    })
+    const beginParsedResult = await sendBotSyncProjectBegin(
       env,
       request.environmentId,
-      BOT_SYNC_PROJECT_BEGIN_METHOD,
-      BotSyncProjectBeginParams.parse({
-        protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
-        targetRoot: targetDir,
-        dryRun,
-        sourceKey,
-        source: { botId: sourceBot.id, botName: sourceBot.name },
-        target: { botId: pkg.target.botId, createIfMissing: pkg.target.createIfMissing },
-        entries: manifest.entries
-      }),
-      BOT_SYNC_PROJECT_TIMEOUT_MS
+      requestId,
+      beginParams
     )
-    const beginParsed = BotSyncProjectBeginResultSchema.safeParse(beginRaw)
-    if (!beginParsed.success) {
-      invalidResponse()
-    }
-    const begin = beginParsed.data
+    const begin = beginParsedResult
     projectRoot = begin.targetRoot
     projectStats.projects = begin.stats.projects
     projectStats.workspaces = begin.stats.workspaces
@@ -345,18 +359,7 @@ export async function pushBotSyncFromEnv(
     dryRun,
     package: pkg
   }
-  const response = await callTarget(
-    env,
-    request.environmentId,
-    BOT_SYNC_PUSH_METHOD,
-    params,
-    BOT_SYNC_TIMEOUT_MS
-  )
-  const parsed = BotSyncPushResultSchema.safeParse(response)
-  if (!parsed.success) {
-    invalidResponse()
-  }
-  const botResult = parsed.data
+  const botResult = await sendBotSyncPush(env, request.environmentId, requestId, params)
 
   if (request.scopes.projects && projectRoot !== undefined) {
     await syncProjectFiles(
