@@ -10,11 +10,13 @@ import {
   type BotSyncProjectBeginResult,
   type BotSyncProjectChunkParams,
   type BotSyncProjectChunkResult,
+  type BotSyncProjectEntry,
   type BotSyncProjectFilesParams,
   type BotSyncProjectFilesResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import type { Repo } from '../../shared/repository/repo-types'
 import { BotSyncError } from './bot-sync-error'
 import {
   addConflict,
@@ -23,16 +25,68 @@ import {
   ensureProjectGroup,
   ensureSafeParentDirs,
   isMissing,
-  projectIdForRepo,
   rememberTargetDir,
   resolveInside,
   resolveTargetRoot,
   targetInstallationId,
   type BotSyncTargetProjectDeps
 } from './bot-sync-projects-target-helpers'
+import {
+  resolveTargetProjectMapping,
+  type TargetProjectEntry
+} from './bot-sync-projects-target-projects'
 
 export type { BotSyncTargetProjectDeps } from './bot-sync-projects-target-helpers'
 export { readBotSyncTargetInfo } from './bot-sync-projects-target-helpers'
+
+type BeginStats = {
+  projects: { added: number; skipped: number }
+  workspaces: { added: number; skipped: number }
+  projectDirs: { added: number; skipped: number }
+}
+
+async function applyEntryDirectories(args: {
+  root: string
+  entry: BotSyncProjectEntry
+  entryResolved: { path: string; segments: string[] }
+  dryRun: boolean
+  stats: BeginStats
+  conflicts: string[]
+}): Promise<void> {
+  const directories = args.entry.directories
+  if (!directories || directories.length === 0) {
+    return
+  }
+  for (const rawDir of directories) {
+    const label = `${args.entry.relativeDir}/${rawDir}`
+    const resolvedDir = resolveInside(args.entryResolved.path, rawDir)
+    if (!resolvedDir) {
+      args.stats.projectDirs.skipped += 1
+      addConflict(args.conflicts, `dir:${label} (invalid path)`)
+      continue
+    }
+    const exists = !(await isMissing(resolvedDir.path))
+    if (exists) {
+      args.stats.projectDirs.skipped += 1
+      addConflict(args.conflicts, `dir:${label} (kept existing)`)
+      continue
+    }
+    if (args.dryRun) {
+      args.stats.projectDirs.added += 1
+      continue
+    }
+    const safe = await ensureSafeParentDirs(args.root, [
+      ...args.entryResolved.segments,
+      ...resolvedDir.segments
+    ])
+    if (!safe) {
+      args.stats.projectDirs.skipped += 1
+      addConflict(args.conflicts, `dir:${label} (blocked)`)
+      continue
+    }
+    args.stats.projectDirs.added += 1
+  }
+}
 
 export async function beginBotSyncProjects(
   deps: BotSyncTargetProjectDeps,
@@ -44,10 +98,11 @@ export async function beginBotSyncProjects(
   const conflicts: string[] = []
   const entries: BotSyncProjectBeginResult['entries'] = []
   const projectMappings: BotSyncProjectBeginResult['projectMappings'] = []
-  const mappedProjects = new Set<string>()
-  const stats = {
+  const projectGroups = new Map<string, TargetProjectEntry[]>()
+  const stats: BeginStats = {
     projects: { added: 0, skipped: 0 },
-    workspaces: { added: 0, skipped: 0 }
+    workspaces: { added: 0, skipped: 0 },
+    projectDirs: { added: 0, skipped: 0 }
   }
 
   const bots = store?.getBots?.() ?? []
@@ -114,15 +169,22 @@ export async function beginBotSyncProjects(
           targetPath: resolved.path,
           status: 'existing'
         })
-        if (entry.sourceProjectId && !mappedProjects.has(entry.sourceProjectId) && store) {
-          mappedProjects.add(entry.sourceProjectId)
-          projectMappings.push({
-            sourceProjectId: entry.sourceProjectId,
-            targetProjectId: projectIdForRepo(store, existingRepo)
-          })
+        if (entry.sourceProjectId) {
+          const group = projectGroups.get(entry.sourceProjectId) ?? []
+          group.push({ entry, repo: existingRepo })
+          projectGroups.set(entry.sourceProjectId, group)
         }
+        await applyEntryDirectories({
+          root,
+          entry,
+          entryResolved: resolved,
+          dryRun,
+          stats,
+          conflicts
+        })
         continue
       }
+      let targetRepo: Repo
       if (!dryRun) {
         if (!store?.addRepo) {
           throw new BotSyncError('target_store_unavailable', 'This computer cannot store projects.')
@@ -134,19 +196,17 @@ export async function beginBotSyncProjects(
           : null
         const repo = buildRepo(entry, resolved.path, repoId, projectGroupId, now)
         store.addRepo(repo)
-        if (entry.sourceProjectId && !mappedProjects.has(entry.sourceProjectId)) {
-          mappedProjects.add(entry.sourceProjectId)
-          projectMappings.push({
-            sourceProjectId: entry.sourceProjectId,
-            targetProjectId: projectIdForRepo(store, repo)
-          })
-        }
-      } else if (entry.sourceProjectId && !mappedProjects.has(entry.sourceProjectId)) {
-        mappedProjects.add(entry.sourceProjectId)
-        projectMappings.push({
-          sourceProjectId: entry.sourceProjectId,
-          targetProjectId: `repo:${entry.sourceId}`
-        })
+        targetRepo = repo
+      } else {
+        const plannedRepoId = repos.some((repo) => repo.id === entry.sourceId)
+          ? `dry-${entry.sourceId}`
+          : entry.sourceId
+        targetRepo = buildRepo(entry, resolved.path, plannedRepoId, null, now)
+      }
+      if (entry.sourceProjectId) {
+        const group = projectGroups.get(entry.sourceProjectId) ?? []
+        group.push({ entry, repo: targetRepo })
+        projectGroups.set(entry.sourceProjectId, group)
       }
       stats.projects.added += 1
       entries.push({
@@ -154,6 +214,14 @@ export async function beginBotSyncProjects(
         kind: entry.kind,
         targetPath: resolved.path,
         status: 'added'
+      })
+      await applyEntryDirectories({
+        root,
+        entry,
+        entryResolved: resolved,
+        dryRun,
+        stats,
+        conflicts
       })
       continue
     }
@@ -170,6 +238,14 @@ export async function beginBotSyncProjects(
         kind: entry.kind,
         targetPath: resolved.path,
         status: 'existing'
+      })
+      await applyEntryDirectories({
+        root,
+        entry,
+        entryResolved: resolved,
+        dryRun,
+        stats,
+        conflicts
       })
       continue
     }
@@ -211,6 +287,19 @@ export async function beginBotSyncProjects(
       targetPath: resolved.path,
       status: 'added'
     })
+    await applyEntryDirectories({ root, entry, entryResolved: resolved, dryRun, stats, conflicts })
+  }
+
+  for (const [sourceProjectId, rawGroup] of projectGroups) {
+    const mapping = resolveTargetProjectMapping({
+      store,
+      sourceProjectId,
+      rawGroup,
+      dryRun
+    })
+    if (mapping) {
+      projectMappings.push(mapping)
+    }
   }
 
   if (!dryRun && entries.some((entry) => entry.status === 'added')) {

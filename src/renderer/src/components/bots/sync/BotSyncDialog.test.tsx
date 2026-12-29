@@ -49,6 +49,7 @@ const result = (dryRun: boolean, created = false): BotSyncPushResult => ({
     items: { added: 0, skipped: 0 },
     projects: { added: 0, skipped: 0 },
     workspaces: { added: 0, skipped: 0 },
+    projectDirs: { added: 0, skipped: 0 },
     projectFiles: { added: 0, skipped: 0 },
     projectBytes: { added: 0, skipped: 0 }
   },
@@ -264,6 +265,7 @@ describe('BotSyncDialog', () => {
         items: { added: 0, skipped: 0 },
         projects: { added: 1, skipped: 0 },
         workspaces: { added: 1, skipped: 0 },
+        projectDirs: { added: 0, skipped: 0 },
         projectFiles: { added: 3, skipped: 2 },
         projectBytes: { added: 4_500_000, skipped: 800_000 }
       },
@@ -301,6 +303,7 @@ describe('BotSyncDialog', () => {
     expect(screen.getByText('5 to add · 2 skipped')).toBeTruthy()
     expect(screen.getByText('Projects')).toBeTruthy()
     expect(screen.getByText('Workspaces')).toBeTruthy()
+    expect(screen.getByText('Folders')).toBeTruthy()
     expect(screen.getByText('Project files')).toBeTruthy()
     expect(screen.getByText('Project size')).toBeTruthy()
     expect(screen.getByText('4.3 MB')).toBeTruthy()

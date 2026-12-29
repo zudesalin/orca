@@ -12,14 +12,9 @@ import {
   BOT_SYNC_PROJECT_FILES_METHOD,
   BOT_SYNC_PROTOCOL_VERSION,
   BOT_SYNC_PUSH_METHOD,
-  BOT_SYNC_TARGET_INFO_METHOD,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
-  BotSyncProjectFilesParams,
-  BotSyncPushParams,
-  BotSyncRequestParams,
-  BotSyncTargetInfoParams,
-  type BotSyncRequest
+  BotSyncProjectFilesParams
 } from '../../shared/computer-sync/bot-sync-protocol'
 import {
   createTestSyncStore,
@@ -30,14 +25,12 @@ import {
   applyRuntimeBotSyncProjectBegin,
   applyRuntimeBotSyncProjectChunk,
   applyRuntimeBotSyncProjectFiles,
-  applyRuntimeBotSyncTargetInfo,
   getBotSyncTargetInfoFromEnv,
-  pushBotSyncFromEnv,
-  type BotSyncSourceEnv
+  pushBotSyncFromEnv
 } from './bot-sync-runtime'
-import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
 import { collectBotSyncProjects } from './bot-sync-projects'
 import { readBotSyncTargetInfo } from './bot-sync-projects-target'
+import { projectRequest, wireProjectSync } from './bot-sync-projects-test-harness'
 import type { Project } from '../../shared/project/project-types'
 import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { Repo } from '../../shared/repository/repo-types'
@@ -246,86 +239,6 @@ function makeProjectFixture(options: { bigFileBytes?: number } = {}): ProjectFix
     homeDir,
     bigBlob
   }
-}
-
-type WireCall = { selector: string; method: string; params: unknown }
-
-function wireProjectSync(
-  fx: ProjectFixture,
-  hooks: { beforeCall?: (call: WireCall) => void | Promise<void> } = {}
-) {
-  const targetRuntime = { parts: { host: { store: fx.targetStore.store } } }
-  const targetDeps: BotSyncTargetDeps = {
-    store: fx.targetStore.store,
-    paths: {
-      botsRoot: () => join(fx.targetDir, 'bots'),
-      agentSessionDbFile: () => join(fx.targetDir, 'agent-session-domain.db'),
-      botItemsFile: () => join(fx.targetDir, 'bot-items.sqlite')
-    }
-  }
-  const calls: WireCall[] = []
-  const orchestration = {
-    listOrchestrationWorkerServers: async () => [
-      { environmentId: 'env-target', name: 'Target PC' }
-    ],
-    callOrchestrationWorkerServer: async (
-      selector: string,
-      method: string,
-      params: unknown
-    ): Promise<unknown> => {
-      const call = { selector, method, params }
-      calls.push(call)
-      await hooks.beforeCall?.(call)
-      let result: unknown
-      if (method === BOT_SYNC_PUSH_METHOD) {
-        result = await applyBotSyncPackage(targetDeps, BotSyncPushParams.parse(params))
-      } else if (method === BOT_SYNC_PROJECT_BEGIN_METHOD) {
-        result = await applyRuntimeBotSyncProjectBegin(
-          targetRuntime,
-          BotSyncProjectBeginParams.parse(params)
-        )
-      } else if (method === BOT_SYNC_PROJECT_FILES_METHOD) {
-        result = await applyRuntimeBotSyncProjectFiles(
-          targetRuntime,
-          BotSyncProjectFilesParams.parse(params)
-        )
-      } else if (method === BOT_SYNC_PROJECT_CHUNK_METHOD) {
-        result = await applyRuntimeBotSyncProjectChunk(
-          targetRuntime,
-          BotSyncProjectChunkParams.parse(params)
-        )
-      } else if (method === BOT_SYNC_TARGET_INFO_METHOD) {
-        result = await applyRuntimeBotSyncTargetInfo(
-          targetRuntime,
-          BotSyncTargetInfoParams.parse(params)
-        )
-      } else {
-        throw new Error(`Unexpected method ${method}`)
-      }
-      return JSON.parse(JSON.stringify(result))
-    }
-  }
-  const env: BotSyncSourceEnv = {
-    store: fx.sourceStore.store,
-    paths: {
-      botsRoot: () => join(fx.sourceDir, 'bots'),
-      agentSessionDbFile: () => join(fx.sourceDir, 'agent-session-domain.db'),
-      botItemsFile: () => join(fx.sourceDir, 'bot-items.sqlite')
-    },
-    orchestration
-  }
-  return { env, calls, orchestration }
-}
-
-function projectRequest(overrides: Partial<BotSyncRequest> = {}): BotSyncRequest {
-  return BotSyncRequestParams.parse({
-    sourceBotId: 'source-bot',
-    environmentId: 'env-target',
-    targetBotId: 'new-bot-1',
-    createIfMissing: true,
-    scopes: { conversations: true, botConfig: true, items: false, projects: true },
-    ...overrides
-  })
 }
 
 describe('bot sync projects', () => {

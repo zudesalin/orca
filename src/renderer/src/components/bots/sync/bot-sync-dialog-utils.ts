@@ -79,6 +79,7 @@ export function totalAdded(stats: BotSyncStats): number {
     stats.items.added +
     stats.projects.added +
     stats.workspaces.added +
+    stats.projectDirs.added +
     stats.projectFiles.added
   )
 }
@@ -92,6 +93,7 @@ export function totalSkipped(stats: BotSyncStats): number {
     stats.items.skipped +
     stats.projects.skipped +
     stats.workspaces.skipped +
+    stats.projectDirs.skipped +
     stats.projectFiles.skipped
   )
 }

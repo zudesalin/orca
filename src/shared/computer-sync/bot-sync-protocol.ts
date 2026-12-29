@@ -19,6 +19,7 @@ export const BOT_SYNC_MAX_CONFLICTS = 100
 export const BOT_SYNC_MAX_BLOB_BASE64_CHARS = 8 * 1024 * 1024
 export const BOT_SYNC_MAX_PROJECTS = 64
 export const BOT_SYNC_MAX_PROJECT_FILES = 50_000
+export const BOT_SYNC_MAX_PROJECT_DIRS = 10_000
 export const BOT_SYNC_PROJECT_FILES_PAGE_SIZE = 400
 /** Raw bytes per project file chunk; base64 JSON stays under the 1 MiB runtime RPC frame limit. */
 export const BOT_SYNC_PROJECT_CHUNK_BYTES = 256 * 1024
@@ -145,6 +146,7 @@ export const BotSyncStatsSchema = lazyZodSchema(() =>
       items: BotSyncCountSchema,
       projects: BotSyncCountSchema,
       workspaces: BotSyncCountSchema,
+      projectDirs: BotSyncCountSchema,
       projectFiles: BotSyncCountSchema,
       projectBytes: BotSyncBytesSchema
     })
@@ -164,6 +166,12 @@ export const BotSyncProjectEntrySchema = lazyZodSchema(() =>
       name: z.string().min(1).max(200),
       relativeDir: z.string().min(1).max(300),
       sourceProjectId: z.string().min(1).max(256).optional(),
+      sourceProjectName: z.string().min(1).max(200).optional(),
+      sourceProjectBadgeColor: z.string().max(64).optional(),
+      sourceProjectRepoIcon: z.unknown().optional(),
+      sourceProjectMultiRepo: z.boolean().optional(),
+      projectRelativeDir: z.string().min(1).max(1000).optional(),
+      directories: z.array(z.string().min(1).max(1024)).max(BOT_SYNC_MAX_PROJECT_DIRS).optional(),
       repoKind: z.enum(['git', 'folder']).optional(),
       badgeColor: z.string().max(64).optional(),
       repoIcon: z.unknown().optional(),
@@ -232,7 +240,13 @@ export const BotSyncProjectBeginResultSchema = lazyZodSchema(() =>
             .strict()
         )
         .max(BOT_SYNC_MAX_PROJECTS),
-      stats: z.object({ projects: BotSyncCountSchema, workspaces: BotSyncCountSchema }).strict(),
+      stats: z
+        .object({
+          projects: BotSyncCountSchema,
+          workspaces: BotSyncCountSchema,
+          projectDirs: BotSyncCountSchema
+        })
+        .strict(),
       conflicts: z.array(z.string().max(300)).max(BOT_SYNC_MAX_CONFLICTS)
     })
     .strict()
@@ -355,6 +369,7 @@ export function emptyBotSyncStats(): BotSyncStats {
     items: { added: 0, skipped: 0 },
     projects: { added: 0, skipped: 0 },
     workspaces: { added: 0, skipped: 0 },
+    projectDirs: { added: 0, skipped: 0 },
     projectFiles: { added: 0, skipped: 0 },
     projectBytes: { added: 0, skipped: 0 }
   }

@@ -318,6 +318,7 @@ export async function pushBotSyncFromEnv(
     projectRoot = begin.targetRoot
     projectStats.projects = begin.stats.projects
     projectStats.workspaces = begin.stats.workspaces
+    projectStats.projectDirs = begin.stats.projectDirs
     projectConflicts.push(...begin.conflicts)
     if (sourceBot.projectId) {
       const mapped = begin.projectMappings.find(
@@ -365,6 +366,7 @@ export async function pushBotSyncFromEnv(
     ...botResult.stats,
     projects: projectStats.projects,
     workspaces: projectStats.workspaces,
+    projectDirs: projectStats.projectDirs,
     projectFiles: projectStats.projectFiles,
     projectBytes: projectStats.projectBytes
   }

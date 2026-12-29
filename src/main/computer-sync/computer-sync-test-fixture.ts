@@ -2,7 +2,16 @@ import { randomUUID } from 'node:crypto'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
-import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
+import type {
+  Project,
+  ProjectCreateArgs,
+  ProjectHostSetup,
+  ProjectUpdateArgs
+} from '../../shared/project/project-types'
+import {
+  applyProjectRecordUpdates,
+  buildStandaloneProjectRecord
+} from '../persistence/tracking-repos/project-record-mutations'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
@@ -43,7 +52,23 @@ export function createTestSyncStore(profileDirectory: string): TestSyncStore {
     }
   }
 
+  const updateProject = (id: string, updates: ProjectUpdateArgs['updates']): Project | null => {
+    const project = projectList.find((entry) => entry.id === id)
+    if (!project) {
+      return null
+    }
+    applyProjectRecordUpdates(project, updates, () => undefined)
+    return { ...project }
+  }
+
+  const createProject = (args: ProjectCreateArgs): Project => {
+    const project = buildStandaloneProjectRecord(projectList, args)
+    projectList.push(project)
+    return { ...project }
+  }
+
   const store = {
+    parts: { projects: { createProject, updateProject } },
     getBots: (): Bot[] => [...botList],
     saveBot: (...saved: Bot[]): void => {
       for (const bot of saved) {
@@ -86,14 +111,8 @@ export function createTestSyncStore(profileDirectory: string): TestSyncStore {
       return () => stateWriteListeners.delete(listener)
     },
     getProjects: (): Project[] => [...projectList],
-    updateProject: (id: string, updates: Partial<Project>): Project | null => {
-      const project = projectList.find((entry) => entry.id === id)
-      if (!project) {
-        return null
-      }
-      Object.assign(project, updates)
-      return { ...project }
-    },
+    updateProject,
+    createProject,
     getProjectGroups: (): ProjectGroup[] => [...projectGroups],
     getProjectGroup: (id: string): ProjectGroup | undefined =>
       projectGroups.find((group) => group.id === id),

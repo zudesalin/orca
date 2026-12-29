@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import type { BotSyncProjectEntry } from '../../shared/computer-sync/bot-sync-protocol'
 import {
+  BOT_SYNC_MAX_PROJECT_DIRS,
   BOT_SYNC_MAX_PROJECT_FILES,
   BOT_SYNC_MAX_PROJECTS
 } from '../../shared/computer-sync/bot-sync-protocol'
@@ -20,6 +21,14 @@ import type { Project } from '../../shared/project/project-types'
 import type { Repo, RepoKind } from '../../shared/repository/repo-types'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { BotSyncError } from './bot-sync-error'
+import {
+  allocateRelativeDir,
+  comparePath,
+  normalizePath,
+  planMemberRelativePaths,
+  type PlannedProjectMember,
+  type ProjectMemberCandidate
+} from './bot-sync-projects-layout'
 
 export type BotSyncSourceProjectFile = {
   entryKey: string
@@ -40,43 +49,6 @@ export type BotSyncProjectSourceDeps = {
 
 const MAX_PROJECT_DEPTH = 32
 const SKIPPED_NAMES = new Set(['.DS_Store'])
-
-function slugify(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, '-')
-    .replace(/^-+|-+$/gu, '')
-    .slice(0, 48)
-  return slug.length > 0 ? slug : 'item'
-}
-
-function shortId(id: string): string {
-  const clean = id.toLowerCase().replace(/[^a-z0-9]/gu, '')
-  if (clean.length > 0) {
-    return clean.slice(0, 8)
-  }
-  return createHash('sha256').update(id).digest('hex').slice(0, 8)
-}
-
-function normalizePath(path: string): string {
-  return resolve(path)
-}
-
-function comparePath(path: string): string {
-  return normalizePath(path).replaceAll('\\', '/').replace(/\/+$/u, '').toLowerCase()
-}
-
-function allocateRelativeDir(prefix: string, name: string, id: string, used: Set<string>): string {
-  const base = `${prefix}/${slugify(name)}-${shortId(id)}`
-  let candidate = base
-  let suffix = 2
-  while (used.has(candidate)) {
-    candidate = `${base}-${suffix}`
-    suffix += 1
-  }
-  used.add(candidate)
-  return candidate
-}
 
 async function isDirectory(path: string): Promise<boolean> {
   const stats = await lstat(path).catch(() => null)
@@ -152,6 +124,7 @@ export async function collectBotSyncProjects(
 
   const entries: BotSyncProjectEntry[] = []
   const entryPaths = new Map<string, string>()
+  const entrySkipRoots = new Map<string, Set<string>>()
   const usedDirs = new Set<string>()
   const usedPaths = new Set<string>()
 
@@ -167,13 +140,23 @@ export async function collectBotSyncProjects(
       continue
     }
     const memberRepoIds = new Set<string>(project.sourceRepoIds ?? [])
-    const memberPaths: { path: string; repoId?: string; displayName?: string }[] = []
+    const rawCandidates: {
+      path: string
+      repoId?: string
+      displayName?: string
+      relativePath?: string
+    }[] = []
     for (const member of project.members ?? []) {
       if (member.repoId) {
         memberRepoIds.add(member.repoId)
       }
       if (member.sourcePath) {
-        memberPaths.push({ path: member.sourcePath, repoId: member.repoId })
+        rawCandidates.push({
+          path: member.sourcePath,
+          repoId: member.repoId,
+          displayName: member.displayName,
+          relativePath: member.relativePath
+        })
       }
     }
     for (const setup of setups) {
@@ -184,7 +167,7 @@ export async function collectBotSyncProjects(
         memberRepoIds.add(setup.repoId)
       }
       if (setup.path) {
-        memberPaths.push({ path: setup.path, repoId: setup.repoId || undefined })
+        rawCandidates.push({ path: setup.path, repoId: setup.repoId || undefined })
       }
     }
     for (const repo of repos) {
@@ -194,55 +177,109 @@ export async function collectBotSyncProjects(
       if (getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
         continue
       }
-      memberPaths.push({ path: repo.path, repoId: repo.id })
+      rawCandidates.push({ path: repo.path, repoId: repo.id })
     }
 
-    for (const candidate of memberPaths) {
+    const seenCandidatePaths = new Set<string>()
+    const candidates: ProjectMemberCandidate[] = []
+    for (const candidate of rawCandidates) {
       if (!candidate.path) {
         continue
       }
       const path = normalizePath(candidate.path)
       const pathKey = comparePath(path)
-      if (usedPaths.has(pathKey)) {
+      if (seenCandidatePaths.has(pathKey) || usedPaths.has(pathKey)) {
         continue
       }
       if (!(await isDirectory(path))) {
         continue
       }
-      if (entries.length >= BOT_SYNC_MAX_PROJECTS) {
-        throw new BotSyncError(
-          'bot_sync_too_large',
-          'This bot has too many projects to sync in one pass.'
-        )
-      }
       const repo =
         (candidate.repoId ? repos.find((entry) => entry.id === candidate.repoId) : undefined) ??
         repos.find((entry) => comparePath(entry.path) === pathKey)
-      const sourceId = repoEntrySourceId(project, path, repo)
+      seenCandidatePaths.add(pathKey)
+      candidates.push({ ...candidate, path, repo })
+    }
+    if (candidates.length === 0) {
+      continue
+    }
+    if (entries.length + candidates.length > BOT_SYNC_MAX_PROJECTS) {
+      throw new BotSyncError(
+        'bot_sync_too_large',
+        'This bot has too many projects to sync in one pass.'
+      )
+    }
+
+    const projectName = (project.displayName || candidates[0]!.displayName || 'Project')
+      .trim()
+      .slice(0, 200)
+    const projectIcon =
+      project.repoIcon ?? candidates.find((candidate) => candidate.repo?.repoIcon)?.repo?.repoIcon
+    const multiRepo = candidates.length > 1
+    const relativePaths = multiRepo ? planMemberRelativePaths(candidates) : ['']
+    const projectPrefix = multiRepo
+      ? allocateRelativeDir(
+          'projects',
+          projectName.length > 0 ? projectName : 'project',
+          project.id,
+          usedDirs
+        )
+      : ''
+    const planned: PlannedProjectMember[] = candidates.map((candidate, index) => {
+      const repo = candidate.repo
+      const sourceId = repoEntrySourceId(project, candidate.path, repo)
       const name = (repo?.displayName || candidate.displayName || project.displayName || sourceId)
         .trim()
         .slice(0, 200)
       const safeName = name.length > 0 ? name : sourceId
+      const relativePath = relativePaths[index] ?? ''
+      const relativeDir = multiRepo
+        ? relativePath.length > 0
+          ? `${projectPrefix}/${relativePath}`
+          : projectPrefix
+        : allocateRelativeDir('projects', safeName, sourceId, usedDirs)
+      return { candidate, repo, sourceId, name: safeName, relativePath, relativeDir }
+    })
+
+    for (const item of planned) {
+      const pathKey = comparePath(item.candidate.path)
       usedPaths.add(pathKey)
-      const relativeDir = allocateRelativeDir('projects', safeName, sourceId, usedDirs)
-      const key = `project:${project.id}:${sourceId}`
-      entryPaths.set(key, path)
+      const key = `project:${project.id}:${item.sourceId}`
+      entryPaths.set(key, item.candidate.path)
+      if (multiRepo) {
+        const skipRoots = new Set<string>()
+        for (const other of candidates) {
+          if (comparePath(other.path) !== pathKey) {
+            skipRoots.add(comparePath(other.path))
+          }
+        }
+        entrySkipRoots.set(key, skipRoots)
+      }
       entries.push({
         key,
         kind: 'project',
-        sourceId,
-        name: safeName,
-        relativeDir,
+        sourceId: item.sourceId,
+        name: item.name,
+        relativeDir: item.relativeDir,
         sourceProjectId: project.id,
-        repoKind: detectRepoKind(repo, path),
-        badgeColor: repo?.badgeColor || project.badgeColor || '#64748b',
-        ...(repo?.repoIcon
-          ? { repoIcon: stripCredentialsDeep(repo.repoIcon) }
+        ...(multiRepo
+          ? {
+              sourceProjectName: projectName.length > 0 ? projectName : 'Project',
+              sourceProjectBadgeColor: project.badgeColor || item.repo?.badgeColor || '#64748b',
+              ...(projectIcon ? { sourceProjectRepoIcon: stripCredentialsDeep(projectIcon) } : {}),
+              sourceProjectMultiRepo: true,
+              ...(item.relativePath.length > 0 ? { projectRelativeDir: item.relativePath } : {})
+            }
+          : {}),
+        repoKind: detectRepoKind(item.repo, item.candidate.path),
+        badgeColor: item.repo?.badgeColor || project.badgeColor || '#64748b',
+        ...(item.repo?.repoIcon
+          ? { repoIcon: stripCredentialsDeep(item.repo.repoIcon) }
           : project.repoIcon
             ? { repoIcon: stripCredentialsDeep(project.repoIcon) }
             : {}),
-        ...(projectGroupNameOf(groups, repo?.projectGroupId)
-          ? { projectGroupName: projectGroupNameOf(groups, repo?.projectGroupId) }
+        ...(projectGroupNameOf(groups, item.repo?.projectGroupId)
+          ? { projectGroupName: projectGroupNameOf(groups, item.repo?.projectGroupId) }
           : {})
       })
     }
@@ -283,12 +320,26 @@ export async function collectBotSyncProjects(
   }
 
   const files: BotSyncSourceProjectFile[] = []
+  const dirBudget = { count: 0 }
   for (const entry of entries) {
     const projectPath = entryPaths.get(entry.key)
     if (!projectPath) {
       continue
     }
-    await walkProjectFiles(projectPath, entry.relativeDir, entry.key, files)
+    const directories: string[] = []
+    await walkProjectFiles(
+      projectPath,
+      entry.relativeDir,
+      entry.key,
+      files,
+      directories,
+      entrySkipRoots.get(entry.key) ?? new Set<string>(),
+      dirBudget
+    )
+    if (directories.length > 0) {
+      directories.sort((left, right) => left.localeCompare(right))
+      entry.directories = directories
+    }
   }
   files.sort((left, right) => left.relativePath.localeCompare(right.relativePath))
   return { entries, files }
@@ -298,29 +349,44 @@ async function walkProjectFiles(
   rootDir: string,
   relativeDir: string,
   entryKey: string,
-  out: BotSyncSourceProjectFile[]
+  out: BotSyncSourceProjectFile[],
+  outDirectories: string[],
+  skipRoots: ReadonlySet<string>,
+  dirBudget: { count: number }
 ): Promise<void> {
-  const stack: { abs: string; rel: string; depth: number }[] = [
-    { abs: rootDir, rel: relativeDir, depth: 0 }
-  ]
-  while (stack.length > 0) {
-    const current = stack.pop()!
-    if (current.depth > MAX_PROJECT_DEPTH) {
-      continue
+  const visit = async (absDir: string, relDir: string, depth: number): Promise<boolean> => {
+    if (depth > MAX_PROJECT_DEPTH) {
+      return true
     }
-    const children = await readdir(current.abs, { withFileTypes: true }).catch(() => null)
+    const children = await readdir(absDir, { withFileTypes: true }).catch(() => null)
     if (!children) {
-      continue
+      return true
     }
     children.sort((left, right) => left.name.localeCompare(right.name))
+    let hasContent = false
     for (const child of children) {
       if (child.isSymbolicLink() || SKIPPED_NAMES.has(child.name)) {
         continue
       }
-      const abs = join(current.abs, child.name)
-      const rel = `${current.rel}/${child.name}`
+      const abs = join(absDir, child.name)
+      const rel = relDir ? `${relDir}/${child.name}` : child.name
       if (child.isDirectory()) {
-        stack.push({ abs, rel, depth: current.depth + 1 })
+        if (skipRoots.has(comparePath(abs))) {
+          hasContent = true
+          continue
+        }
+        const childHasContent = await visit(abs, rel, depth + 1)
+        if (!childHasContent) {
+          if (dirBudget.count >= BOT_SYNC_MAX_PROJECT_DIRS) {
+            throw new BotSyncError(
+              'bot_sync_too_large',
+              'This bot’s projects have too many folders to sync in one pass.'
+            )
+          }
+          dirBudget.count += 1
+          outDirectories.push(rel)
+        }
+        hasContent = true
         continue
       }
       if (!child.isFile()) {
@@ -336,7 +402,15 @@ async function walkProjectFiles(
           'This bot’s projects have too many files to sync in one pass.'
         )
       }
-      out.push({ entryKey, relativePath: rel, sourcePath: abs, size: stats.size })
+      out.push({
+        entryKey,
+        relativePath: `${relativeDir}/${rel}`,
+        sourcePath: abs,
+        size: stats.size
+      })
+      hasContent = true
     }
+    return hasContent
   }
+  await visit(rootDir, '', 0)
 }

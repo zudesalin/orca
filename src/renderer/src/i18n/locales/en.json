@@ -36529,7 +36529,8 @@
         "projects": "Projects",
         "workspaces": "Workspaces",
         "projectFiles": "Project files",
-        "projectBytes": "Project size"
+        "projectBytes": "Project size",
+        "projectDirs": "Folders"
       },
       "conflicts": {
         "title": "Skipped because they already exist"

@@ -18,6 +18,7 @@ export function StatsTable({ stats }: { stats: BotSyncStats }): React.JSX.Elemen
     { key: 'items', label: t('bots.sync.stats.items', 'Items') },
     { key: 'projects', label: t('bots.sync.stats.projects', 'Projects') },
     { key: 'workspaces', label: t('bots.sync.stats.workspaces', 'Workspaces') },
+    { key: 'projectDirs', label: t('bots.sync.stats.projectDirs', 'Folders') },
     { key: 'projectFiles', label: t('bots.sync.stats.projectFiles', 'Project files') },
     {
       key: 'projectBytes',

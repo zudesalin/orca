@@ -39,6 +39,7 @@ const RESULT = (dryRun: boolean): BotSyncPushResult => ({
     items: { added: 5, skipped: 1 },
     projects: { added: 2, skipped: 1 },
     workspaces: { added: 1, skipped: 0 },
+    projectDirs: { added: 4, skipped: 1 },
     projectFiles: { added: 187, skipped: 24 },
     projectBytes: { added: 4_500_000, skipped: 800_000 }
   },
