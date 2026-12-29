@@ -266,6 +266,8 @@ export const electronViteConfig: UserConfig = {
       ...DARK_BUILD_DEFINES
     },
     resolve: {
+      // Duplicate React copies leave their hooks dispatcher null and crash the sidebar in production.
+      dedupe: ['react', 'react-dom'],
       alias: {
         ...markdownParserAliases,
         '@renderer': resolve('src/renderer/src'),

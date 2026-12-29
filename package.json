@@ -147,6 +147,7 @@
     "verify:cli-bin": "node config/scripts/cli-build/verify-cli-bin.mjs",
     "verify:built-skills-cli": "node config/scripts/runtime-verification/skills-cli/verify-skills-cli-runtime.cjs out",
     "verify:renderer-boot-graph": "node config/scripts/desktop-build/output-contracts/verify-renderer-boot-graph.mjs",
+    "verify:renderer-single-react": "node config/scripts/desktop-build/output-contracts/verify-renderer-single-react.mjs",
     "verify:localization-catalogs": "bun config/scripts/localization/catalog-validation/verify-localization-catalogs.mjs",
     "verify:localization-catalog": "node config/scripts/localization/catalog-validation/verify-localization-catalog.mjs",
     "sync:localization-catalog": "node config/scripts/localization/catalog-validation/verify-localization-catalog.mjs --fix",
