@@ -37135,6 +37135,7 @@
     "sync": {
       "title": "Synchroniser {{name}} vers un autre ordinateur",
       "subtitle": "Ajoute uniquement ce qui manque sur l’ordinateur cible. Le contenu existant reste intact.",
+      "projectRoot": "Dossier cible : {{path}}",
       "appendOnlyNotice": "Ajout uniquement : les sessions, messages, fichiers, paramètres et éléments existants sur l’ordinateur cible ne sont jamais écrasés ni supprimés.",
       "hosts": {
         "label": "Ordinateur cible",
@@ -37155,6 +37156,14 @@
         "createSummary": "Crée {{name}} ({{id}}) sur {{host}}",
         "writeTo": "Écrit vers {{host}} › {{name}} ({{id}})"
       },
+      "targetDir": {
+        "label": "Dossier cible",
+        "placeholder": "/chemin/sur/l’ordinateur/cible",
+        "hint": "Les projets et espaces de travail sont copiés dans ce dossier sur l’ordinateur cible. Les fichiers existants ne sont jamais écrasés.",
+        "loading": "Chargement du dossier par défaut…",
+        "rememberedHint": "Le dossier choisi la dernière fois est utilisé. Vous pouvez le modifier avant de synchroniser.",
+        "defaultHint": "Dossier par défaut : {{path}}"
+      },
       "scopes": {
         "label": "Que synchroniser",
         "conversations": "Conversations",
@@ -37162,6 +37171,8 @@
         "botConfig": "Paramètres et mémoire du bot",
         "botConfigHint": "SOUL.md, MEMORY.md, fichiers memory et paramètres du bot. Seuls les fichiers et clés manquants sont ajoutés ; ceux qui existent sont ignorés.",
         "items": "Éléments",
+        "projects": "Projets et espaces de travail",
+        "projectsHint": "Dépôts de projets et espaces de travail des bots, avec leurs fichiers. Les fichiers manquants sont copiés dans le dossier cible ; les fichiers existants sont conservés.",
         "itemsHint": "Éléments et historiques d’activité. Seuls les éléments manquants sont ajoutés ; ceux qui existent sont ignorés.",
         "required": "Choisissez au moins un type de contenu à synchroniser."
       },
@@ -37195,7 +37206,11 @@
         "messages": "Messages",
         "files": "Fichiers",
         "config": "Clés de paramètres",
-        "items": "Éléments"
+        "items": "Éléments",
+        "projects": "Projets",
+        "workspaces": "Espaces de travail",
+        "projectFiles": "Fichiers de projet",
+        "projectBytes": "Taille du projet"
       },
       "conflicts": {
         "title": "Ignorés car déjà présents"
@@ -37205,6 +37220,7 @@
         "targetUnpaired": "Cet ordinateur n’est pas appairé avec celui-ci. Appairez les deux ordinateurs Orca, puis réessayez.",
         "targetBotMissing": "Le bot sélectionné n’existe plus sur l’ordinateur cible. Choisissez un autre bot cible ou créez-en un nouveau.",
         "sourceBotMissing": "Ce bot n’existe plus sur cet ordinateur.",
+        "targetDirInvalid": "Choisissez un dossier avec un chemin absolu sur l’ordinateur cible.",
         "sourceBotNotLocal": "Seuls les bots de cet ordinateur peuvent être synchronisés.",
         "tooLarge": "Ce bot est trop volumineux pour être synchronisé en une seule fois. Choisissez moins de types de contenu et réessayez.",
         "unavailable": "La synchronisation n’est pas disponible sur cet ordinateur.",

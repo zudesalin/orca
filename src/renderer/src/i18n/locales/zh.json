@@ -36359,6 +36359,7 @@
     "sync": {
       "title": "将 {{name}} 同步到另一台电脑",
       "subtitle": "只补充目标电脑上缺少的内容，已有内容保持不变。",
+      "projectRoot": "目标目录：{{path}}",
       "appendOnlyNotice": "只增模式：目标电脑上已有的会话、消息、文件、设置和条目绝不会被覆盖或删除。",
       "hosts": {
         "label": "目标电脑",
@@ -36379,6 +36380,14 @@
         "createSummary": "将在 {{host}} 上创建 {{name}}（{{id}}）",
         "writeTo": "写入 {{host}} › {{name}}（{{id}}）"
       },
+      "targetDir": {
+        "label": "目标目录",
+        "placeholder": "/目标电脑上的路径",
+        "hint": "项目和 workspace 会复制到目标电脑上的这个目录。已有文件绝不会被覆盖。",
+        "loading": "正在加载默认目录…",
+        "rememberedHint": "使用上次选择的目录。同步前可以更改。",
+        "defaultHint": "默认目录：{{path}}"
+      },
       "scopes": {
         "label": "同步内容",
         "conversations": "对话记录",
@@ -36386,6 +36395,8 @@
         "botConfig": "Bot 设定与记忆",
         "botConfigHint": "SOUL.md、MEMORY.md、memory 文件和 bot 设置。只添加缺少的文件和键，已有的跳过。",
         "items": "条目",
+        "projects": "项目与工作区",
+        "projectsHint": "项目仓库和 bot 工作区及其中的文件。缺少的文件会复制到目标目录，已有文件保留。",
         "itemsHint": "条目和活动记录。只添加缺少的条目，已有的跳过。",
         "required": "请至少选择一种要同步的内容。"
       },
@@ -36419,7 +36430,11 @@
         "messages": "消息",
         "files": "文件",
         "config": "设置键",
-        "items": "条目"
+        "items": "条目",
+        "projects": "项目",
+        "workspaces": "工作区",
+        "projectFiles": "项目文件",
+        "projectBytes": "项目大小"
       },
       "conflicts": {
         "title": "因已存在而跳过"
@@ -36429,6 +36444,7 @@
         "targetUnpaired": "这台电脑尚未与本机配对。请先将两台 Orca 电脑配对后重试。",
         "targetBotMissing": "目标电脑上所选 bot 已不存在。请选择其他目标 bot 或创建新 bot。",
         "sourceBotMissing": "这台电脑上的该 bot 已不存在。",
+        "targetDirInvalid": "请选择目标电脑上的绝对路径目录。",
         "sourceBotNotLocal": "只能同步这台电脑上的 bot。",
         "tooLarge": "该 bot 数据过大，无法一次同步。请减少内容类型后重试。",
         "unavailable": "这台电脑无法使用同步功能。",

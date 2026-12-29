@@ -36319,6 +36319,7 @@
     "sync": {
       "title": "{{name}} mit einem anderen Computer synchronisieren",
       "subtitle": "Fügt nur hinzu, was auf dem Zielcomputer fehlt. Vorhandene Inhalte bleiben unverändert.",
+      "projectRoot": "Zielordner: {{path}}",
       "appendOnlyNotice": "Nur hinzufügen: Vorhandene Sitzungen, Nachrichten, Dateien, Einstellungen und Einträge auf dem Zielcomputer werden niemals überschrieben oder gelöscht.",
       "hosts": {
         "label": "Zielcomputer",
@@ -36339,6 +36340,14 @@
         "createSummary": "Erstellt {{name}} ({{id}}) auf {{host}}",
         "writeTo": "Schreibt nach {{host}} › {{name}} ({{id}})"
       },
+      "targetDir": {
+        "label": "Zielordner",
+        "placeholder": "/Pfad/auf/dem/Zielcomputer",
+        "hint": "Projekte und Arbeitsbereiche werden auf dem Zielcomputer in diesen Ordner kopiert. Vorhandene Dateien werden nie überschrieben.",
+        "loading": "Standardordner wird geladen…",
+        "rememberedHint": "Zuletzt gewählter Ordner wird verwendet. Du kannst ihn vor dem Synchronisieren ändern.",
+        "defaultHint": "Standardordner: {{path}}"
+      },
       "scopes": {
         "label": "Was synchronisieren",
         "conversations": "Unterhaltungen",
@@ -36346,6 +36355,8 @@
         "botConfig": "Bot-Einstellungen und Erinnerungen",
         "botConfigHint": "SOUL.md, MEMORY.md, memory-Dateien und Bot-Einstellungen. Fehlende Dateien und Schlüssel werden hinzugefügt; vorhandene übersprungen.",
         "items": "Einträge",
+        "projects": "Projekte und Arbeitsbereiche",
+        "projectsHint": "Projekt-Repositories und Bot-Arbeitsbereiche samt Dateien. Fehlende Dateien werden in den Zielordner kopiert; vorhandene Dateien bleiben erhalten.",
         "itemsHint": "Einträge und Aktivitätsdatensätze. Fehlende Einträge werden hinzugefügt; vorhandene übersprungen.",
         "required": "Wähle mindestens eine Art von Inhalten zum Synchronisieren."
       },
@@ -36379,7 +36390,11 @@
         "messages": "Nachrichten",
         "files": "Dateien",
         "config": "Einstellungsschlüssel",
-        "items": "Einträge"
+        "items": "Einträge",
+        "projects": "Projekte",
+        "workspaces": "Arbeitsbereiche",
+        "projectFiles": "Projektdateien",
+        "projectBytes": "Projektgröße"
       },
       "conflicts": {
         "title": "Übersprungen, weil bereits vorhanden"
@@ -36389,6 +36404,7 @@
         "targetUnpaired": "Dieser Computer ist nicht mit diesem Computer gekoppelt. Kopple beide Orca-Computer und versuche es erneut.",
         "targetBotMissing": "Der ausgewählte Bot existiert auf dem Zielcomputer nicht mehr. Wähle einen anderen Ziel-Bot oder erstelle einen neuen.",
         "sourceBotMissing": "Dieser Bot existiert auf diesem Computer nicht mehr.",
+        "targetDirInvalid": "Wähle einen absoluten Ordner auf dem Zielcomputer.",
         "sourceBotNotLocal": "Nur Bots auf diesem Computer können synchronisiert werden.",
         "tooLarge": "Dieser Bot ist zu groß für eine Synchronisierung. Wähle weniger Inhaltstypen und versuche es erneut.",
         "unavailable": "Synchronisierung ist auf diesem Computer nicht verfügbar.",

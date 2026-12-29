@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+﻿import { afterEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { openJournalDomainDatabase } from '../native-chat/agent-session-journal/database/journal-domain-database'
@@ -12,7 +12,12 @@ import {
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { createTestSyncStore, makeTestBot } from '../computer-sync/computer-sync-test-fixture'
 import type { BotSyncSourceEnv } from './bot-sync-runtime'
-import { listBotSyncHostsFromRuntime, pushBotSyncFromEnv } from './bot-sync-runtime'
+import {
+  listBotSyncHostsFromRuntime,
+  pushBotSync,
+  pushBotSyncFromEnv,
+  runtimeBotSyncTargetDeps
+} from './bot-sync-runtime'
 import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
 
 const tempDirs: string[] = []
@@ -177,12 +182,11 @@ describe('botSync wire protocol', () => {
       environmentId: 'env-b',
       targetBotId: 'bot-2',
       createIfMissing: false,
-      scopes: { conversations: true, botConfig: true, items: false }
+      scopes: { conversations: true, botConfig: true, items: false, projects: false }
     })
 
     const hosts = await listBotSyncHostsFromRuntime({
-      store: sourceStore.store,
-      parts: { orchestration: env.orchestration }
+      parts: { host: { store: sourceStore.store }, orchestration: env.orchestration }
     })
     expect(hosts.hosts).toEqual([
       {
@@ -213,6 +217,131 @@ describe('botSync wire protocol', () => {
     expect(seenMethods).toContain(`env-b:${BOT_SYNC_PUSH_METHOD}`)
   })
 
+  it('creates a new bot with a generated id from the real runtime parts shape and stays idempotent', async () => {
+    const root = makeRoot()
+    const sourceDir = join(root, 'source')
+    const targetDir = join(root, 'target')
+    mkdirSync(join(sourceDir, 'bots', 'celue'), { recursive: true })
+    mkdirSync(join(targetDir, 'bots', 'other'), { recursive: true })
+    const sourceStore = createTestSyncStore(sourceDir)
+    const targetStore = createTestSyncStore(targetDir)
+    sourceStore.store.saveBot(
+      makeTestBot({
+        id: 'source-bot',
+        name: '绛栫暐ing',
+        folder: 'celue',
+        folderWorkspaceId: 'fw-src',
+        permissionMode: 'accept-edits',
+        sidebarOrder: 7
+      })
+    )
+    targetStore.store.saveBot(
+      makeTestBot({
+        id: 'other-bot',
+        name: 'Other',
+        folder: 'other',
+        folderWorkspaceId: 'fw-other'
+      })
+    )
+    seedSession(join(sourceDir, 'agent-session-domain.db'), {
+      sessionId: 's1',
+      workspaceId: folderWorkspaceKey('fw-src'),
+      itemIds: ['m1', 'm2']
+    })
+    const targetDeps: BotSyncTargetDeps = {
+      store: targetStore.store,
+      paths: {
+        botsRoot: () => join(targetDir, 'bots'),
+        agentSessionDbFile: () => join(targetDir, 'agent-session-domain.db'),
+        botItemsFile: () => join(targetDir, 'bot-items.sqlite')
+      }
+    }
+    const targetRuntime = { parts: { host: { store: targetStore.store } } }
+    expect(runtimeBotSyncTargetDeps(targetRuntime).store).toBe(targetStore.store)
+    const orchestration = {
+      listOrchestrationWorkerServers: async () => [{ environmentId: 'env-b', name: 'Other PC' }],
+      callOrchestrationWorkerServer: async (
+        _selector: string,
+        method: string,
+        params: unknown
+      ): Promise<unknown> => {
+        expect(method).toBe(BOT_SYNC_PUSH_METHOD)
+        const parsed = BotSyncPushParams.parse(JSON.parse(JSON.stringify(params)))
+        return JSON.parse(JSON.stringify(await applyBotSyncPackage(targetDeps, parsed)))
+      }
+    }
+    const sourceRuntime = {
+      parts: { host: { store: sourceStore.store }, orchestration }
+    }
+    const newBotId = '11111111-2222-4333-8444-555555555555'
+    const request = BotSyncRequestParams.parse({
+      sourceBotId: 'source-bot',
+      environmentId: 'env-b',
+      targetBotId: newBotId,
+      createIfMissing: true,
+      scopes: { conversations: true, botConfig: true, items: false, projects: false }
+    })
+
+    const preview = await pushBotSync(sourceRuntime, request, true)
+    expect(preview.dryRun).toBe(true)
+    expect(preview.target).toEqual({ botId: newBotId, botName: '绛栫暐ing', created: true })
+    expect(preview.stats.sessions).toEqual({ added: 1, skipped: 0 })
+    expect(preview.stats.messages).toEqual({ added: 2, skipped: 0 })
+    expect(preview.stats.files).toEqual({ added: 0, skipped: 0 })
+    expect(targetStore.store.getBots().map((bot) => bot.id)).toEqual(['other-bot'])
+
+    const pushed = await pushBotSync(sourceRuntime, request, false)
+    expect(pushed.dryRun).toBe(false)
+    expect(pushed.target).toEqual({ botId: newBotId, botName: '绛栫暐ing', created: true })
+    const created = targetStore.store.getBots().find((bot) => bot.id === newBotId)
+    expect(created).toMatchObject({
+      name: '绛栫暐ing',
+      folder: 'ing',
+      permissionMode: 'accept-edits',
+      sidebarOrder: 7
+    })
+    expect(created?.folderWorkspaceId).not.toBe('pending')
+    const targetHome = join(targetDir, 'bots', created!.folder)
+    expect(JSON.parse(readFileSync(join(targetHome, 'bot.json'), 'utf8'))).toMatchObject({
+      id: newBotId,
+      name: '绛栫暐ing'
+    })
+    expect(targetStore.folderWorkspaces.some((ws) => ws.folderPath === targetHome)).toBe(true)
+    const { db } = openJournalDomainDatabase(join(targetDir, 'agent-session-domain.db'))
+    try {
+      expect(db.prepare('SELECT session_id FROM agent_session_records').all()).toEqual([
+        { session_id: 's1' }
+      ])
+      expect(
+        db.prepare('SELECT workspace_id FROM journal_chat_state WHERE session_id = ?').get('s1')
+      ).toEqual({ workspace_id: folderWorkspaceKey(created!.folderWorkspaceId) })
+    } finally {
+      db.close()
+    }
+
+    const replayPreview = await pushBotSync(sourceRuntime, request, true)
+    expect(replayPreview.target.created).toBe(false)
+    expect(replayPreview.stats.sessions).toEqual({ added: 0, skipped: 1 })
+    expect(replayPreview.stats.files).toEqual({ added: 0, skipped: 0 })
+    const replayPush = await pushBotSync(sourceRuntime, request, false)
+    expect(replayPush.target.created).toBe(false)
+    expect(replayPush.stats.messages).toEqual({ added: 0, skipped: 2 })
+    expect(
+      targetStore.store
+        .getBots()
+        .map((bot) => bot.id)
+        .sort()
+    ).toEqual([newBotId, 'other-bot'])
+    expect(existsSync(join(targetDir, 'bots', 'ing-2'))).toBe(false)
+    await expect(
+      pushBotSync(
+        sourceRuntime,
+        { ...request, targetBotId: 'ghost-bot', createIfMissing: false },
+        true
+      )
+    ).rejects.toMatchObject({ code: 'target_bot_missing' })
+  })
+
   it('reports unpaired hosts and offline targets with clear errors', async () => {
     const fixture = makeEnv()
     const servers = [{ environmentId: 'env-b', name: 'Other Mac' }]
@@ -237,7 +366,7 @@ describe('botSync wire protocol', () => {
       environmentId: 'env-missing',
       targetBotId: 'bot-1',
       createIfMissing: true,
-      scopes: { conversations: true, botConfig: false, items: false }
+      scopes: { conversations: true, botConfig: false, items: false, projects: false }
     })
     await expect(pushBotSyncFromEnv(baseEnv, request, true)).rejects.toMatchObject({
       code: 'bot_sync_target_unpaired'
@@ -285,7 +414,7 @@ describe('botSync wire protocol', () => {
           environmentId: 'env-b',
           targetBotId: 'missing',
           createIfMissing: false,
-          scopes: { conversations: true, botConfig: false, items: false }
+          scopes: { conversations: true, botConfig: false, items: false, projects: false }
         },
         true
       )

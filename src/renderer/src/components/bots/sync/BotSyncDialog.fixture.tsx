@@ -36,18 +36,29 @@ const RESULT = (dryRun: boolean): BotSyncPushResult => ({
     messages: { added: 42, skipped: 18 },
     files: { added: 2, skipped: 3 },
     config: { added: 4, skipped: 6 },
-    items: { added: 5, skipped: 1 }
+    items: { added: 5, skipped: 1 },
+    projects: { added: 2, skipped: 1 },
+    workspaces: { added: 1, skipped: 0 },
+    projectFiles: { added: 187, skipped: 24 },
+    projectBytes: { added: 4_500_000, skipped: 800_000 }
   },
+  projectRoot: '/Users/studio/Orca/workspaces',
   conflicts: [
+    'project:orca (kept existing)',
     'session:s-2 (kept existing)',
     'file:MEMORY.md (kept existing)',
     'file:memory/notes.md (kept existing)',
     'config:permissionMode (kept existing)',
+    'file:projects/orca/src/main.ts (kept existing)',
     'item:#12 (kept existing)'
   ]
 })
 
 const loadHosts = async (): Promise<BotSyncHostsResult> => HOSTS
+const loadTargetInfo = async (): Promise<{ defaultDir: string; rememberedDir: string | null }> => ({
+  defaultDir: '/Users/studio/Orca/workspaces',
+  rememberedDir: null
+})
 const preview = async (_request: BotSyncRequest): Promise<BotSyncPushResult> => RESULT(true)
 const push = async (_request: BotSyncRequest): Promise<BotSyncPushResult> => RESULT(false)
 
@@ -72,7 +83,7 @@ function Stage({
   )
 }
 
-function DialogStage({ height }: { height?: number }): React.JSX.Element {
+function DialogStage({ height = 1000 }: { height?: number }): React.JSX.Element {
   return (
     <Stage height={height}>
       {() => (
@@ -80,6 +91,7 @@ function DialogStage({ height }: { height?: number }): React.JSX.Element {
           bot={BOT}
           onClose={() => {}}
           loadHosts={loadHosts}
+          loadTargetInfo={loadTargetInfo}
           preview={preview}
           push={push}
         />
@@ -107,7 +119,7 @@ export const setup = defineFixture({ width: 584, render: () => <DialogStage /> }
 
 export const previewStep = defineFixture({
   width: 584,
-  render: () => <DialogStage height={780} />,
+  render: () => <DialogStage height={940} />,
   interact: async () => {
     await clickWhenReady('[data-bot-sync-preview]')
     await settle(200)
@@ -116,7 +128,7 @@ export const previewStep = defineFixture({
 
 export const resultStep = defineFixture({
   width: 584,
-  render: () => <DialogStage height={720} />,
+  render: () => <DialogStage height={880} />,
   interact: async () => {
     await clickWhenReady('[data-bot-sync-preview]')
     await settle(200)

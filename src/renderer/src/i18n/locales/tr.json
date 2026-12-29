@@ -36209,6 +36209,7 @@
     "sync": {
       "title": "{{name}} botunu başka bir bilgisayara senkronize et",
       "subtitle": "Yalnızca hedef bilgisayarda eksik olanları ekler. Mevcut içerik değişmeden kalır.",
+      "projectRoot": "Hedef klasör: {{path}}",
       "appendOnlyNotice": "Yalnızca ekleme: hedef bilgisayardaki mevcut oturumlar, mesajlar, dosyalar, ayarlar ve öğeler asla üzerine yazılmaz veya silinmez.",
       "hosts": {
         "label": "Hedef bilgisayar",
@@ -36229,6 +36230,14 @@
         "createSummary": "{{host}} üzerinde {{name}} ({{id}}) oluşturur",
         "writeTo": "{{host}} › {{name}} ({{id}}) hedefine yazar"
       },
+      "targetDir": {
+        "label": "Hedef klasör",
+        "placeholder": "/hedef/bilgisayardaki/yol",
+        "hint": "Projeler ve çalışma alanları hedef bilgisayardaki bu klasöre kopyalanır. Mevcut dosyaların üzerine asla yazılmaz.",
+        "loading": "Varsayılan klasör yükleniyor…",
+        "rememberedHint": "Geçen sefer seçtiğiniz klasör kullanılıyor. Eşitlemeden önce değiştirebilirsiniz.",
+        "defaultHint": "Varsayılan klasör: {{path}}"
+      },
       "scopes": {
         "label": "Neler senkronize edilsin",
         "conversations": "Sohbetler",
@@ -36236,6 +36245,8 @@
         "botConfig": "Bot ayarları ve bellek",
         "botConfigHint": "SOUL.md, MEMORY.md, memory dosyaları ve bot ayarları. Yalnızca eksik dosya ve anahtarlar eklenir; mevcut olanlar atlanır.",
         "items": "Öğeler",
+        "projects": "Projeler ve çalışma alanları",
+        "projectsHint": "Proje depoları ve bot çalışma alanları, dosyalarıyla birlikte. Eksik dosyalar hedef klasöre kopyalanır; mevcut dosyalar korunur.",
         "itemsHint": "Öğeler ve etkinlik kayıtları. Yalnızca eksik öğeler eklenir; mevcut olanlar atlanır.",
         "required": "Senkronize etmek için en az bir içerik türü seçin."
       },
@@ -36269,7 +36280,11 @@
         "messages": "Mesajlar",
         "files": "Dosyalar",
         "config": "Ayar anahtarları",
-        "items": "Öğeler"
+        "items": "Öğeler",
+        "projects": "Projeler",
+        "workspaces": "Çalışma alanları",
+        "projectFiles": "Proje dosyaları",
+        "projectBytes": "Proje boyutu"
       },
       "conflicts": {
         "title": "Zaten var olduğu için atlandı"
@@ -36279,6 +36294,7 @@
         "targetUnpaired": "O bilgisayar bununla eşleştirilmemiş. İki Orca bilgisayarını eşleştirip tekrar deneyin.",
         "targetBotMissing": "Seçilen bot hedef bilgisayarda artık yok. Başka bir hedef bot seçin veya yeni bir bot oluşturun.",
         "sourceBotMissing": "Bu bot artık bu bilgisayarda yok.",
+        "targetDirInvalid": "Hedef bilgisayarda mutlak yola sahip bir klasör seçin.",
         "sourceBotNotLocal": "Yalnızca bu bilgisayardaki botlar senkronize edilebilir.",
         "tooLarge": "Bu bot tek seferde senkronize edilemeyecek kadar büyük. Daha az içerik türü seçip tekrar deneyin.",
         "unavailable": "Bu bilgisayarda senkronizasyon kullanılamıyor.",

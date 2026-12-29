@@ -7,7 +7,8 @@ import { makeTestBot } from '../../../../../shared/bots/core/bot.test-fixture'
 import type {
   BotSyncHostsResult,
   BotSyncPushResult,
-  BotSyncRequest
+  BotSyncRequest,
+  BotSyncTargetDirInfo
 } from '../../../../../shared/computer-sync/bot-sync-protocol'
 
 vi.mock('@/i18n/use-translate', () => ({
@@ -45,14 +46,28 @@ const result = (dryRun: boolean, created = false): BotSyncPushResult => ({
     messages: { added: 3, skipped: 2 },
     files: { added: 1, skipped: 1 },
     config: { added: 2, skipped: 1 },
-    items: { added: 0, skipped: 0 }
+    items: { added: 0, skipped: 0 },
+    projects: { added: 0, skipped: 0 },
+    workspaces: { added: 0, skipped: 0 },
+    projectFiles: { added: 0, skipped: 0 },
+    projectBytes: { added: 0, skipped: 0 }
   },
   conflicts: ['file:MEMORY.md (kept existing)']
 })
 
+const targetInfo: BotSyncTargetDirInfo = {
+  defaultDir: '/target/workspaces',
+  rememberedDir: null
+}
+const loadTargetInfo = vi.fn(async () => targetInfo)
+
 const source = makeTestBot({ id: 'bot-1', name: 'Reviewer' })
 
-beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  loadTargetInfo.mockClear()
+  loadTargetInfo.mockResolvedValue(targetInfo)
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -69,6 +84,7 @@ describe('BotSyncDialog', () => {
         bot={source}
         onClose={onClose}
         loadHosts={loadHosts}
+        loadTargetInfo={loadTargetInfo}
         preview={preview}
         push={push}
       />
@@ -78,6 +94,10 @@ describe('BotSyncDialog', () => {
     expect(screen.getByText('Online')).toBeTruthy()
     expect(screen.getByText('Offline')).toBeTruthy()
     expect(screen.getByText('Writes to Office PC › Reviewer (bot-1)')).toBeTruthy()
+    const targetDirInput = screen.getByLabelText('Target folder') as HTMLInputElement
+    await waitFor(() => expect(targetDirInput.value).toBe('/target/workspaces'))
+    expect(loadTargetInfo).toHaveBeenCalledWith('host-a')
+    expect(screen.getByText('Default folder: /target/workspaces')).toBeTruthy()
     expect(
       screen.getByText(
         'Append-only: existing sessions, messages, files, settings, and items on the target computer are never overwritten or deleted.'
@@ -86,9 +106,11 @@ describe('BotSyncDialog', () => {
 
     const conversations = screen.getByRole('checkbox', { name: /^Conversations/ })
     const botConfig = screen.getByRole('checkbox', { name: /^Bot settings and memory/ })
+    const projects = screen.getByRole('checkbox', { name: /^Projects and workspaces/ })
     const items = screen.getByRole('checkbox', { name: /^Items/ })
     expect(conversations.getAttribute('aria-checked')).toBe('true')
     expect(botConfig.getAttribute('aria-checked')).toBe('true')
+    expect(projects.getAttribute('aria-checked')).toBe('true')
     expect(items.getAttribute('aria-checked')).toBe('false')
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
@@ -98,7 +120,8 @@ describe('BotSyncDialog', () => {
       environmentId: 'host-a',
       targetBotId: 'bot-1',
       createIfMissing: false,
-      scopes: { conversations: true, botConfig: true, items: false }
+      scopes: { conversations: true, botConfig: true, items: false, projects: true },
+      targetDir: '/target/workspaces'
     })
 
     await screen.findByText('Review sync')
@@ -112,7 +135,8 @@ describe('BotSyncDialog', () => {
       environmentId: 'host-a',
       targetBotId: 'bot-1',
       createIfMissing: false,
-      scopes: { conversations: true, botConfig: true, items: false }
+      scopes: { conversations: true, botConfig: true, items: false, projects: true },
+      targetDir: '/target/workspaces'
     })
 
     await screen.findByText('Sync complete')
@@ -128,6 +152,7 @@ describe('BotSyncDialog', () => {
         bot={source}
         onClose={vi.fn()}
         loadHosts={vi.fn(async () => hosts)}
+        loadTargetInfo={loadTargetInfo}
         preview={preview}
         push={vi.fn()}
       />
@@ -161,6 +186,7 @@ describe('BotSyncDialog', () => {
             }
           ]
         }))}
+        loadTargetInfo={loadTargetInfo}
         preview={preview}
         push={vi.fn()}
       />
@@ -189,6 +215,7 @@ describe('BotSyncDialog', () => {
         }
         onClose={vi.fn()}
         loadHosts={loadHosts}
+        loadTargetInfo={loadTargetInfo}
         preview={vi.fn()}
         push={vi.fn()}
       />
@@ -208,6 +235,7 @@ describe('BotSyncDialog', () => {
         bot={source}
         onClose={vi.fn()}
         loadHosts={vi.fn(async () => hosts)}
+        loadTargetInfo={loadTargetInfo}
         preview={preview}
         push={vi.fn()}
       />
@@ -218,5 +246,99 @@ describe('BotSyncDialog', () => {
     await screen.findByText(
       'The target computer is offline or unreachable. Check its pairing and connection, then try again.'
     )
+  })
+
+  it('prefills a remembered target folder and shows project stats and the target folder', async () => {
+    loadTargetInfo.mockResolvedValue({
+      defaultDir: '/target/default',
+      rememberedDir: '/target/remembered'
+    })
+    const projectResult: BotSyncPushResult = {
+      ...result(false),
+      stats: {
+        ...result(false).stats,
+        sessions: { added: 0, skipped: 0 },
+        messages: { added: 0, skipped: 0 },
+        files: { added: 0, skipped: 0 },
+        config: { added: 0, skipped: 0 },
+        items: { added: 0, skipped: 0 },
+        projects: { added: 1, skipped: 0 },
+        workspaces: { added: 1, skipped: 0 },
+        projectFiles: { added: 3, skipped: 2 },
+        projectBytes: { added: 4_500_000, skipped: 800_000 }
+      },
+      projectRoot: '/target/custom',
+      conflicts: ['project:Repo (kept existing)']
+    }
+    const preview = vi.fn(async (_request: BotSyncRequest) => projectResult)
+    const push = vi.fn(async (_request: BotSyncRequest) => projectResult)
+    render(
+      <BotSyncDialog
+        bot={source}
+        onClose={vi.fn()}
+        loadHosts={vi.fn(async () => hosts)}
+        loadTargetInfo={loadTargetInfo}
+        preview={preview}
+        push={push}
+      />
+    )
+
+    await screen.findByText('Office PC')
+    const input = screen.getByLabelText('Target folder') as HTMLInputElement
+    await waitFor(() => expect(input.value).toBe('/target/remembered'))
+    expect(
+      screen.getByText('Using the folder you chose last time. You can change it before syncing.')
+    ).toBeTruthy()
+    fireEvent.change(input, { target: { value: '/target/custom' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(1))
+    expect(preview.mock.calls[0]?.[0]).toMatchObject({
+      targetDir: '/target/custom',
+      scopes: { projects: true }
+    })
+
+    await screen.findByText('Review sync')
+    expect(screen.getByText('5 to add · 2 skipped')).toBeTruthy()
+    expect(screen.getByText('Projects')).toBeTruthy()
+    expect(screen.getByText('Workspaces')).toBeTruthy()
+    expect(screen.getByText('Project files')).toBeTruthy()
+    expect(screen.getByText('Project size')).toBeTruthy()
+    expect(screen.getByText('4.3 MB')).toBeTruthy()
+    expect(screen.getByText('781 KB')).toBeTruthy()
+    expect(screen.getByText('Target folder: /target/custom')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }))
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    await screen.findByText('Sync complete')
+    expect(screen.getByText('Target folder: /target/custom')).toBeTruthy()
+  })
+
+  it('hides the target folder and omits it when project sync is turned off', async () => {
+    const preview = vi.fn(async (_request: BotSyncRequest) => result(true))
+    render(
+      <BotSyncDialog
+        bot={source}
+        onClose={vi.fn()}
+        loadHosts={vi.fn(async () => hosts)}
+        loadTargetInfo={loadTargetInfo}
+        preview={preview}
+        push={vi.fn()}
+      />
+    )
+
+    await screen.findByText('Office PC')
+    const input = screen.getByLabelText('Target folder') as HTMLInputElement
+    await waitFor(() => expect(input.value).toBe('/target/workspaces'))
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Projects and workspaces/ }))
+    expect(screen.queryByLabelText('Target folder')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(1))
+    expect(preview.mock.calls[0]?.[0]).toEqual({
+      sourceBotId: 'bot-1',
+      environmentId: 'host-a',
+      targetBotId: 'bot-1',
+      createIfMissing: false,
+      scopes: { conversations: true, botConfig: true, items: false, projects: false }
+    })
   })
 })

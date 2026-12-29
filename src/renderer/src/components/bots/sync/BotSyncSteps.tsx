@@ -33,6 +33,15 @@ export function BotSyncPreviewStep({
   return (
     <>
       {target ? <TargetSummary hostName={hostName} target={target} /> : null}
+      {result.projectRoot ? (
+        <p
+          data-bot-sync-project-root=""
+          className="truncate font-mono text-[11px] text-muted-foreground"
+          title={result.projectRoot}
+        >
+          {t('bots.sync.projectRoot', 'Target folder: {{path}}', { path: result.projectRoot })}
+        </p>
+      ) : null}
       <p className="text-sm text-foreground">
         {result.target.created
           ? t('bots.sync.preview.creating', 'A new bot will be created on the target computer.')
@@ -92,6 +101,15 @@ export function BotSyncResultStep({
   const added = totalAdded(result.stats)
   return (
     <>
+      {result.projectRoot ? (
+        <p
+          data-bot-sync-project-root=""
+          className="truncate font-mono text-[11px] text-muted-foreground"
+          title={result.projectRoot}
+        >
+          {t('bots.sync.projectRoot', 'Target folder: {{path}}', { path: result.projectRoot })}
+        </p>
+      ) : null}
       {added === 0 ? (
         <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">
           {t(

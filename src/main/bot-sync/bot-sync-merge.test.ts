@@ -390,7 +390,7 @@ function makeFixture(options: { withTargetBot?: boolean } = {}): Fixture {
           environmentId: 'env-target',
           targetBotId: 'target-bot',
           createIfMissing: true,
-          scopes: { conversations: true, botConfig: true, items: true }
+          scopes: { conversations: true, botConfig: true, items: true, projects: false }
         }
       )
   }
