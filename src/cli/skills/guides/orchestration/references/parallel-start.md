@@ -7,6 +7,7 @@ about 4 from one shell command instead, then start the rest as that group return
 Rules:
 
 - Put each spec in its own file and pass `--spec-file`, so no argument needs quoting.
+- Name each new worktree after its task (`--name fix-login-retry`); without `--name` Orca derives a readable name from the task title or the spec's first line.
 - Give each start its own receipt file and error file, and collect each exit status.
 - Read every receipt, including after a failure: a receipt with `next`, `failedStage` or recovery
   steps is handled exactly as for a single start. A missing or cut-off receipt is an unknown

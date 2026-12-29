@@ -106,7 +106,12 @@ export async function launchFederatedWorkerAgent(args: {
             })
           },
           repoSelector: repo,
-          ...(await resolveWorkerWorktreeName(runtime.parts.catalog, repo, params.name)),
+          ...(await resolveWorkerWorktreeName(runtime.parts.catalog, repo, {
+            name: params.name,
+            taskDisplayName: params.taskDisplayName,
+            displayName: params.displayName,
+            spec: params.taskSpec
+          })),
           baseBranch: params.baseBranch,
           displayName: params.displayName,
           displayNameKind: params.displayNameKind,

@@ -36,8 +36,10 @@ workspace on this machine. A server whose Orca is too old to nest across
 machines still starts the worker, top-level, and the receipt's `warning` says
 so; the worker is fine to use. `current` is not valid with `--on`.
 
-`--name` is optional: without it Orca picks a name as it does for an unnamed
-workspace, and the start output names the workspace it created.
+`--name` is optional: give it a short task-related slug such as
+`fix-login-retry`, or without it Orca derives a readable name from the Task
+title or the spec's first line and adds a short suffix on collision. The start
+output names the workspace it created.
 
 After start, address a remote worker only by Dispatch ID, never by a terminal
 handle. On a server, mail to a terminal that is working another Orca's Task is

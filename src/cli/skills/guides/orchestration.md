@@ -82,7 +82,9 @@ that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
   yours (bots and multi-repo folder workspaces add `--repo <git-repo>`). For
   one with no parent, use
   `--worktree new-top-level --repo id:<repoId> --name <short-name>`
-  (`ORCA repo list --json` gives the id). If nothing needs to come back to you
+  (`ORCA repo list --json` gives the id). Give `--name` a short task-related
+  slug such as `fix-login-retry`; without it Orca derives a readable name from
+  the Task title or the spec's first line. If nothing needs to come back to you
   (the user will work in those chats), don't start workers; per workspace run
   `ORCA worktree create --name <name> --no-parent --agent <agent> --prompt "<brief>" --json`
   and end your turn.
