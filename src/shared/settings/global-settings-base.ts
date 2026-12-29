@@ -196,4 +196,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     keepScreenOn?: boolean
     /** Bidirectional whole-profile sync with paired Orca computers; off by default. */
     crossComputerSyncEnabled?: boolean
+    /** Host-owned: daily automatic backup to the local auto-backups folder; on by default. */
+    autoBackupEnabled?: boolean
+    /** Host-owned: local time (HH:mm) of the daily automatic backup; defaults to 03:00. */
+    autoBackupTime?: string
   }

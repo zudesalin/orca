@@ -2,6 +2,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AutoBackupStatus } from '../../../../../shared/backup-restore/auto-backup-contract'
 import type {
   BackupRestoreStatus,
   BackupSummary
@@ -17,6 +18,10 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.c
 const NOW = Date.UTC(2026, 11, 23, 10, 30, 0)
 const BACKUP_PATH = '/home/alice/Documents/orca-backup-20261220-080000.orca-backup'
 const EXPORT_PATH = 'C:\\Users\\alice\\Downloads\\orca-backup-20261223-103000.orca-backup'
+const AUTO_BACKUP_PATH =
+  '/home/alice/.config/orca/auto-backups/auto-backup-20261223-030000.orca-backup'
+const AUTO_BACKUP_OLDER_PATH =
+  '/home/alice/.config/orca/auto-backups/auto-backup-20261222-030000.orca-backup'
 
 const summary: BackupSummary = {
   backupPath: BACKUP_PATH,
@@ -59,9 +64,22 @@ function setRelaunch(impl: () => Promise<void>): ReturnType<typeof vi.fn> {
   return relaunch
 }
 
+function idleAutoStatus(overrides: Partial<AutoBackupStatus> = {}): AutoBackupStatus {
+  return {
+    enabled: true,
+    time: '03:00',
+    keepCount: 2,
+    running: false,
+    nextScheduledAt: NOW + 24 * 60 * 60 * 1000,
+    backups: [],
+    ...overrides
+  }
+}
+
 function serve(
   status: () => BackupRestoreStatus,
-  handlers: Record<string, (params: unknown) => unknown> = {}
+  handlers: Record<string, (params: unknown) => unknown> = {},
+  autoStatus?: AutoBackupStatus | (() => AutoBackupStatus)
 ): void {
   mocks.call.mockImplementation(async (_target: unknown, method: string, params: unknown) => {
     if (method === 'backupRestore.status') {
@@ -69,6 +87,9 @@ function serve(
     }
     if (method === 'backupRestore.missingPaths' && !handlers[method]) {
       return { entries: [] }
+    }
+    if (method === 'backupRestore.autoBackupStatus') {
+      return typeof autoStatus === 'function' ? autoStatus() : (autoStatus ?? idleAutoStatus())
     }
     const handler = handlers[method]
     if (!handler) {
@@ -326,6 +347,162 @@ describe('BackupRestoreSection', () => {
     expect(await screen.findByText('Restore was rolled back')).toBeTruthy()
     expect(screen.getByText('Your previous data was kept.')).toBeTruthy()
     expect(screen.getByText('injected commit failure')).toBeTruthy()
+  })
+
+  it('shows automatic backup settings and saves toggle, time and backup now', async () => {
+    const updateSettings = vi.fn()
+    const autoEntry = {
+      backupPath: AUTO_BACKUP_PATH,
+      completedAt: NOW,
+      sizeBytes: 2_500_000
+    }
+    let currentAuto = idleAutoStatus()
+    serve(
+      () => baseStatus(),
+      {
+        'backupRestore.runAutoBackup': () => {
+          currentAuto = idleAutoStatus({
+            lastAttempt: {
+              startedAt: NOW,
+              completedAt: NOW,
+              status: 'success',
+              trigger: 'manual',
+              backupPath: AUTO_BACKUP_PATH,
+              sizeBytes: autoEntry.sizeBytes
+            },
+            lastSuccess: autoEntry,
+            backups: [autoEntry]
+          })
+          return currentAuto
+        }
+      },
+      () => currentAuto
+    )
+    render(
+      <BackupRestoreSection
+        settings={{ autoBackupEnabled: true, autoBackupTime: '03:00' }}
+        updateSettings={updateSettings}
+      />
+    )
+
+    expect(await screen.findByText('No automatic backup has run yet.')).toBeTruthy()
+    expect(screen.getByText(/Keeps the 2 most recent automatic backups/)).toBeTruthy()
+    expect(screen.getByText(/Next automatic backup/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Daily automatic backup' }))
+    expect(updateSettings).toHaveBeenCalledWith({ autoBackupEnabled: false })
+
+    const timeInput = screen.getByLabelText('Backup time')
+    fireEvent.change(timeInput, { target: { value: '04:30' } })
+    expect(updateSettings).toHaveBeenCalledWith({ autoBackupTime: '04:30' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back up now' }))
+    expect(await screen.findByText('Automatic backups')).toBeTruthy()
+    expect(mocks.call).toHaveBeenCalledWith({ kind: 'local' }, 'backupRestore.runAutoBackup', null)
+    expect(screen.getByText(/2\.4 MB|2\.5 MB/)).toBeTruthy()
+    expect(screen.getByText(/Succeeded/)).toBeTruthy()
+  })
+
+  it('shows automatic backup as off and keeps the time control readable', async () => {
+    serve(() => baseStatus(), {}, idleAutoStatus({ enabled: false, nextScheduledAt: undefined }))
+    render(
+      <BackupRestoreSection
+        settings={{ autoBackupEnabled: false, autoBackupTime: '03:00' }}
+        updateSettings={vi.fn()}
+      />
+    )
+
+    expect(await screen.findByText('Automatic backup is off.')).toBeTruthy()
+    expect(
+      screen.getByRole('switch', { name: 'Daily automatic backup' }).getAttribute('aria-checked')
+    ).toBe('false')
+    expect((screen.getByLabelText('Backup time') as HTMLInputElement).value).toBe('03:00')
+  })
+
+  it('shows the last automatic backup error and keeps listing older backups', async () => {
+    const olderEntry = {
+      backupPath: AUTO_BACKUP_OLDER_PATH,
+      completedAt: NOW - 24 * 60 * 60 * 1000,
+      sizeBytes: 2_350_000
+    }
+    serve(
+      () => baseStatus(),
+      {},
+      idleAutoStatus({
+        lastAttempt: {
+          startedAt: NOW,
+          completedAt: NOW,
+          status: 'failed',
+          trigger: 'scheduled',
+          error: 'ENOSPC: no space left on device'
+        },
+        lastSuccess: olderEntry,
+        backups: [olderEntry]
+      })
+    )
+    render(
+      <BackupRestoreSection
+        settings={{ autoBackupEnabled: true, autoBackupTime: '03:00' }}
+        updateSettings={vi.fn()}
+      />
+    )
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('ENOSPC: no space left on device')
+    expect(screen.getByText('Failed')).toBeTruthy()
+    expect(screen.getByText('Automatic backups')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeTruthy()
+  })
+
+  it('restores an automatic backup through the existing inspect and confirm flow', async () => {
+    const relaunch = setRelaunch(async () => undefined)
+    const autoEntry = {
+      backupPath: AUTO_BACKUP_PATH,
+      completedAt: NOW,
+      sizeBytes: 2_500_000
+    }
+    const autoSummary: BackupSummary = { ...summary, backupPath: AUTO_BACKUP_PATH }
+    serve(
+      () => baseStatus(),
+      {
+        'backupRestore.inspect': (params) => {
+          expect(params).toEqual({ path: AUTO_BACKUP_PATH })
+          return { canceled: false, backupPath: AUTO_BACKUP_PATH, summary: autoSummary }
+        },
+        'backupRestore.restore': (params) => {
+          expect(params).toEqual({ backupPath: AUTO_BACKUP_PATH, confirm: true })
+          return {
+            status: 'prepared',
+            restartRequired: true,
+            backupPath: AUTO_BACKUP_PATH,
+            safetyBackupPath: '/tmp/pre-restore.orca-backup',
+            summary: autoSummary
+          }
+        }
+      },
+      idleAutoStatus({ backups: [autoEntry], lastSuccess: autoEntry })
+    )
+    render(
+      <BackupRestoreSection
+        settings={{ autoBackupEnabled: true, autoBackupTime: '03:00' }}
+        updateSettings={vi.fn()}
+      />
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+    const confirmDialog = await screen.findByRole('dialog')
+    expect(within(confirmDialog).getByText(AUTO_BACKUP_PATH)).toBeTruthy()
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Restore backup' }))
+
+    const restartDialog = await screen.findByText(
+      new RegExp(`The backup from ${AUTO_BACKUP_PATH} is ready`)
+    )
+    const dialog = restartDialog.closest('[role="dialog"]')
+    if (!(dialog instanceof HTMLElement)) {
+      throw new Error('Restart dialog not found')
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restart Orca now' }))
+    await waitFor(() => expect(relaunch).toHaveBeenCalledTimes(1))
   })
 })
 

@@ -1,6 +1,12 @@
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, Upload } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Download, Loader2, Upload } from 'lucide-react'
+import {
+  DEFAULT_AUTO_BACKUP_ENABLED,
+  DEFAULT_AUTO_BACKUP_TIME,
+  isValidAutoBackupTime,
+  type AutoBackupStatus
+} from '../../../../../shared/backup-restore/auto-backup-contract'
 import type {
   BackupExportResult,
   BackupInspectResult,
@@ -9,46 +15,52 @@ import type {
   BackupRestoreStatus,
   BackupSummary
 } from '../../../../../shared/backup-restore/backup-restore-contract'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { formatFileSize } from '../../../../../shared/text/format-bytes'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
-import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { requestOpenMissingPathsDialog } from '../../backup-restore/missing-paths-events'
 import { getGeneralBackupRestoreSearchEntries } from './general-backup-restore-search'
+import { BackupRestoreAutoBackupSection } from './BackupRestoreAutoBackupSection'
+import { BackupRestoreStatusBanners } from './BackupRestoreStatusBanners'
 import { RestartPromptDialog, RestoreConfirmDialog } from './BackupRestoreDialogs'
+import { formatBackupMoment } from './backup-restore-format'
+
+const EMPTY_SETTINGS: Partial<GlobalSettings> = {}
 
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-function formatMoment(value: string | number): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return String(value)
-  }
-  try {
-    return uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'medium' }).format(date)
-  } catch {
-    return date.toISOString()
-  }
-}
-
 type BusyAction = 'export' | 'inspect' | 'restore' | null
 
-export function BackupRestoreSection(): React.JSX.Element | null {
+type BackupRestoreSectionProps = {
+  settings?: Partial<GlobalSettings> | null
+  updateSettings?: (updates: Partial<GlobalSettings>) => Promise<void> | void
+}
+
+export function BackupRestoreSection(
+  props: BackupRestoreSectionProps = {}
+): React.JSX.Element | null {
   const t = useTranslate()
   const query = useAppStoreKey('settingsSearchQuery')
+  const storeSettings = useAppStoreKey('settings')
+  const settings = props.settings ?? storeSettings ?? EMPTY_SETTINGS
+  const updateSettings = props.updateSettings ?? appStoreActions.updateSettings
   const entries = getGeneralBackupRestoreSearchEntries()
   const mountedRef = useMountedRef()
   const [status, setStatus] = useState<BackupRestoreStatus | null>(null)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [error, setError] = useState<string | null>(null)
+  const [autoStatus, setAutoStatus] = useState<AutoBackupStatus | null>(null)
+  const [autoError, setAutoError] = useState<string | null>(null)
+  const [autoBusy, setAutoBusy] = useState(false)
   const [confirmSummary, setConfirmSummary] = useState<BackupSummary | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [restartPromptOpen, setRestartPromptOpen] = useState(false)
@@ -56,6 +68,11 @@ export function BackupRestoreSection(): React.JSX.Element | null {
   const [relaunching, setRelaunching] = useState(false)
   const [restartFailed, setRestartFailed] = useState(false)
   const [missingPathCount, setMissingPathCount] = useState(0)
+
+  const autoEnabled = settings.autoBackupEnabled ?? DEFAULT_AUTO_BACKUP_ENABLED
+  const autoTime = isValidAutoBackupTime(settings.autoBackupTime)
+    ? settings.autoBackupTime
+    : DEFAULT_AUTO_BACKUP_TIME
 
   const refreshStatus = useCallback(async (): Promise<void> => {
     try {
@@ -89,12 +106,49 @@ export function BackupRestoreSection(): React.JSX.Element | null {
     }
   }, [mountedRef])
 
+  const refreshAutoStatus = useCallback(
+    async (preserveError = false): Promise<void> => {
+      try {
+        const next = await callRuntimeRpc<AutoBackupStatus>(
+          { kind: 'local' },
+          'backupRestore.autoBackupStatus',
+          null
+        )
+        if (mountedRef.current) {
+          setAutoStatus(next)
+          if (!preserveError) {
+            setAutoError(null)
+          }
+        }
+      } catch (cause) {
+        if (mountedRef.current) {
+          setAutoError(messageOf(cause))
+        }
+      }
+    },
+    [mountedRef]
+  )
+
   useEffect(() => {
     void refreshStatus()
     void refreshMissingPaths()
-  }, [refreshStatus, refreshMissingPaths])
+    void refreshAutoStatus()
+  }, [refreshStatus, refreshMissingPaths, refreshAutoStatus])
 
-  if (!matchesSettingsSearch(query, entries.backupRestore)) {
+  const autoScheduleKey = `${autoEnabled ? '1' : '0'}|${autoTime}`
+  const lastAutoScheduleKey = useRef(autoScheduleKey)
+  useEffect(() => {
+    if (lastAutoScheduleKey.current === autoScheduleKey) {
+      return
+    }
+    lastAutoScheduleKey.current = autoScheduleKey
+    void refreshAutoStatus()
+  }, [autoScheduleKey, refreshAutoStatus])
+
+  if (
+    !matchesSettingsSearch(query, entries.backupRestore) &&
+    !matchesSettingsSearch(query, entries.autoBackup)
+  ) {
     return null
   }
 
@@ -125,7 +179,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
     }
   }
 
-  const handleChooseRestore = async (): Promise<void> => {
+  const inspectBackup = async (backupPath?: string): Promise<void> => {
     if (busyAction) {
       return
     }
@@ -136,7 +190,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
       const result = await callRuntimeRpc<BackupInspectResult>(
         { kind: 'local' },
         'backupRestore.inspect',
-        {}
+        backupPath === undefined ? {} : { path: backupPath }
       )
       if (result.canceled) {
         return
@@ -154,6 +208,8 @@ export function BackupRestoreSection(): React.JSX.Element | null {
       }
     }
   }
+
+  const handleChooseRestore = (): Promise<void> => inspectBackup()
 
   const handleConfirmRestore = async (): Promise<void> => {
     if (!confirmSummary || busyAction) {
@@ -199,6 +255,54 @@ export function BackupRestoreSection(): React.JSX.Element | null {
       if (mountedRef.current) {
         setRelaunching(false)
         setRestartFailed(true)
+      }
+    }
+  }
+
+  const handleAutoEnabledChange = (checked: boolean): void => {
+    setAutoError(null)
+    void Promise.resolve(updateSettings({ autoBackupEnabled: checked })).catch((cause: unknown) => {
+      if (mountedRef.current) {
+        setAutoError(messageOf(cause))
+      }
+    })
+  }
+
+  const commitAutoTime = (value: string): void => {
+    if (!isValidAutoBackupTime(value) || value === autoTime) {
+      return
+    }
+    setAutoError(null)
+    void Promise.resolve(updateSettings({ autoBackupTime: value })).catch((cause: unknown) => {
+      if (mountedRef.current) {
+        setAutoError(messageOf(cause))
+      }
+    })
+  }
+
+  const handleRunAutoBackup = async (): Promise<void> => {
+    if (busyAction || autoBusy) {
+      return
+    }
+    setAutoBusy(true)
+    setAutoError(null)
+    try {
+      const next = await callRuntimeRpc<AutoBackupStatus>(
+        { kind: 'local' },
+        'backupRestore.runAutoBackup',
+        null
+      )
+      if (mountedRef.current) {
+        setAutoStatus(next)
+      }
+    } catch (cause) {
+      if (mountedRef.current) {
+        setAutoError(messageOf(cause))
+      }
+      await refreshAutoStatus(true)
+    } finally {
+      if (mountedRef.current) {
+        setAutoBusy(false)
       }
     }
   }
@@ -268,7 +372,9 @@ export function BackupRestoreSection(): React.JSX.Element | null {
             <div className="space-y-0.5 text-muted-foreground">
               <div>
                 {t('settings.general.backupRestore.lastExportLabel', 'Last backup')}:{' '}
-                <span className="text-foreground">{formatMoment(lastExport.completedAt)}</span>
+                <span className="text-foreground">
+                  {formatBackupMoment(lastExport.completedAt)}
+                </span>
                 {' · '}
                 <span className="text-foreground">
                   {t(
@@ -293,133 +399,31 @@ export function BackupRestoreSection(): React.JSX.Element | null {
               {error}
             </p>
           ) : null}
-          {missingPathCount > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-warning-border bg-status-warning-background px-3 py-2.5">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-medium text-status-warning-text">
-                  {t(
-                    'settings.general.backupRestore.missingPathsTitle',
-                    'Some folders on this computer could not be found'
-                  )}
-                </p>
-                <p className="text-xs break-words text-muted-foreground">
-                  {t(
-                    'settings.general.backupRestore.missingPathsSettingsDescription',
-                    '{{count}} restored workspace or project folders are missing on this computer. Choose their new locations, then reload Orca.',
-                    { count: missingPathCount }
-                  )}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => requestOpenMissingPathsDialog()}
-              >
-                {t('settings.general.backupRestore.missingPathsAction', 'Locate folders…')}
-              </Button>
-            </div>
-          ) : null}
-          {pending ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-warning-border bg-status-warning-background px-3 py-2.5">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-medium text-status-warning-text">
-                  {t(
-                    'settings.general.backupRestore.restartRequiredTitle',
-                    'Restart Orca to finish restoring'
-                  )}
-                </p>
-                <p className="text-xs break-words text-muted-foreground">
-                  {t(
-                    'settings.general.backupRestore.pendingRestoreLabel',
-                    'Prepared from {{path}}. The backup will be merged the next time Orca starts.',
-                    { path: pending.backupPath }
-                  )}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                className="shrink-0"
-                disabled={relaunching}
-                onClick={() => {
-                  setRestartFailed(false)
-                  setRestartPromptOpen(true)
-                }}
-              >
-                <RefreshCw className="size-3.5" />
-                {t('settings.general.backupRestore.restartNow', 'Restart Orca now')}
-              </Button>
-            </div>
-          ) : null}
-          {lastRestore ? (
-            lastRestore.status === 'applied' ? (
-              <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-xs">
-                <p className="flex items-center gap-1.5 font-medium text-foreground">
-                  <CheckCircle2 className="size-3.5 text-status-success" />
-                  {t('settings.general.backupRestore.restoredTitle', 'Backup restored and merged')}
-                </p>
-                <p className="break-words text-muted-foreground">
-                  {t(
-                    'settings.general.backupRestore.restoredDescription',
-                    'Restored {{path}} on {{date}}.',
-                    {
-                      path: lastRestore.backupPath,
-                      date: formatMoment(lastRestore.completedAt)
-                    }
-                  )}
-                </p>
-                <p className="text-muted-foreground">
-                  {t(
-                    'settings.general.backupRestore.restoredMergeNote',
-                    'Newer local data was kept; missing data from the backup was added. Your local sign-in credentials were kept.'
-                  )}
-                </p>
-                <p className="text-muted-foreground">
-                  {t(
-                    'settings.general.backupRestore.signInAgainNotice',
-                    'Sign in again to reconnect your accounts and sync.'
-                  )}
-                </p>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-xs">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-foreground">
-                    {lastRestore.status === 'rollback-failed'
-                      ? t(
-                          'settings.general.backupRestore.restoreRollbackFailedTitle',
-                          'Restore failed and automatic rollback did not finish'
-                        )
-                      : t(
-                          'settings.general.backupRestore.restoreFailedTitle',
-                          'Restore was rolled back'
-                        )}
-                  </p>
-                  <p className="break-words text-muted-foreground">
-                    {lastRestore.status === 'rollback-failed'
-                      ? t(
-                          'settings.general.backupRestore.restoreRollbackFailedDescription',
-                          'Previous data may be incomplete. A safety backup was saved at {{path}}.',
-                          { path: lastRestore.safetyBackupPath ?? '—' }
-                        )
-                      : t(
-                          'settings.general.backupRestore.restoreFailedDescription',
-                          'Your previous data was kept.'
-                        )}
-                  </p>
-                  {lastRestore.error ? (
-                    <p className="break-words text-destructive">{lastRestore.error}</p>
-                  ) : null}
-                </div>
-              </div>
-            )
-          ) : null}
+          <BackupRestoreStatusBanners
+            pending={pending}
+            lastRestore={lastRestore}
+            missingPathCount={missingPathCount}
+            relaunching={relaunching}
+            onRestart={() => {
+              setRestartFailed(false)
+              setRestartPromptOpen(true)
+            }}
+          />
         </div>
       </SearchableSetting>
+
+      <BackupRestoreAutoBackupSection
+        status={autoStatus}
+        error={autoError}
+        enabled={autoEnabled}
+        time={autoTime}
+        busy={busy || autoBusy}
+        inspecting={busyAction === 'inspect'}
+        onEnabledChange={handleAutoEnabledChange}
+        onTimeCommit={commitAutoTime}
+        onRunNow={() => void handleRunAutoBackup()}
+        onInspect={(backupPath) => void inspectBackup(backupPath)}
+      />
 
       <RestoreConfirmDialog
         summary={confirmSummary}

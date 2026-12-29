@@ -145,6 +145,37 @@ function startThemeAndSpeech(store: Store, fallbackMs: number): void {
         console.warn('[claude] Could not load Claude Code theme sync:', error)
       )
   }, fallbackMs)
+  runAfterFirstWindowShown(() => {
+    void Promise.all([
+      import('../backup-restore/auto-backup-scheduler'),
+      import('../backup-restore/auto-backup-service'),
+      import('../backup-restore/backup-restore-paths'),
+      import('../orca-profiles/profile-storage-paths')
+    ])
+      .then(
+        ([
+          { startAutoBackupScheduler },
+          { runAutoBackup },
+          { resolveBackupRestoreEnvironment },
+          { getProfileUserDataPath }
+        ]) => {
+          startAutoBackupScheduler({
+            store,
+            userDataPath: getProfileUserDataPath(),
+            environment: () => resolveBackupRestoreEnvironment(getProfileUserDataPath()),
+            runBackup: runAutoBackup,
+            onResume: (listener) => {
+              powerMonitor.on('resume', listener)
+              return () => powerMonitor.off('resume', listener)
+            },
+            registerCleanup: (cleanup) => app.once('will-quit', cleanup)
+          })
+        }
+      )
+      .catch((error: unknown) =>
+        console.warn('[backup] Could not start automatic backup scheduler:', error)
+      )
+  }, fallbackMs)
   nativeTheme.themeSource = store.getSettings().theme ?? 'system'
 }
 

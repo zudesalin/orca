@@ -21,6 +21,8 @@ export const BACKUP_RESULT_FILE_NAME = 'last-result.json'
 export const BACKUP_PENDING_FILE_NAME = 'pending-restore.json'
 export const BACKUP_PRE_RESTORE_DIRECTORY_NAME = 'pre-restore-backups'
 export const BACKUP_PRE_RESTORE_PREFIX = 'pre-restore-'
+export const BACKUP_AUTO_BACKUPS_DIRECTORY_NAME = 'auto-backups'
+export const BACKUP_AUTO_BACKUP_STATUS_FILE_NAME = 'auto-backup-status.json'
 
 export type BackupRestorePaths = {
   root: string
@@ -31,6 +33,8 @@ export type BackupRestorePaths = {
   operationsRoot: string
   preRestoreBackupsRoot: string
   workRoot: string
+  autoBackupsRoot: string
+  autoBackupStatusFile: string
 }
 
 export type BackupRestoreEnvironment = {
@@ -59,7 +63,9 @@ export function getBackupRestorePaths(userDataPath: string): BackupRestorePaths 
     tmpRoot: join(root, 'tmp'),
     operationsRoot: join(root, 'operations'),
     preRestoreBackupsRoot: join(root, BACKUP_PRE_RESTORE_DIRECTORY_NAME),
-    workRoot: join(root, 'work')
+    workRoot: join(root, 'work'),
+    autoBackupsRoot: join(userDataPath, BACKUP_AUTO_BACKUPS_DIRECTORY_NAME),
+    autoBackupStatusFile: join(root, BACKUP_AUTO_BACKUP_STATUS_FILE_NAME)
   }
 }
 

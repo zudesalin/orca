@@ -339,7 +339,7 @@ function GeneralRootSettings({
       ) : null}
       <GeneralConfirmationsSection settings={settings} updateSettings={updateSettings} />
       <ComputerSyncSection settings={settings} updateSettings={updateSettings} />
-      <BackupRestoreSection />
+      <BackupRestoreSection settings={settings} updateSettings={updateSettings} />
       {matchesSettingsSearch(query, getGeneralCliSearchEntries()) ? (
         <CliSection
           currentPlatform={getDesktopPlatformFromUserAgent(navigator.userAgent)}
