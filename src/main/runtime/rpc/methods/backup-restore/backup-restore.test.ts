@@ -85,6 +85,8 @@ describe('backup restore auto backup RPC methods', () => {
       'backupRestore.export',
       'backupRestore.inspect',
       'backupRestore.restore',
+      'backupRestore.missingPaths',
+      'backupRestore.relocatePath',
       'backupRestore.autoBackupStatus',
       'backupRestore.runAutoBackup'
     ])

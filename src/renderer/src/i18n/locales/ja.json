@@ -33551,7 +33551,8 @@
       "waitingForUntil": "{{label}} を待機中 · {{time}} まで",
       "connecting": "接続中…",
       "share": "共有…",
-      "permissionNeeded": "承認が必要"
+      "permissionNeeded": "承認が必要",
+      "sync": "別のコンピューターへ同期…"
     },
     "items": {
       "view": {
@@ -36495,6 +36496,85 @@
       "unreadable": {
         "team": "{{name}} は {{team}} の以前のメッセージを読めません。チームの所有者が {{name}} をチームから削除して、もう一度追加すると直ります。",
         "unnamed": "{{name}} はあるチームの以前のメッセージを読めません。チームの所有者が {{name}} をチームから削除して、もう一度追加すると直ります。"
+      }
+    },
+    "sync": {
+      "title": "{{name}} を別のコンピューターへ同期",
+      "subtitle": "同期先コンピューターにない内容だけを追加します。既存の内容はそのまま残ります。",
+      "appendOnlyNotice": "追加のみ：同期先コンピューターにある既存のセッション、メッセージ、ファイル、設定、項目は上書きも削除もされません。",
+      "hosts": {
+        "label": "同期先コンピューター",
+        "retry": "再試行",
+        "loading": "ペアリング済みのコンピューターを検索中…",
+        "empty": "ペアリング済みのコンピューターがありません。先に別のコンピューターをペアリングしてください。",
+        "online": "オンライン",
+        "offline": "オフライン"
+      },
+      "target": {
+        "label": "同期先の bot",
+        "offline": "このコンピューターはオフラインです。接続して Orca をペアリングしてから同期してください。",
+        "create": "新しい bot「{{name}}」を作成",
+        "createHint": "存在しない場合に作成します。",
+        "sameIdHint": "ID で同期元の bot と対応します。",
+        "existingHint": "この既存の bot には不足している内容だけを追加します。",
+        "sameId": "同じ ID",
+        "createSummary": "{{host}} に {{name}}（{{id}}）を作成",
+        "writeTo": "{{host}} › {{name}}（{{id}}）へ書き込み"
+      },
+      "scopes": {
+        "label": "同期する内容",
+        "conversations": "会話履歴",
+        "conversationsHint": "セッションとメッセージ。不足しているセッションは作成し、不足しているメッセージは順番どおりに追加します。",
+        "botConfig": "Bot の設定とメモリ",
+        "botConfigHint": "SOUL.md、MEMORY.md、memory ファイル、bot の設定。不足しているファイルとキーだけを追加し、既存のものはスキップします。",
+        "items": "項目",
+        "itemsHint": "項目とアクティビティ記録。不足している項目だけを追加し、既存のものはスキップします。",
+        "required": "同期する内容を少なくとも 1 つ選択してください。"
+      },
+      "actions": {
+        "cancel": "キャンセル",
+        "preview": "プレビュー",
+        "previewing": "確認中…",
+        "back": "戻る",
+        "sync": "今すぐ同期",
+        "syncing": "同期中…",
+        "done": "完了"
+      },
+      "preview": {
+        "title": "同期内容の確認",
+        "subtitle": "確認するまで何も変更されません。",
+        "creating": "同期先コンピューターに新しい bot が作成されます。",
+        "existing": "既存の bot はそのままで、不足している内容だけが追加されます。",
+        "summary": "追加 {{added}} 件 · スキップ {{skipped}} 件",
+        "empty": "選択した内容はすべて同期先コンピューターにあります。追加されるものはありません。",
+        "addedColumn": "追加",
+        "skippedColumn": "スキップ"
+      },
+      "result": {
+        "title": "同期完了",
+        "subtitle": "{{host}} の {{name}} に不足している内容だけを追加しました。",
+        "created": "{{host}} に {{name}}（{{id}}）を作成しました。",
+        "noChanges": "すべての内容が同期先コンピューターにありました。変更はありません。"
+      },
+      "stats": {
+        "sessions": "セッション",
+        "messages": "メッセージ",
+        "files": "ファイル",
+        "config": "設定キー",
+        "items": "項目"
+      },
+      "conflicts": {
+        "title": "既に存在するためスキップ"
+      },
+      "errors": {
+        "targetOffline": "同期先コンピューターがオフラインか到達できません。ペアリングと接続を確認してから再試行してください。",
+        "targetUnpaired": "そのコンピューターはこのコンピューターとペアリングされていません。両方の Orca コンピューターをペアリングしてから再試行してください。",
+        "targetBotMissing": "選択した bot は同期先コンピューターに存在しません。別の同期先 bot を選ぶか、新しい bot を作成してください。",
+        "sourceBotMissing": "この bot はこのコンピューターに存在しません。",
+        "sourceBotNotLocal": "同期できるのはこのコンピューターの bot のみです。",
+        "tooLarge": "この bot は 1 回で同期するには大きすぎます。同期する内容を減らして再試行してください。",
+        "unavailable": "このコンピューターでは同期を利用できません。",
+        "failed": "同期を完了できませんでした。{{message}}"
       }
     }
   },

@@ -32758,7 +32758,8 @@
       "delete": "Botu sil",
       "settings": "Bot ayarları…",
       "share": "Paylaş…",
-      "permissionNeeded": "İzin gerekiyor"
+      "permissionNeeded": "İzin gerekiyor",
+      "sync": "Senkronize et…"
     },
     "items": {
       "view": {
@@ -36203,6 +36204,85 @@
       "unreadable": {
         "team": "{{name}}, {{team}} ekibindeki önceki iletileri okuyamıyor. Bir ekip sahibi bunu düzeltebilir: {{name}} asistanını ekipten kaldırıp yeniden eklemek yeterli.",
         "unnamed": "{{name}}, bir ekipteki önceki iletileri okuyamıyor. Bir ekip sahibi bunu düzeltebilir: {{name}} asistanını ekipten kaldırıp yeniden eklemek yeterli."
+      }
+    },
+    "sync": {
+      "title": "{{name}} botunu başka bir bilgisayara senkronize et",
+      "subtitle": "Yalnızca hedef bilgisayarda eksik olanları ekler. Mevcut içerik değişmeden kalır.",
+      "appendOnlyNotice": "Yalnızca ekleme: hedef bilgisayardaki mevcut oturumlar, mesajlar, dosyalar, ayarlar ve öğeler asla üzerine yazılmaz veya silinmez.",
+      "hosts": {
+        "label": "Hedef bilgisayar",
+        "retry": "Tekrar dene",
+        "loading": "Eşleştirilmiş bilgisayarlar aranıyor…",
+        "empty": "Henüz eşleştirilmiş bilgisayar yok. Önce başka bir bilgisayarı eşleştirin.",
+        "online": "Çevrimiçi",
+        "offline": "Çevrimdışı"
+      },
+      "target": {
+        "label": "Hedef bot",
+        "offline": "Bu bilgisayar çevrimdışı. Senkronize etmeden önce bağlayın ve Orca’yı eşleştirin.",
+        "create": "Yeni bot oluştur: “{{name}}”",
+        "createHint": "Yoksa oluşturur.",
+        "sameIdHint": "Kaynak botla ID üzerinden eşleşir.",
+        "existingHint": "Bu mevcut bota yalnızca eksik içerik eklenir.",
+        "sameId": "Aynı ID",
+        "createSummary": "{{host}} üzerinde {{name}} ({{id}}) oluşturur",
+        "writeTo": "{{host}} › {{name}} ({{id}}) hedefine yazar"
+      },
+      "scopes": {
+        "label": "Neler senkronize edilsin",
+        "conversations": "Sohbetler",
+        "conversationsHint": "Oturumlar ve mesajlar. Eksik oturumlar oluşturulur, eksik mesajlar sırayla eklenir.",
+        "botConfig": "Bot ayarları ve bellek",
+        "botConfigHint": "SOUL.md, MEMORY.md, memory dosyaları ve bot ayarları. Yalnızca eksik dosya ve anahtarlar eklenir; mevcut olanlar atlanır.",
+        "items": "Öğeler",
+        "itemsHint": "Öğeler ve etkinlik kayıtları. Yalnızca eksik öğeler eklenir; mevcut olanlar atlanır.",
+        "required": "Senkronize etmek için en az bir içerik türü seçin."
+      },
+      "actions": {
+        "cancel": "İptal",
+        "preview": "Önizle",
+        "previewing": "Kontrol ediliyor…",
+        "back": "Geri",
+        "sync": "Şimdi senkronize et",
+        "syncing": "Senkronize ediliyor…",
+        "done": "Bitti"
+      },
+      "preview": {
+        "title": "Senkronizasyonu incele",
+        "subtitle": "Onaylayana kadar hiçbir şey değişmez.",
+        "creating": "Hedef bilgisayarda yeni bir bot oluşturulacak.",
+        "existing": "Mevcut bot yerinde kalır; yalnızca eksik içerik eklenir.",
+        "summary": "Eklenecek {{added}} · Atlanacak {{skipped}}",
+        "empty": "Seçilen her şey hedef bilgisayarda zaten var. Hiçbir şey eklenmeyecek.",
+        "addedColumn": "Ekle",
+        "skippedColumn": "Atla"
+      },
+      "result": {
+        "title": "Senkronizasyon tamamlandı",
+        "subtitle": "{{host}} üzerindeki {{name}} botuna yalnızca eksik içerik eklendi.",
+        "created": "{{host}} üzerinde {{name}} ({{id}}) oluşturuldu.",
+        "noChanges": "Her şey zaten hedef bilgisayardaydı. Hiçbir şey değiştirilmedi."
+      },
+      "stats": {
+        "sessions": "Oturumlar",
+        "messages": "Mesajlar",
+        "files": "Dosyalar",
+        "config": "Ayar anahtarları",
+        "items": "Öğeler"
+      },
+      "conflicts": {
+        "title": "Zaten var olduğu için atlandı"
+      },
+      "errors": {
+        "targetOffline": "Hedef bilgisayar çevrimdışı veya ulaşılamıyor. Eşleştirmesini ve bağlantısını kontrol edip tekrar deneyin.",
+        "targetUnpaired": "O bilgisayar bununla eşleştirilmemiş. İki Orca bilgisayarını eşleştirip tekrar deneyin.",
+        "targetBotMissing": "Seçilen bot hedef bilgisayarda artık yok. Başka bir hedef bot seçin veya yeni bir bot oluşturun.",
+        "sourceBotMissing": "Bu bot artık bu bilgisayarda yok.",
+        "sourceBotNotLocal": "Yalnızca bu bilgisayardaki botlar senkronize edilebilir.",
+        "tooLarge": "Bu bot tek seferde senkronize edilemeyecek kadar büyük. Daha az içerik türü seçip tekrar deneyin.",
+        "unavailable": "Bu bilgisayarda senkronizasyon kullanılamıyor.",
+        "failed": "Senkronizasyon tamamlanamadı. {{message}}"
       }
     }
   },

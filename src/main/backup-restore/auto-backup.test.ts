@@ -356,12 +356,13 @@ describe('auto backup service', () => {
     })
     expect(outcome?.status).toBe('applied')
     expect(queryRows(join(dest.userDataPath, 'orchestration.db'), 'runs')).toEqual([
+      'run-current',
       'run-wal',
       'run-wal-2'
     ])
     expect(
       queryRows(join(dest.userDataPath, 'agent-session-domain.db'), 'agent_session_records')
-    ).toEqual(['chat-1', 'chat-2'])
+    ).toEqual(['chat-1', 'chat-2', 'current-chat'])
   })
 
   it('keeps older backups and records the error when an automatic export fails', async () => {
