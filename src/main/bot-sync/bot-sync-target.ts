@@ -306,7 +306,17 @@ export async function applyBotSyncPackage(
           (cleanPayload.agent as Bot['agent']) ?? 'claude',
           homeDir
         )
-    const createPayload = pkg.scopes.botConfig ? cleanPayload : { name, agent: cleanPayload.agent }
+    const mappedProjectId =
+      pkg.scopes.projects && typeof cleanPayload.projectId === 'string'
+        ? cleanPayload.projectId
+        : undefined
+    const createPayload = pkg.scopes.botConfig
+      ? cleanPayload
+      : {
+          name,
+          agent: cleanPayload.agent,
+          ...(mappedProjectId ? { projectId: mappedProjectId } : {})
+        }
     try {
       targetBot = buildNewBot(
         createPayload,

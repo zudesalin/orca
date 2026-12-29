@@ -2,16 +2,29 @@ import { Monitor } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BotSyncStats } from '../../../../../shared/computer-sync/bot-sync-protocol'
-import type { ResolvedTarget } from './bot-sync-dialog-utils'
+import { formatBytes, type ResolvedTarget } from './bot-sync-dialog-utils'
 
 export function StatsTable({ stats }: { stats: BotSyncStats }): React.JSX.Element {
   const t = useTranslate()
-  const rows: readonly { key: keyof BotSyncStats; label: string }[] = [
+  const rows: readonly {
+    key: keyof BotSyncStats
+    label: string
+    format?: (value: number) => string
+  }[] = [
     { key: 'sessions', label: t('bots.sync.stats.sessions', 'Sessions') },
     { key: 'messages', label: t('bots.sync.stats.messages', 'Messages') },
     { key: 'files', label: t('bots.sync.stats.files', 'Files') },
     { key: 'config', label: t('bots.sync.stats.config', 'Settings keys') },
-    { key: 'items', label: t('bots.sync.stats.items', 'Items') }
+    { key: 'items', label: t('bots.sync.stats.items', 'Items') },
+    { key: 'projects', label: t('bots.sync.stats.projects', 'Projects') },
+    { key: 'workspaces', label: t('bots.sync.stats.workspaces', 'Workspaces') },
+    { key: 'projectDirs', label: t('bots.sync.stats.projectDirs', 'Folders') },
+    { key: 'projectFiles', label: t('bots.sync.stats.projectFiles', 'Project files') },
+    {
+      key: 'projectBytes',
+      label: t('bots.sync.stats.projectBytes', 'Project size'),
+      format: formatBytes
+    }
   ]
   return (
     <dl data-bot-sync-stats="" className="overflow-hidden rounded-lg border border-border text-sm">
@@ -27,10 +40,10 @@ export function StatsTable({ stats }: { stats: BotSyncStats }): React.JSX.Elemen
         >
           <dt className="min-w-0 truncate text-foreground">{row.label}</dt>
           <dd className="text-right font-medium tabular-nums text-foreground">
-            {stats[row.key].added}
+            {row.format ? row.format(stats[row.key].added) : stats[row.key].added}
           </dd>
           <dd className="text-right tabular-nums text-muted-foreground">
-            {stats[row.key].skipped}
+            {row.format ? row.format(stats[row.key].skipped) : stats[row.key].skipped}
           </dd>
         </div>
       ))}

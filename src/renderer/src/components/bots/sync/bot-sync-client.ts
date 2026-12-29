@@ -3,11 +3,18 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type {
   BotSyncHostsResult,
   BotSyncPushResult,
-  BotSyncRequest
+  BotSyncRequest,
+  BotSyncTargetDirInfo
 } from '../../../../../shared/computer-sync/bot-sync-protocol'
 
 export async function listBotSyncHosts(): Promise<BotSyncHostsResult> {
   return await callRuntimeRpc<BotSyncHostsResult>({ kind: 'local' }, 'botSync.hosts')
+}
+
+export async function getBotSyncTargetInfo(environmentId: string): Promise<BotSyncTargetDirInfo> {
+  return await callRuntimeRpc<BotSyncTargetDirInfo>({ kind: 'local' }, 'botSync.targetInfo', {
+    environmentId
+  })
 }
 
 export async function previewBotSync(request: BotSyncRequest): Promise<BotSyncPushResult> {
@@ -46,6 +53,11 @@ export function botSyncErrorMessage(t: Translate, error: unknown): string {
       return t('bots.sync.errors.sourceBotMissing', 'This bot no longer exists on this computer.')
     case 'source_bot_not_local':
       return t('bots.sync.errors.sourceBotNotLocal', 'Only bots on this computer can be synced.')
+    case 'bot_sync_target_dir_invalid':
+      return t(
+        'bots.sync.errors.targetDirInvalid',
+        'Choose an absolute folder on the target computer.'
+      )
     case 'bot_sync_too_large':
       return t(
         'bots.sync.errors.tooLarge',

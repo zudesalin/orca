@@ -67,7 +67,7 @@ export function resolveTarget(
 }
 
 export function hasAnyScope(scopes: BotSyncScopes): boolean {
-  return scopes.conversations || scopes.botConfig || scopes.items
+  return scopes.conversations || scopes.botConfig || scopes.items || scopes.projects
 }
 
 export function totalAdded(stats: BotSyncStats): number {
@@ -76,7 +76,11 @@ export function totalAdded(stats: BotSyncStats): number {
     stats.messages.added +
     stats.files.added +
     stats.config.added +
-    stats.items.added
+    stats.items.added +
+    stats.projects.added +
+    stats.workspaces.added +
+    stats.projectDirs.added +
+    stats.projectFiles.added
   )
 }
 
@@ -86,6 +90,25 @@ export function totalSkipped(stats: BotSyncStats): number {
     stats.messages.skipped +
     stats.files.skipped +
     stats.config.skipped +
-    stats.items.skipped
+    stats.items.skipped +
+    stats.projects.skipped +
+    stats.workspaces.skipped +
+    stats.projectDirs.skipped +
+    stats.projectFiles.skipped
   )
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  const rounded = value >= 10 ? Math.round(value).toString() : value.toFixed(1)
+  return `${rounded} ${units[unit]}`
 }

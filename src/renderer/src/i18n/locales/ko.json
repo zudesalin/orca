@@ -36461,6 +36461,7 @@
     "sync": {
       "title": "{{name}}을(를) 다른 컴퓨터로 동기화",
       "subtitle": "대상 컴퓨터에 없는 내용만 추가합니다. 기존 내용은 그대로 유지됩니다.",
+      "projectRoot": "대상 폴더: {{path}}",
       "appendOnlyNotice": "추가만: 대상 컴퓨터에 있는 기존 세션, 메시지, 파일, 설정 및 항목은 절대 덮어쓰거나 삭제되지 않습니다.",
       "hosts": {
         "label": "대상 컴퓨터",
@@ -36481,6 +36482,14 @@
         "createSummary": "{{host}}에 {{name}}({{id}}) 만들기",
         "writeTo": "{{host}} › {{name}}({{id}})에 쓰기"
       },
+      "targetDir": {
+        "label": "대상 폴더",
+        "placeholder": "/대상/컴퓨터의/경로",
+        "hint": "프로젝트와 작업 공간이 대상 컴퓨터의 이 폴더로 복사됩니다. 기존 파일은 덮어쓰지 않습니다.",
+        "loading": "기본 폴더를 불러오는 중…",
+        "rememberedHint": "지난번에 선택한 폴더를 사용 중입니다. 동기화 전에 변경할 수 있습니다.",
+        "defaultHint": "기본 폴더: {{path}}"
+      },
       "scopes": {
         "label": "동기화할 내용",
         "conversations": "대화 기록",
@@ -36488,6 +36497,8 @@
         "botConfig": "Bot 설정 및 메모리",
         "botConfigHint": "SOUL.md, MEMORY.md, memory 파일 및 bot 설정. 없는 파일과 키만 추가하고 기존 항목은 건너뜁니다.",
         "items": "항목",
+        "projects": "프로젝트 및 작업 공간",
+        "projectsHint": "프로젝트 저장소와 bot 작업 공간 및 해당 파일. 없는 파일은 대상 폴더에 복사되고 기존 파일은 유지됩니다.",
         "itemsHint": "항목 및 활동 기록. 없는 항목만 추가하고 기존 항목은 건너뜁니다.",
         "required": "동기화할 내용을 하나 이상 선택하세요."
       },
@@ -36521,7 +36532,11 @@
         "messages": "메시지",
         "files": "파일",
         "config": "설정 키",
-        "items": "항목"
+        "items": "항목",
+        "projects": "프로젝트",
+        "workspaces": "작업 공간",
+        "projectFiles": "프로젝트 파일",
+        "projectBytes": "프로젝트 크기"
       },
       "conflicts": {
         "title": "이미 있어서 건너뜀"
@@ -36531,6 +36546,7 @@
         "targetUnpaired": "해당 컴퓨터가 이 컴퓨터와 페어링되지 않았습니다. 두 Orca 컴퓨터를 페어링한 후 다시 시도하세요.",
         "targetBotMissing": "선택한 bot이 대상 컴퓨터에 더 이상 없습니다. 다른 대상 bot을 선택하거나 새 bot을 만드세요.",
         "sourceBotMissing": "이 bot은 이 컴퓨터에 더 이상 없습니다.",
+        "targetDirInvalid": "대상 컴퓨터의 절대 경로 폴더를 선택하세요.",
         "sourceBotNotLocal": "이 컴퓨터의 bot만 동기화할 수 있습니다.",
         "tooLarge": "이 bot은 한 번에 동기화하기에 너무 큽니다. 동기화할 내용을 줄이고 다시 시도하세요.",
         "unavailable": "이 컴퓨터에서는 동기화를 사용할 수 없습니다.",

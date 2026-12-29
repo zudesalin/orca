@@ -37135,6 +37135,7 @@
     "sync": {
       "title": "Sincronizar {{name}} con otro ordenador",
       "subtitle": "Añade solo lo que falta en el ordenador de destino. El contenido existente queda intacto.",
+      "projectRoot": "Carpeta de destino: {{path}}",
       "appendOnlyNotice": "Solo añadir: las sesiones, mensajes, archivos, ajustes y elementos existentes en el ordenador de destino nunca se sobrescriben ni se eliminan.",
       "hosts": {
         "label": "Ordenador de destino",
@@ -37155,6 +37156,14 @@
         "createSummary": "Crea {{name}} ({{id}}) en {{host}}",
         "writeTo": "Escribe en {{host}} › {{name}} ({{id}})"
       },
+      "targetDir": {
+        "label": "Carpeta de destino",
+        "placeholder": "/ruta/en/el/equipo/de/destino",
+        "hint": "Los proyectos y espacios de trabajo se copian en esta carpeta del equipo de destino. Los archivos existentes nunca se sobrescriben.",
+        "loading": "Cargando la carpeta predeterminada…",
+        "rememberedHint": "Se está usando la carpeta que elegiste la última vez. Puedes cambiarla antes de sincronizar.",
+        "defaultHint": "Carpeta predeterminada: {{path}}"
+      },
       "scopes": {
         "label": "Qué sincronizar",
         "conversations": "Conversaciones",
@@ -37162,6 +37171,8 @@
         "botConfig": "Ajustes y memoria del bot",
         "botConfigHint": "SOUL.md, MEMORY.md, archivos de memory y ajustes del bot. Solo se añaden archivos y claves que faltan; los existentes se omiten.",
         "items": "Elementos",
+        "projects": "Proyectos y espacios de trabajo",
+        "projectsHint": "Repositorios de proyectos y espacios de trabajo de bots, incluidos sus archivos. Los archivos que faltan se copian en la carpeta de destino; los existentes se conservan.",
         "itemsHint": "Elementos y registros de actividad. Solo se añaden los elementos que faltan; los existentes se omiten.",
         "required": "Elige al menos un tipo de contenido para sincronizar."
       },
@@ -37195,7 +37206,11 @@
         "messages": "Mensajes",
         "files": "Archivos",
         "config": "Claves de ajustes",
-        "items": "Elementos"
+        "items": "Elementos",
+        "projects": "Proyectos",
+        "workspaces": "Espacios de trabajo",
+        "projectFiles": "Archivos de proyecto",
+        "projectBytes": "Tamaño del proyecto"
       },
       "conflicts": {
         "title": "Omitidos porque ya existen"
@@ -37205,6 +37220,7 @@
         "targetUnpaired": "Ese ordenador no está emparejado con este. Empareja ambos ordenadores Orca e inténtalo de nuevo.",
         "targetBotMissing": "El bot seleccionado ya no existe en el ordenador de destino. Elige otro bot de destino o crea uno nuevo.",
         "sourceBotMissing": "Este bot ya no existe en este ordenador.",
+        "targetDirInvalid": "Elige una carpeta con ruta absoluta en el equipo de destino.",
         "sourceBotNotLocal": "Solo se pueden sincronizar bots de este ordenador.",
         "tooLarge": "Este bot es demasiado grande para sincronizarlo en una sola pasada. Elige menos tipos de contenido e inténtalo de nuevo.",
         "unavailable": "La sincronización no está disponible en este ordenador.",

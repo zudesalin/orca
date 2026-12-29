@@ -3,31 +3,58 @@ import { join } from 'node:path'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { botsRootFolder } from '../bots/workspaces/bot-home'
 import { botItemsStoreFile } from '../bots/items/bot-items-input'
+import { knownHostInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { readPairedBotRosters } from '../bots/hosts/paired-bot-rosters'
 import {
+  BOT_SYNC_MAX_CONFLICTS,
+  BOT_SYNC_PROJECT_BEGIN_METHOD,
+  BOT_SYNC_PROJECT_TIMEOUT_MS,
   BOT_SYNC_PROTOCOL_VERSION,
   BOT_SYNC_PUSH_METHOD,
+  BOT_SYNC_TARGET_INFO_METHOD,
   BOT_SYNC_TIMEOUT_MS,
+  BotSyncProjectBeginParams,
+  BotSyncProjectBeginResultSchema,
+  type BotSyncProjectChunkParams,
   BotSyncPushResultSchema,
+  BotSyncTargetInfoParams,
+  BotSyncTargetInfoResultSchema,
+  emptyBotSyncStats,
   type BotSyncHost,
   type BotSyncHostsResult,
   type BotSyncPushParams,
   type BotSyncPushResult,
-  type BotSyncRequest
+  type BotSyncRequest,
+  type BotSyncStats,
+  type BotSyncTargetInfoResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { BotSyncError } from './bot-sync-error'
+import { collectBotSyncProjects, type BotSyncSourceProjectFile } from './bot-sync-projects'
+import { syncProjectFiles } from './bot-sync-projects-upload'
+import {
+  beginBotSyncProjects,
+  checkBotSyncProjectFiles,
+  readBotSyncTargetInfo,
+  receiveBotSyncProjectChunk,
+  type BotSyncTargetProjectDeps
+} from './bot-sync-projects-target'
 import { buildBotSyncPackage, type BotSyncPaths } from './bot-sync-source'
+import { callTarget, invalidResponse, type BotSyncSourceEnv } from './bot-sync-source-transport'
+import { isRecord } from './bot-sync-target-shared'
 import {
   applyBotSyncPackage,
   type BotSyncTargetDeps,
   type BotSyncTargetPaths
 } from './bot-sync-target'
 
+export type { BotSyncOrchestrationClient, BotSyncSourceEnv } from './bot-sync-source-transport'
+
 type RuntimeLike = {
   store?: RuntimeStore | null
   parts?: {
+    host?: { store?: RuntimeStore | null }
     orchestration?: {
       listOrchestrationWorkerServers?: () => Promise<
         readonly { environmentId: string; name: string }[]
@@ -57,13 +84,19 @@ function pathsFor(store: RuntimeStore | null): BotSyncPaths {
 }
 
 function runtimeStore(runtime: object): RuntimeStore | null {
-  return (runtime as RuntimeLike).store ?? null
+  const like = runtime as RuntimeLike
+  return like.parts?.host?.store ?? like.store ?? null
 }
 
 export function runtimeBotSyncTargetDeps(runtime: object): BotSyncTargetDeps {
   const store = runtimeStore(runtime)
   const paths: BotSyncTargetPaths = pathsFor(store)
   return { store, paths }
+}
+
+export function runtimeBotSyncProjectDeps(runtime: object): BotSyncTargetProjectDeps {
+  const store = runtimeStore(runtime)
+  return { store, profileDirectory: () => profileDirectoryOf(store) }
 }
 
 export function runtimeBotSyncSourcePaths(runtime: object): {
@@ -74,13 +107,9 @@ export function runtimeBotSyncSourcePaths(runtime: object): {
   return { store, paths: pathsFor(store) }
 }
 
-/** Target-side wire handler: runs the append-only merge locally and returns its statistics. */
-export async function applyRuntimeBotSyncPush(
-  runtime: object,
-  params: BotSyncPushParams
-): Promise<BotSyncPushResult> {
+async function runTargetCall<T>(call: () => Promise<T>): Promise<T> {
   try {
-    return await applyBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params)
+    return await call()
   } catch (error) {
     if (error instanceof BotSyncError) {
       throw new OrchestrationError(error.code, error.message, { effectsApplied: false })
@@ -89,22 +118,40 @@ export async function applyRuntimeBotSyncPush(
   }
 }
 
-export type BotSyncOrchestrationClient = {
-  listOrchestrationWorkerServers(): Promise<readonly { environmentId: string; name: string }[]>
-  callOrchestrationWorkerServer(
-    selector: string,
-    method: string,
-    params: unknown,
-    timeoutMs?: number,
-    envelope?: unknown,
-    internal?: unknown
-  ): Promise<unknown>
+/** Target-side wire handler: runs the append-only merge locally and returns its statistics. */
+export async function applyRuntimeBotSyncPush(
+  runtime: object,
+  params: BotSyncPushParams
+): Promise<BotSyncPushResult> {
+  return runTargetCall(() => applyBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params))
 }
 
-export type BotSyncSourceEnv = {
-  store: RuntimeStore | null
-  paths: BotSyncPaths
-  orchestration: BotSyncOrchestrationClient
+export async function applyRuntimeBotSyncProjectBegin(
+  runtime: object,
+  params: BotSyncProjectBeginParams
+) {
+  return runTargetCall(() => beginBotSyncProjects(runtimeBotSyncProjectDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncProjectFiles(
+  runtime: object,
+  params: Parameters<typeof checkBotSyncProjectFiles>[1]
+) {
+  return runTargetCall(() => checkBotSyncProjectFiles(runtimeBotSyncProjectDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncProjectChunk(
+  runtime: object,
+  params: BotSyncProjectChunkParams
+) {
+  return runTargetCall(() => receiveBotSyncProjectChunk(runtimeBotSyncProjectDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncTargetInfo(
+  runtime: object,
+  params: BotSyncTargetInfoParams
+) {
+  return runTargetCall(() => readBotSyncTargetInfo(runtimeBotSyncProjectDeps(runtime), params))
 }
 
 export function runtimeBotSyncSourceEnv(runtime: object): BotSyncSourceEnv {
@@ -164,41 +211,46 @@ export async function listBotSyncHostsFromRuntime(runtime: object): Promise<BotS
   return { hosts }
 }
 
-function isOfflineError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error)
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : ''
-  if (/^(bot_sync_|target_|source_)/u.test(code)) {
-    return false
-  }
-  return /offline|unreachable|timed? ?out|timeout|disconnect|not connected|not paired|unpaired|ECONNREFUSED|ECONNRESET|ENOTFOUND|EHOSTUNREACH|no route|pairing/u.test(
-    `${code} ${message}`
-  )
+function sourceKeyFor(store: RuntimeStore | null): string {
+  return knownHostInstallationId(profileDirectoryOf(store)) ?? 'default'
 }
 
-function propagateError(error: unknown): never {
-  if (error instanceof BotSyncError) {
-    throw error
-  }
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : ''
-  const message = error instanceof Error ? error.message : String(error)
-  if (/^(bot_sync_|target_|source_)/u.test(code)) {
-    throw new BotSyncError(code, message)
-  }
-  if (isOfflineError(error)) {
+export async function getBotSyncTargetInfoFromEnv(
+  env: BotSyncSourceEnv,
+  environmentId: string,
+  sourceKey = sourceKeyFor(env.store)
+): Promise<BotSyncTargetInfoResult> {
+  const servers = await env.orchestration
+    .listOrchestrationWorkerServers()
+    .catch(() => [] as readonly { environmentId: string; name: string }[])
+  if (!servers.some((server) => server.environmentId === environmentId)) {
     throw new BotSyncError(
-      'bot_sync_target_offline',
-      'The target computer is offline or unreachable. Check its pairing and connection, then try again.'
+      'bot_sync_target_unpaired',
+      'That computer is not paired with this one. Pair both Orca computers, then try again.'
     )
   }
-  throw new BotSyncError(
-    'bot_sync_failed',
-    `The target computer could not complete the sync: ${message}`
+  const raw = await callTarget(
+    env,
+    environmentId,
+    BOT_SYNC_TARGET_INFO_METHOD,
+    BotSyncTargetInfoParams.parse({ protocolVersion: BOT_SYNC_PROTOCOL_VERSION, sourceKey }),
+    BOT_SYNC_TIMEOUT_MS
+  )
+  const parsed = BotSyncTargetInfoResultSchema.safeParse(raw)
+  if (!parsed.success) {
+    invalidResponse()
+  }
+  return parsed.data
+}
+
+export function getBotSyncTargetInfo(
+  runtime: object,
+  environmentId: string
+): Promise<BotSyncTargetInfoResult> {
+  return getBotSyncTargetInfoFromEnv(
+    runtimeBotSyncSourceEnv(runtime),
+    environmentId,
+    sourceKeyFor(runtimeStore(runtime))
   )
 }
 
@@ -217,32 +269,114 @@ export async function pushBotSyncFromEnv(
       'That computer is not paired with this one. Pair both Orca computers, then try again.'
     )
   }
-  const pkg = await buildBotSyncPackage({ store: env.store, paths: env.paths }, request)
+  const sourceBot = env.store?.getBots?.().find((bot) => bot.id === request.sourceBotId) ?? null
+  let pkg = await buildBotSyncPackage({ store: env.store, paths: env.paths }, request)
+  const requestId = randomUUID()
+  const sourceKey = sourceKeyFor(env.store)
+  const projectStats = emptyBotSyncStats()
+  const projectConflicts: string[] = []
+  let projectRoot: string | undefined
+  let projectFiles: BotSyncSourceProjectFile[] = []
+
+  if (request.scopes.projects) {
+    if (!sourceBot) {
+      throw new BotSyncError('source_bot_missing', 'The source bot was not found on this computer.')
+    }
+    const manifest = await collectBotSyncProjects({ store: env.store }, sourceBot)
+    projectFiles = manifest.files
+    let targetDir = request.targetDir?.trim() ?? ''
+    if (!targetDir) {
+      const info = await getBotSyncTargetInfoFromEnv(env, request.environmentId, sourceKey)
+      targetDir = (info.rememberedDir ?? info.defaultDir).trim()
+    }
+    if (!targetDir) {
+      throw new BotSyncError(
+        'bot_sync_target_dir_invalid',
+        'Choose an absolute folder on the target computer.'
+      )
+    }
+    const beginRaw = await callTarget(
+      env,
+      request.environmentId,
+      BOT_SYNC_PROJECT_BEGIN_METHOD,
+      BotSyncProjectBeginParams.parse({
+        protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+        targetRoot: targetDir,
+        dryRun,
+        sourceKey,
+        source: { botId: sourceBot.id, botName: sourceBot.name },
+        target: { botId: pkg.target.botId, createIfMissing: pkg.target.createIfMissing },
+        entries: manifest.entries
+      }),
+      BOT_SYNC_PROJECT_TIMEOUT_MS
+    )
+    const beginParsed = BotSyncProjectBeginResultSchema.safeParse(beginRaw)
+    if (!beginParsed.success) {
+      invalidResponse()
+    }
+    const begin = beginParsed.data
+    projectRoot = begin.targetRoot
+    projectStats.projects = begin.stats.projects
+    projectStats.workspaces = begin.stats.workspaces
+    projectStats.projectDirs = begin.stats.projectDirs
+    projectConflicts.push(...begin.conflicts)
+    if (sourceBot.projectId) {
+      const mapped = begin.projectMappings.find(
+        (mapping) => mapping.sourceProjectId === sourceBot.projectId
+      )?.targetProjectId
+      if (mapped && isRecord(pkg.bot)) {
+        pkg = { ...pkg, bot: { ...pkg.bot, projectId: mapped } }
+      }
+    }
+  }
+
   const params: BotSyncPushParams = {
     protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
-    requestId: randomUUID(),
+    requestId,
     dryRun,
     package: pkg
   }
-  let response: unknown
-  try {
-    response = await env.orchestration.callOrchestrationWorkerServer(
-      request.environmentId,
-      BOT_SYNC_PUSH_METHOD,
-      params,
-      BOT_SYNC_TIMEOUT_MS
-    )
-  } catch (error) {
-    propagateError(error)
-  }
+  const response = await callTarget(
+    env,
+    request.environmentId,
+    BOT_SYNC_PUSH_METHOD,
+    params,
+    BOT_SYNC_TIMEOUT_MS
+  )
   const parsed = BotSyncPushResultSchema.safeParse(response)
   if (!parsed.success) {
-    throw new BotSyncError(
-      'bot_sync_invalid_response',
-      'The target computer returned an unexpected sync result.'
+    invalidResponse()
+  }
+  const botResult = parsed.data
+
+  if (request.scopes.projects && projectRoot !== undefined) {
+    await syncProjectFiles(
+      env,
+      request,
+      requestId,
+      projectRoot,
+      projectFiles,
+      dryRun,
+      projectStats,
+      projectConflicts
     )
   }
-  return parsed.data
+
+  const stats: BotSyncStats = {
+    ...botResult.stats,
+    projects: projectStats.projects,
+    workspaces: projectStats.workspaces,
+    projectDirs: projectStats.projectDirs,
+    projectFiles: projectStats.projectFiles,
+    projectBytes: projectStats.projectBytes
+  }
+  const conflicts = [...projectConflicts, ...botResult.conflicts].slice(0, BOT_SYNC_MAX_CONFLICTS)
+  return {
+    ...botResult,
+    stats,
+    conflicts,
+    ...(projectRoot ? { projectRoot } : {})
+  }
 }
 
 export function pushBotSync(
