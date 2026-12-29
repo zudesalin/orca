@@ -21,6 +21,8 @@ import { BotSyncError } from './bot-sync-error'
 export type BotSyncTargetProjectDeps = {
   store: RuntimeStore | null
   profileDirectory: () => string
+  /** Where host-installation.json lives; defaults to profileDirectory in fixtures. */
+  userDataDirectory?: () => string
   now?: () => number
 }
 
