@@ -303,7 +303,7 @@ describe('reconcileBotWorkerTabs', () => {
     expect(layoutApplyTestTransport.sentOfType('closeTabs')).toHaveLength(closesBefore)
   })
 
-  it('auto-opens and activates a Home worker tab for an active worker started from the bot chat via the CLI', async () => {
+  it('auto-opens a Home worker tab in the background without changing the active chat', async () => {
     const worker = makeWorktree({
       id: WORKER_ID,
       repoId: 'repo-1',
@@ -327,9 +327,7 @@ describe('reconcileBotWorkerTabs', () => {
     })
     expect(mainWorkspaceTabIds()).toContain(worktreeTabs[0]!.id)
     expect(homeTabs().some((tab) => tab.id === 'home-chat')).toBe(true)
-    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
-      worktreeTabs[0]!.id
-    )
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
     expect(useAppStore.getState().activeWorktreeId).toBe(HOME_KEY)
     expect(homes.calls).toEqual([{ target: { kind: 'local' }, params: {} }])
     expect(layoutApplyTestTransport.sentOfType('openWorktreeTab')).toEqual([
