@@ -3,7 +3,8 @@ import type { RuntimeTerminalCreate } from '../../../../../../../../shared/termi
 
 import type { AgentLaunchPreferences } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
-import { suggestCreatureNameForPaths } from '../../../../../../../../shared/worktree/naming/worktree-name-suggestion'
+import { suggestionPathBasename } from '../../../../../../../../shared/worktree/naming/worktree-name-suggestion'
+import { resolveTaskWorkerName } from '../../../../../../../../shared/worktree/naming/task-worker-name'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { WorkspaceLookupsPart } from '../../../../../../workspaces/catalog/workspace-lookups-part'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
@@ -100,7 +101,15 @@ export async function resolveWorkerWorktreeCreationTarget(args: {
   }
 }
 
-/** No --name gets the creature name a nameless UI create gets, so first-work rename can replace it. */
+export type WorkerWorktreeNameSource = {
+  name?: string | null
+  taskTitle?: string | null
+  taskDisplayName?: string | null
+  displayName?: string | null
+  spec?: string | null
+}
+
+/** An explicit --name wins; otherwise derive a readable task slug and keep it unique. */
 export async function resolveWorkerWorktreeName(
   catalog: {
     listManagedWorktrees(
@@ -113,25 +122,37 @@ export async function resolveWorkerWorktreeName(
     }>
   },
   repoSelector: string,
-  name: string | undefined
+  source: WorkerWorktreeNameSource
 ): Promise<{ name: string; nameWasGenerated?: true }> {
-  if (name) {
-    return { name }
+  if (source.name) {
+    return { name: source.name }
   }
   // Live names dedupe across projects like the sidebar's; retired names only within this one.
   const [listed, retired] = await Promise.all([
     catalog.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER),
     catalog.listRetiredWorktreeNames(repoSelector)
   ])
-  const generated = suggestCreatureNameForPaths(
-    listed.worktrees.map((worktree) => worktree.path),
-    undefined,
-    {
-      names: Object.values(retired.retiredNamesByRepo).flat(),
-      exhaustedTiers: Math.max(0, ...Object.values(retired.retiredNameTiersByRepo))
+  const taken = new Set<string>()
+  for (const worktree of listed.worktrees) {
+    taken.add(suggestionPathBasename(worktree.path))
+  }
+  for (const names of Object.values(retired.retiredNamesByRepo)) {
+    for (const name of names) {
+      taken.add(name)
     }
+  }
+  const resolved = resolveTaskWorkerName(
+    {
+      taskTitle: source.taskTitle,
+      taskDisplayName: source.taskDisplayName,
+      displayName: source.displayName,
+      spec: source.spec
+    },
+    { taken }
   )
-  return { name: generated, nameWasGenerated: true }
+  return resolved.nameWasGenerated
+    ? { name: resolved.name, nameWasGenerated: true }
+    : { name: resolved.name }
 }
 
 const SESSION_ADDRESS = 'orca_session_id:'
@@ -147,6 +168,9 @@ export async function createWorkerWorktree(args: {
   orchestrationContext?: { taskId: string; orchestrationRunId: string }
   params: {
     name?: string
+    taskTitle?: string
+    taskDisplayName?: string
+    spec?: string
     baseBranch?: string
     displayName?: string
     comment?: string
@@ -184,6 +208,9 @@ export async function createWorkerWorktree(args: {
   }
   let terminalCreation: RuntimeTerminalCreate | undefined
   db.workerStages.recordWorkerStage({ ...creating, effects })
+  const task = args.orchestrationContext?.taskId
+    ? db.tasks.getTask(args.orchestrationContext.taskId)
+    : undefined
   const created = await runtime.parts.workspaceCreation.createManagedWorktree({
     onStartupTerminalCreated: (terminal) => {
       terminalCreation = terminal
@@ -191,7 +218,13 @@ export async function createWorkerWorktree(args: {
       db.workerStages.recordWorkerStage({ ...creating, terminalHandle: terminal.handle, effects })
     },
     repoSelector: target.repoSelector,
-    ...(await resolveWorkerWorktreeName(runtime.parts.catalog, target.repoSelector, params.name)),
+    ...(await resolveWorkerWorktreeName(runtime.parts.catalog, target.repoSelector, {
+      name: params.name,
+      taskTitle: params.taskTitle ?? task?.task_title,
+      taskDisplayName: params.taskDisplayName ?? params.displayName ?? task?.display_name,
+      displayName: params.displayName,
+      spec: params.spec ?? task?.spec
+    })),
     baseBranch: params.baseBranch,
     displayName: params.displayName,
     ...(params.displayName !== undefined ? { displayNameKind: 'user' as const } : {}),
