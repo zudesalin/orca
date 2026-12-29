@@ -7,8 +7,10 @@ import type {
   BackupSummary
 } from '../../../../../shared/backup-restore/backup-restore-contract'
 import { useAppStore } from '@/store/index'
+import { MissingPathsDialogHost } from '../../backup-restore/MissingPathsDialogHost'
 import { BackupRestoreSection } from './BackupRestoreSection'
 
+const PIPED_PATH = '/home/alice/work/payments-api'
 const mocks = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.call }))
 
@@ -64,6 +66,9 @@ function serve(
   mocks.call.mockImplementation(async (_target: unknown, method: string, params: unknown) => {
     if (method === 'backupRestore.status') {
       return status()
+    }
+    if (method === 'backupRestore.missingPaths' && !handlers[method]) {
+      return { entries: [] }
     }
     const handler = handlers[method]
     if (!handler) {
@@ -182,19 +187,19 @@ describe('BackupRestoreSection', () => {
     ).toBeTruthy()
     expect(
       within(confirmDialog).getByText(
-        'All current local Orca data will be replaced with this backup.'
+        'Incremental merge: current local data is kept. Backup data fills in what is missing and updates only older local items.'
       )
     ).toBeTruthy()
     expect(
       within(confirmDialog).getByText(
-        'Sign-in sessions and machine-bound credentials are not included, so you will need to sign in again.'
+        'Sign-in sessions and machine-bound credentials are not included; local credentials are kept, and you will sign in again only if needed.'
       )
     ).toBeTruthy()
 
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Restore backup' }))
 
     const restartDialog = await screen.findByText(
-      'The backup from /home/alice/Documents/orca-backup-20261220-080000.orca-backup is ready. Restart Orca now to apply it; your current data is kept until the restore completes.'
+      'The backup from /home/alice/Documents/orca-backup-20261220-080000.orca-backup is ready. Restart Orca now to merge it into your current data; newer local data is kept until then.'
     )
     const dialog = restartDialog.closest('[role="dialog"]')
     if (!(dialog instanceof HTMLElement)) {
@@ -226,7 +231,7 @@ describe('BackupRestoreSection', () => {
     render(<BackupRestoreSection />)
 
     await screen.findByText(
-      'Prepared from /home/alice/Documents/orca-backup-20261220-080000.orca-backup. The restore applies the next time Orca starts.'
+      'Prepared from /home/alice/Documents/orca-backup-20261220-080000.orca-backup. The backup will be merged the next time Orca starts.'
     )
     const bannerButton = screen
       .getAllByRole('button', { name: 'Restart Orca now' })
@@ -295,8 +300,13 @@ describe('BackupRestoreSection', () => {
     )
     render(<BackupRestoreSection />)
 
-    expect(await screen.findByText('Backup restored')).toBeTruthy()
+    expect(await screen.findByText('Backup restored and merged')).toBeTruthy()
     expect(screen.getByText('Sign in again to reconnect your accounts and sync.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Newer local data was kept; missing data from the backup was added. Your local sign-in credentials were kept.'
+      )
+    ).toBeTruthy()
     expect(screen.getByText(new RegExp(BACKUP_PATH))).toBeTruthy()
 
     cleanup()
@@ -316,5 +326,51 @@ describe('BackupRestoreSection', () => {
     expect(await screen.findByText('Restore was rolled back')).toBeTruthy()
     expect(screen.getByText('Your previous data was kept.')).toBeTruthy()
     expect(screen.getByText('injected commit failure')).toBeTruthy()
+  })
+})
+
+describe('MissingPathsDialogHost', () => {
+  it('lists missing folders, relocates the chosen folder and reloads', async () => {
+    const relaunch = vi.fn(async () => undefined)
+    const pickFolder = vi.fn(async () => PIPED_PATH)
+    Reflect.set(window, 'api', { app: { relaunch }, repos: { pickFolder } })
+    serve(() => baseStatus(), {
+      'backupRestore.missingPaths': () => ({
+        entries: [
+          {
+            kind: 'folderWorkspace',
+            id: 'ws-1',
+            name: 'payments-api',
+            path: '/old/machine/payments-api'
+          }
+        ]
+      }),
+      'backupRestore.relocatePath': (params) => params
+    })
+    render(<MissingPathsDialogHost />)
+
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText('Some folders on this computer could not be found')
+    ).toBeTruthy()
+    expect(within(dialog).getByText('payments-api')).toBeTruthy()
+    expect(within(dialog).getByText('/old/machine/payments-api')).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Choose folder…' }))
+
+    expect(
+      await within(dialog).findByText(
+        'All folders are in place. Reload Orca to load your workspaces, sessions and attachments.'
+      )
+    ).toBeTruthy()
+    expect(pickFolder).toHaveBeenCalledTimes(1)
+    expect(mocks.call).toHaveBeenCalledWith({ kind: 'local' }, 'backupRestore.relocatePath', {
+      kind: 'folderWorkspace',
+      id: 'ws-1',
+      path: PIPED_PATH
+    })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload Orca' }))
+    await waitFor(() => expect(relaunch).toHaveBeenCalledTimes(1))
   })
 })

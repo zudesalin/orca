@@ -97,6 +97,14 @@ function stubRuntime(options: {
           const result = typeof options.status === 'function' ? options.status() : options.status
           return { ok: true, result }
         }
+        if (request.method === 'backupRestore.missingPaths') {
+          return {
+            ok: true,
+            result: options.methods?.['backupRestore.missingPaths']
+              ? await options.methods['backupRestore.missingPaths'](request.params)
+              : { entries: [] }
+          }
+        }
         const handler = options.methods?.[request.method ?? '']
         if (!handler) {
           throw new Error(`Unexpected RPC method ${String(request.method)}`)
@@ -146,6 +154,34 @@ export const noBackups = defineFixture({
 export const idle = defineFixture({
   width: 816,
   setup: stubRuntime({ status: baseStatus() }),
+  render: () => <BackupRestoreSection />
+})
+
+export const missingPathsBanner = defineFixture({
+  width: 816,
+  setup: stubRuntime({
+    status: baseStatus(),
+    methods: {
+      'backupRestore.missingPaths': () => ({
+        entries: [
+          {
+            kind: 'folderWorkspace',
+            id: 'ws-1',
+            name: 'payments-api',
+            path: '/home/alice/work/payments-api'
+          },
+          {
+            kind: 'projectHostSetup',
+            id: 'setup-1',
+            hostId: 'local',
+            name: 'design-system',
+            path: 'C:\\Users\\alice\\projects\\design-system',
+            targetKind: 'git'
+          }
+        ]
+      })
+    }
+  }),
   render: () => <BackupRestoreSection />
 })
 
@@ -258,7 +294,9 @@ export const restartPrompt = defineFixture({
     await waitFor(
       () =>
         Array.from(document.querySelectorAll('p')).find((paragraph) =>
-          paragraph.textContent?.includes('is ready. Restart Orca now to apply it')
+          paragraph.textContent?.includes(
+            'is ready. Restart Orca now to merge it into your current data'
+          )
         ),
       'restart prompt dialog'
     )

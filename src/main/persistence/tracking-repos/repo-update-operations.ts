@@ -97,6 +97,7 @@ export class RepoUpdatePersistenceOperations {
       Pick<
         Repo,
         | 'displayName'
+        | 'path'
         | 'badgeColor'
         | 'repoIcon'
         | 'upstream'
@@ -157,6 +158,14 @@ export class RepoUpdatePersistenceOperations {
     const previousExecutionHostId = getRepoExecutionHostId(repo)
     const previousKind = repo.kind
     const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
+    if ('path' in sanitizedUpdates) {
+      const nextPath = typeof sanitizedUpdates.path === 'string' ? sanitizedUpdates.path.trim() : ''
+      if (nextPath) {
+        sanitizedUpdates.path = nextPath
+      } else {
+        delete sanitizedUpdates.path
+      }
+    }
     if (!isFolderRepo(repo) || sanitizedUpdates.kind === 'git') {
       delete repo.keepFolderKind
     }

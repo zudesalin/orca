@@ -18,7 +18,11 @@ import {
   writeRestoreResult
 } from './backup-restore-state'
 import { entryExists, moveEntrySync, safeRollbackName } from './backup-restore-fs'
-import { buildRestorePlan, validateStagedPayload, type PlannedOp } from './backup-restore-plan'
+import {
+  buildIncrementalRestorePlan,
+  validateStagedPayload,
+  type PlannedOp
+} from './backup-restore-plan'
 import { cleanupOperation, runRollback, type RollbackJournal } from './backup-restore-rollback'
 import { finalizeApplied, recoverInterruptedApply } from './backup-restore-recovery'
 
@@ -40,6 +44,7 @@ function applyPrepared(params: {
   const { paths, marker, userDataPath, botsRootPath, now } = params
   const operationDirectory = join(paths.operationsRoot, marker.operationId)
   const stagingDirectory = join(operationDirectory, 'staging')
+  const mergedDirectory = join(operationDirectory, 'merged')
   const rollbackDirectory = join(operationDirectory, 'rollback')
   const journalPath = join(operationDirectory, 'rollback-journal.json')
   const recordRolledBack = (error: string): BackupRestoreApplyOutcome => {
@@ -97,10 +102,11 @@ function applyPrepared(params: {
 
   let ops: PlannedOp[]
   try {
-    ops = buildRestorePlan({
+    ops = buildIncrementalRestorePlan({
       userDataPath,
       botsRootPath,
       stagingDirectory,
+      mergedDirectory,
       profile
     })
   } catch (error) {

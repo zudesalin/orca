@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, Upload } fro
 import type {
   BackupExportResult,
   BackupInspectResult,
+  BackupMissingPathsResult,
   BackupRestorePrepareResult,
   BackupRestoreStatus,
   BackupSummary
@@ -18,6 +19,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
+import { requestOpenMissingPathsDialog } from '../../backup-restore/missing-paths-events'
 import { getGeneralBackupRestoreSearchEntries } from './general-backup-restore-search'
 import { RestartPromptDialog, RestoreConfirmDialog } from './BackupRestoreDialogs'
 
@@ -53,6 +55,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
   const [preparedBackupPath, setPreparedBackupPath] = useState<string | null>(null)
   const [relaunching, setRelaunching] = useState(false)
   const [restartFailed, setRestartFailed] = useState(false)
+  const [missingPathCount, setMissingPathCount] = useState(0)
 
   const refreshStatus = useCallback(async (): Promise<void> => {
     try {
@@ -71,9 +74,25 @@ export function BackupRestoreSection(): React.JSX.Element | null {
     }
   }, [mountedRef])
 
+  const refreshMissingPaths = useCallback(async (): Promise<void> => {
+    try {
+      const result = await callRuntimeRpc<BackupMissingPathsResult>(
+        { kind: 'local' },
+        'backupRestore.missingPaths',
+        null
+      )
+      if (mountedRef.current) {
+        setMissingPathCount(result.entries.length)
+      }
+    } catch {
+      // Missing-path hints are optional; restoration itself still works.
+    }
+  }, [mountedRef])
+
   useEffect(() => {
     void refreshStatus()
-  }, [refreshStatus])
+    void refreshMissingPaths()
+  }, [refreshStatus, refreshMissingPaths])
 
   if (!matchesSettingsSearch(query, entries.backupRestore)) {
     return null
@@ -156,6 +175,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
         setRestartPromptOpen(true)
       }
       await refreshStatus()
+      await refreshMissingPaths()
     } catch (cause) {
       if (mountedRef.current) {
         setDialogError(messageOf(cause))
@@ -205,7 +225,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
           <p className="text-muted-foreground">
             {t(
               'settings.general.backupRestore.securityNotice',
-              'Backups include local databases, settings, bots and attachments. Sign-in credentials, keys, logs and caches are left out; you will need to sign in again after restoring.'
+              'Backups include local databases, settings, bots and attachments. Sign-in credentials, keys, logs and caches are left out; restoring merges data and keeps your local credentials.'
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -273,6 +293,34 @@ export function BackupRestoreSection(): React.JSX.Element | null {
               {error}
             </p>
           ) : null}
+          {missingPathCount > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-warning-border bg-status-warning-background px-3 py-2.5">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-sm font-medium text-status-warning-text">
+                  {t(
+                    'settings.general.backupRestore.missingPathsTitle',
+                    'Some folders on this computer could not be found'
+                  )}
+                </p>
+                <p className="text-xs break-words text-muted-foreground">
+                  {t(
+                    'settings.general.backupRestore.missingPathsSettingsDescription',
+                    '{{count}} restored workspace or project folders are missing on this computer. Choose their new locations, then reload Orca.',
+                    { count: missingPathCount }
+                  )}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => requestOpenMissingPathsDialog()}
+              >
+                {t('settings.general.backupRestore.missingPathsAction', 'Locate folders…')}
+              </Button>
+            </div>
+          ) : null}
           {pending ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-warning-border bg-status-warning-background px-3 py-2.5">
               <div className="min-w-0 flex-1 space-y-0.5">
@@ -285,7 +333,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
                 <p className="text-xs break-words text-muted-foreground">
                   {t(
                     'settings.general.backupRestore.pendingRestoreLabel',
-                    'Prepared from {{path}}. The restore applies the next time Orca starts.',
+                    'Prepared from {{path}}. The backup will be merged the next time Orca starts.',
                     { path: pending.backupPath }
                   )}
                 </p>
@@ -311,7 +359,7 @@ export function BackupRestoreSection(): React.JSX.Element | null {
               <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-xs">
                 <p className="flex items-center gap-1.5 font-medium text-foreground">
                   <CheckCircle2 className="size-3.5 text-status-success" />
-                  {t('settings.general.backupRestore.restoredTitle', 'Backup restored')}
+                  {t('settings.general.backupRestore.restoredTitle', 'Backup restored and merged')}
                 </p>
                 <p className="break-words text-muted-foreground">
                   {t(
@@ -321,6 +369,12 @@ export function BackupRestoreSection(): React.JSX.Element | null {
                       path: lastRestore.backupPath,
                       date: formatMoment(lastRestore.completedAt)
                     }
+                  )}
+                </p>
+                <p className="text-muted-foreground">
+                  {t(
+                    'settings.general.backupRestore.restoredMergeNote',
+                    'Newer local data was kept; missing data from the backup was added. Your local sign-in credentials were kept.'
                   )}
                 </p>
                 <p className="text-muted-foreground">

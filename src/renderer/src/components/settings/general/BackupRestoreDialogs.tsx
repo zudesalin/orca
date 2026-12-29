@@ -55,7 +55,7 @@ export function RestoreConfirmDialog(props: {
               <DialogDescription>
                 {t(
                   'settings.general.backupRestore.confirmDescription',
-                  'Orca will replace local data with the contents of this backup when it restarts.'
+                  'Orca will merge this backup into your current data when it restarts. Newer local data is kept, and missing data from the backup is added.'
                 )}
               </DialogDescription>
             </DialogHeader>
@@ -124,7 +124,7 @@ export function RestoreConfirmDialog(props: {
                 <p className="text-muted-foreground">
                   {t(
                     'settings.general.backupRestore.confirmRedactedSecrets',
-                    'These will be empty after restoring; sign in again as needed:'
+                    'These are not included in the backup; your local credentials are kept, and you will sign in again only if they are missing:'
                   )}
                 </p>
                 <p className="font-mono text-2xs break-words text-muted-foreground">
@@ -136,7 +136,7 @@ export function RestoreConfirmDialog(props: {
               <DialogWarning>
                 {t(
                   'settings.general.backupRestore.confirmOverwriteWarning',
-                  'All current local Orca data will be replaced with this backup.'
+                  'Incremental merge: current local data is kept. Backup data fills in what is missing and updates only older local items.'
                 )}
               </DialogWarning>
               <DialogWarning>
@@ -154,7 +154,7 @@ export function RestoreConfirmDialog(props: {
               <DialogWarning>
                 {t(
                   'settings.general.backupRestore.confirmSignInWarning',
-                  'Sign-in sessions and machine-bound credentials are not included, so you will need to sign in again.'
+                  'Sign-in sessions and machine-bound credentials are not included; local credentials are kept, and you will sign in again only if needed.'
                 )}
               </DialogWarning>
             </div>
@@ -217,7 +217,7 @@ export function RestartPromptDialog(props: {
           <DialogDescription>
             {t(
               'settings.general.backupRestore.restartRequiredDescription',
-              'The backup from {{path}} is ready. Restart Orca now to apply it; your current data is kept until the restore completes.',
+              'The backup from {{path}} is ready. Restart Orca now to merge it into your current data; newer local data is kept until then.',
               { path: backupPath }
             )}
           </DialogDescription>

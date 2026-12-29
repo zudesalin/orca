@@ -292,6 +292,8 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'automation.update': CALLERS_1,
   'backupRestore.export': CALLERS_0,
   'backupRestore.inspect': CALLERS_0,
+  'backupRestore.missingPaths': CALLERS_0,
+  'backupRestore.relocatePath': CALLERS_0,
   'backupRestore.restore': CALLERS_0,
   'backupRestore.status': CALLERS_0,
   'bitbucket.connect': CALLERS_0,

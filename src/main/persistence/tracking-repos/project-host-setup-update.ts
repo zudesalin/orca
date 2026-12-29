@@ -38,10 +38,9 @@ export class ProjectHostSetupPersistenceOperations {
     repo: Repo,
     updates: ProjectHostSetupUpdateArgs['updates']
   ): { setup: ProjectHostSetup; repo: Repo } | null {
-    if (updates.path !== undefined && updates.path !== repo.path) {
-      throw new Error(
-        'Repo-backed project host setup paths must be changed by re-importing the project.'
-      )
+    const relocatedPath = updates.path !== undefined ? updates.path.trim() : undefined
+    if (updates.path !== undefined && !relocatedPath) {
+      throw new Error('Project path cannot be empty.')
     }
     if (updates.setupState !== undefined && updates.setupState !== 'ready') {
       throw new Error('Repo-backed project host setups cannot be marked unavailable.')
@@ -50,6 +49,9 @@ export class ProjectHostSetupPersistenceOperations {
       throw new Error('Repo-backed project host setups take their git username from git config.')
     }
     const repoUpdates: Parameters<RepoUpdatePersistenceOperations['updateRepo']>[1] = {}
+    if (relocatedPath !== undefined && relocatedPath !== repo.path) {
+      repoUpdates.path = relocatedPath
+    }
     const pin = updates.pinFolderProjectId
     if (pin !== undefined) {
       if (
