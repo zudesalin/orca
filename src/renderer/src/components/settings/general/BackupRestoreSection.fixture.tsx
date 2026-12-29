@@ -1,8 +1,10 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
+import type { AutoBackupStatus } from '../../../../../shared/backup-restore/auto-backup-contract'
 import type {
   BackupRestoreStatus,
   BackupSummary
 } from '../../../../../shared/backup-restore/backup-restore-contract'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import { useAppStore } from '@/store/index'
 import { BackupRestoreSection } from './BackupRestoreSection'
@@ -10,6 +12,13 @@ import { BackupRestoreSection } from './BackupRestoreSection'
 const NOW = Date.UTC(2026, 11, 23, 10, 30, 0)
 const BACKUP_PATH = '/home/alice/Documents/orca-backup-20261220-080000.orca-backup'
 const EXPORT_PATH = 'C:\\Users\\alice\\Downloads\\orca-backup-20261223-103000.orca-backup'
+const AUTO_BACKUP_LATEST_PATH =
+  '/home/alice/.config/orca/auto-backups/auto-backup-20261223-030000.orca-backup'
+const AUTO_BACKUP_OLDER_PATH =
+  '/home/alice/.config/orca/auto-backups/auto-backup-20261222-030000.orca-backup'
+const AUTO_BACKUP_LATEST_AT = Date.UTC(2026, 11, 23, 3, 0, 0)
+const AUTO_BACKUP_OLDER_AT = Date.UTC(2026, 11, 22, 3, 0, 0)
+const AUTO_BACKUP_NEXT_AT = Date.UTC(2026, 11, 24, 3, 0, 0)
 
 const summary: BackupSummary = {
   backupPath: BACKUP_PATH,
@@ -54,6 +63,29 @@ function baseStatus(overrides: Partial<BackupRestoreStatus> = {}): BackupRestore
   }
 }
 
+const latestAutoEntry = {
+  backupPath: AUTO_BACKUP_LATEST_PATH,
+  completedAt: AUTO_BACKUP_LATEST_AT,
+  sizeBytes: 2_500_000
+}
+const olderAutoEntry = {
+  backupPath: AUTO_BACKUP_OLDER_PATH,
+  completedAt: AUTO_BACKUP_OLDER_AT,
+  sizeBytes: 2_350_000
+}
+
+function baseAutoStatus(overrides: Partial<AutoBackupStatus> = {}): AutoBackupStatus {
+  return {
+    enabled: true,
+    time: '03:00',
+    keepCount: 2,
+    running: false,
+    nextScheduledAt: AUTO_BACKUP_NEXT_AT,
+    backups: [],
+    ...overrides
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -82,6 +114,8 @@ function dialogElement(): HTMLElement | null {
 
 function stubRuntime(options: {
   status: BackupRestoreStatus | (() => BackupRestoreStatus)
+  autoStatus?: AutoBackupStatus | (() => AutoBackupStatus)
+  settings?: Partial<GlobalSettings>
   methods?: Record<string, (params: unknown) => unknown>
   relaunch?: () => Promise<void>
 }): () => void {
@@ -89,12 +123,19 @@ function stubRuntime(options: {
     const state = useAppStore.getState()
     const baseSettings = state.settings ?? getDefaultSettings('/home/fixture')
     useAppStore.setState({
-      settings: { ...baseSettings, uiLanguage: 'en' }
+      settings: { ...baseSettings, uiLanguage: 'en', ...options.settings }
     })
     const call = async (request: { method?: string; params?: unknown }) => {
       try {
         if (request.method === 'backupRestore.status') {
           const result = typeof options.status === 'function' ? options.status() : options.status
+          return { ok: true, result }
+        }
+        if (request.method === 'backupRestore.autoBackupStatus') {
+          const result =
+            typeof options.autoStatus === 'function'
+              ? options.autoStatus()
+              : (options.autoStatus ?? baseAutoStatus())
           return { ok: true, result }
         }
         const handler = options.methods?.[request.method ?? '']
@@ -341,6 +382,78 @@ export const rolledBack = defineFixture({
           '/home/alice/.config/orca/backup-restore/pre-restore-20261223.orca-backup',
         error: 'injected commit failure'
       }
+    })
+  }),
+  render: () => <BackupRestoreSection />
+})
+
+export const autoBackupEnabled = defineFixture({
+  width: 816,
+  setup: stubRuntime({
+    status: baseStatus(),
+    autoStatus: baseAutoStatus({
+      lastAttempt: {
+        startedAt: AUTO_BACKUP_LATEST_AT,
+        completedAt: AUTO_BACKUP_LATEST_AT + 4_000,
+        status: 'success',
+        trigger: 'scheduled',
+        backupPath: AUTO_BACKUP_LATEST_PATH,
+        sizeBytes: latestAutoEntry.sizeBytes
+      },
+      lastSuccess: latestAutoEntry,
+      backups: [latestAutoEntry]
+    })
+  }),
+  render: () => <BackupRestoreSection />
+})
+
+export const autoBackupDisabled = defineFixture({
+  width: 816,
+  setup: stubRuntime({
+    status: baseStatus(),
+    settings: { autoBackupEnabled: false },
+    autoStatus: baseAutoStatus({
+      enabled: false,
+      nextScheduledAt: undefined
+    })
+  }),
+  render: () => <BackupRestoreSection />
+})
+
+export const autoBackupList = defineFixture({
+  width: 816,
+  setup: stubRuntime({
+    status: baseStatus(),
+    autoStatus: baseAutoStatus({
+      lastAttempt: {
+        startedAt: AUTO_BACKUP_LATEST_AT,
+        completedAt: AUTO_BACKUP_LATEST_AT + 4_000,
+        status: 'success',
+        trigger: 'scheduled',
+        backupPath: AUTO_BACKUP_LATEST_PATH,
+        sizeBytes: latestAutoEntry.sizeBytes
+      },
+      lastSuccess: latestAutoEntry,
+      backups: [latestAutoEntry, olderAutoEntry]
+    })
+  }),
+  render: () => <BackupRestoreSection />
+})
+
+export const autoBackupFailed = defineFixture({
+  width: 816,
+  setup: stubRuntime({
+    status: baseStatus(),
+    autoStatus: baseAutoStatus({
+      lastAttempt: {
+        startedAt: AUTO_BACKUP_LATEST_AT,
+        completedAt: AUTO_BACKUP_LATEST_AT + 1_500,
+        status: 'failed',
+        trigger: 'scheduled',
+        error: 'The backup could not be exported. ENOSPC: no space left on device.'
+      },
+      lastSuccess: olderAutoEntry,
+      backups: [olderAutoEntry]
     })
   }),
   render: () => <BackupRestoreSection />

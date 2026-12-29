@@ -21,5 +21,22 @@ export const getGeneralBackupRestoreSearchEntries = createLocalizedCatalog(() =>
       ['settings.general.backupRestore.keywordZip', 'zip archive'],
       translate('settings.general.backupRestore.title', 'Backup & restore')
     ])
+  },
+  autoBackup: {
+    id: 'general-backup-restore-auto',
+    title: translate('settings.general.backupRestore.auto.title', 'Automatic backup'),
+    description: translate(
+      'settings.general.backupRestore.auto.description',
+      'Back up all local Orca data every day in the background and keep the 2 most recent automatic backups.'
+    ),
+    keywords: searchKeywords([
+      ['settings.general.backupRestore.auto.keywordAutomatic', 'automatic backup'],
+      ['settings.general.backupRestore.auto.keywordAuto', 'auto backup'],
+      ['settings.general.backupRestore.auto.keywordDaily', 'daily'],
+      ['settings.general.backupRestore.auto.keywordSchedule', 'schedule'],
+      ['settings.general.backupRestore.auto.keywordRotate', 'rotate keep 2'],
+      translate('settings.general.backupRestore.auto.title', 'Automatic backup'),
+      translate('settings.general.backupRestore.title', 'Backup & restore')
+    ])
   }
 }))

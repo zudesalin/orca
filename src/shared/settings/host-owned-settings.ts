@@ -31,6 +31,11 @@ import {
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
+import {
+  AUTO_BACKUP_TIME_PATTERN,
+  DEFAULT_AUTO_BACKUP_ENABLED,
+  DEFAULT_AUTO_BACKUP_TIME
+} from '../backup-restore/auto-backup-contract'
 
 /** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
 export type SettingScope = 'host' | 'this-computer'
@@ -235,6 +240,11 @@ const HOST_OWNED_SETTINGS = {
   experimentalSlackQuestionCards: hostSwitch(false),
   // The host that owns the clone does the repacking.
   experimentalShallowCloneRepack: hostSwitch(false),
+  autoBackupEnabled: hostSwitch(DEFAULT_AUTO_BACKUP_ENABLED),
+  autoBackupTime: hostSetting(
+    () => z.string().regex(AUTO_BACKUP_TIME_PATTERN),
+    DEFAULT_AUTO_BACKUP_TIME
+  ),
   giteaApiBaseUrl: hostSetting(() => z.string().nullable(), null)
 } satisfies {
   [K in keyof GlobalSettings]?: HostSetting<z.ZodType<Exclude<GlobalSettings[K], undefined>>>
