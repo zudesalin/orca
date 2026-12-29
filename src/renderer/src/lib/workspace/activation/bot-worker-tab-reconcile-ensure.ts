@@ -142,7 +142,8 @@ function ensureWorkerTabInHome(
       providesInitialSurface: true,
       notifyHostRuntime: false,
       autoOpened: true,
-      activateExisting: false
+      activateExisting: false,
+      background: true
     },
     activateAndRevealFolderWorkspaceWithOutcome
   )

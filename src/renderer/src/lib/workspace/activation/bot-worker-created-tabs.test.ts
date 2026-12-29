@@ -152,21 +152,14 @@ afterEach(() => {
 })
 
 describe('openCreatedBotWorkerTabs', () => {
-  it('opens and selects a Home worktree tab for a newly created bot worker', () => {
+  it('adds a Home worktree tab for a newly created bot worker without changing the active chat', () => {
     catalog.bots = [BOT]
     seedState({ worktrees: [makeBotWorker()] })
     openThroughLayoutOwner()
 
     openCreatedBotWorkerTabs({ state: useAppStore.getState(), repoId: REPO_ID, before: new Set() })
 
-    expect(mocks.activateHome).toHaveBeenCalledWith(
-      HOME_ID,
-      expect.objectContaining({
-        executionHostId: 'local',
-        providesInitialSurface: true,
-        revealInSidebar: false
-      })
-    )
+    expect(mocks.activateHome).not.toHaveBeenCalled()
     expect(mocks.openThroughOwner).toHaveBeenCalledTimes(1)
     const [, open] = mocks.openThroughOwner.mock.calls[0]!
     expect(open.worktreeId).toBe(HOME_KEY)
@@ -186,11 +179,12 @@ describe('openCreatedBotWorkerTabs', () => {
       groupId: HOME_GROUP,
       executionHostId: 'local'
     })
-    expect(state.groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(tabs[0]!.id)
+    expect(state.groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+    expect(state.activeWorktreeId).toBe(HOME_KEY)
     expect(state.unifiedTabsByWorktree[HOME_KEY]?.some((tab) => tab.id === 'home-chat')).toBe(true)
   })
 
-  it('reuses the existing worktree tab when the worker already has one', () => {
+  it('reuses the existing worktree tab when the worker already has one without selecting it', () => {
     catalog.bots = [BOT]
     const existing = makeTab({
       id: 'worker-tab',
@@ -210,8 +204,9 @@ describe('openCreatedBotWorkerTabs', () => {
 
     expect(mocks.openThroughOwner).not.toHaveBeenCalled()
     expect(worktreeTabs()).toHaveLength(1)
-    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('worker-tab')
-    expect(mocks.activateHome).toHaveBeenCalledTimes(1)
+    expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+    expect(useAppStore.getState().activeWorktreeId).toBe(HOME_KEY)
+    expect(mocks.activateHome).not.toHaveBeenCalled()
   })
 
   it('adds no duplicate tab when the same already-open worker is reported again', () => {
@@ -275,19 +270,31 @@ describe('openCreatedBotWorkerTabs', () => {
     expect(worktreeTabs()).toHaveLength(0)
   })
 
-  it('leaves the new worktree to owner routing when another window owns the bot Home', () => {
+  it('leaves the new worktree to the window owning the bot Home without routing focus', () => {
     catalog.bots = [BOT]
     seedState({ worktrees: [makeBotWorker()] })
-    setWindowOwnershipSnapshot({
-      claims: [],
-      ownerByWorkspace: { [workspaceIdentityOf('local', HOME_KEY)]: 'workspace-window-1' }
-    })
+    const openBot = vi.fn(async () => ({ ok: true }))
+    vi.stubGlobal('api', { ...window.api, ownership: { openBot } })
+    try {
+      setWindowOwnershipSnapshot({
+        claims: [],
+        ownerByWorkspace: { [workspaceIdentityOf('local', HOME_KEY)]: 'workspace-window-1' }
+      })
 
-    openCreatedBotWorkerTabs({ state: useAppStore.getState(), repoId: REPO_ID, before: new Set() })
+      openCreatedBotWorkerTabs({
+        state: useAppStore.getState(),
+        repoId: REPO_ID,
+        before: new Set()
+      })
 
-    expect(mocks.activateHome).not.toHaveBeenCalled()
-    expect(mocks.openThroughOwner).not.toHaveBeenCalled()
-    expect(worktreeTabs()).toHaveLength(0)
+      expect(openBot).not.toHaveBeenCalled()
+      expect(mocks.activateHome).not.toHaveBeenCalled()
+      expect(mocks.openThroughOwner).not.toHaveBeenCalled()
+      expect(worktreeTabs()).toHaveLength(0)
+      expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('opens a paired-host worker through its execution host id', () => {
@@ -422,7 +429,7 @@ describe('worktree refresh auto-opens created bot workers', () => {
     }
   }
 
-  it('auto-adds and selects a bot worker tab after worktreesChanged without duplicating tabs', async () => {
+  it('auto-adds a bot worker tab after worktreesChanged without selecting it or duplicating tabs', async () => {
     const { fetchWorktreeLineage } = seedRefreshState()
     const mainRow = makeDetected('main', { isMainWorktree: true, selectedCheckout: true })
     const workerRow = makeDetected('worker', {
@@ -445,7 +452,8 @@ describe('worktree refresh auto-opens created bot workers', () => {
       const tabs = worktreeTabs()
       expect(tabs).toHaveLength(1)
       expect(tabs[0]).toMatchObject({ entityId: NEW_ID, label: 'fix worker' })
-      expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(tabs[0]!.id)
+      expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+      expect(useAppStore.getState().activeWorktreeId).toBe(HOME_KEY)
       expect(
         useAppStore.getState().unifiedTabsByWorktree[HOME_KEY]?.some((t) => t.id === 'home-chat')
       ).toBe(true)

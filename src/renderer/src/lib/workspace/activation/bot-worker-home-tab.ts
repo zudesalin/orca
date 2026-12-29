@@ -81,6 +81,8 @@ export type OpenBotWorkerInHomeTabOptions = EmbeddedBotWorkerOptions & {
   autoOpened?: boolean
   /** Leave an already-open tab's selection alone (background catalogue sync). */
   activateExisting?: boolean
+  /** Background sync: add or repair the tab without selecting it, activating its Home, or touching focus/recency. */
+  background?: boolean
 }
 
 function routeBotWorkerTabToHomeOwner(
@@ -111,10 +113,13 @@ export function openBotWorkerHomeTargetInHome(
   opts: OpenBotWorkerInHomeTabOptions | undefined,
   activateHome: ActivateHomeFolder
 ): WorkspaceActivationOutcome | null {
+  const background = opts?.background === true
   const homeKey = folderWorkspaceKey(target.homeFolder.id)
   const homeHostId = getRepoExecutionHostId(target.homeFolder)
   if (!isWorkspaceOwnedByThisWindow(homeKey, homeHostId)) {
-    routeBotWorkerTabToHomeOwner(target, opts)
+    if (!background) {
+      routeBotWorkerTabToHomeOwner(target, opts)
+    }
     return null
   }
   if (
@@ -124,14 +129,16 @@ export function openBotWorkerHomeTargetInHome(
     return null
   }
 
-  const homeOutcome = activateHome(target.homeFolder.id, {
-    executionHostId: homeHostId,
-    revealInSidebar: false,
-    providesInitialSurface: true,
-    fromOwnerRouting: true
-  })
-  if ('refused' in homeOutcome) {
-    return homeOutcome.refused.reason === 'workspace-missing' ? null : homeOutcome
+  if (!background) {
+    const homeOutcome = activateHome(target.homeFolder.id, {
+      executionHostId: homeHostId,
+      revealInSidebar: false,
+      providesInitialSurface: true,
+      fromOwnerRouting: true
+    })
+    if ('refused' in homeOutcome) {
+      return homeOutcome.refused.reason === 'workspace-missing' ? null : homeOutcome
+    }
   }
 
   const location = {
@@ -149,13 +156,15 @@ export function openBotWorkerHomeTargetInHome(
   }
   const label = target.label.trim() || target.workspaceKey
 
-  const surface = ensureEmbeddedWorkerSurface(useAppStore.getState(), target, homeKey, opts)
+  const surface = background
+    ? { primaryTabId: null }
+    : ensureEmbeddedWorkerSurface(useAppStore.getState(), target, homeKey, opts)
   const postState = useAppStore.getState()
   const existing = findHomeWorktreeTab(postState, homeKey, target.workspaceKey)
   if (existing) {
     repairHomeWorktreeTabLabel(homeKey, existing.id, label)
     rememberOpened(existing.id)
-    if (opts?.activateExisting !== false) {
+    if (!background && opts?.activateExisting !== false) {
       showHomeWorktreeTab(homeKey, existing.id, homeHostId)
     }
     scheduleBotWorkerTabReconcile()
@@ -171,14 +180,42 @@ export function openBotWorkerHomeTargetInHome(
     if (existingNow) {
       return existingNow.id
     }
-    const id = current.createUnifiedTab(homeKey, 'worktree', {
+    const previousActiveByGroup = new Map(
+      (current.groupsByWorktree[homeKey] ?? []).map((group) => [group.id, group.activeTabId])
+    )
+    const tab = current.createUnifiedTab(homeKey, 'worktree', {
       ...(tabId ? { id: tabId } : {}),
       entityId: target.workspaceKey,
       executionHostId: homeHostId,
-      label
-    }).id
+      label,
+      ...(background ? { activate: false, recordFocus: false, recordInteraction: false } : {})
+    })
+    // createUnifiedTab selects the first tab of an empty group; a background open keeps the view unchanged.
+    const previousActive = previousActiveByGroup.get(tab.groupId)
+    if (background && !previousActive) {
+      useAppStore.setState((state) => {
+        const groups = state.groupsByWorktree[homeKey]
+        if (!groups) {
+          return {}
+        }
+        return {
+          groupsByWorktree: {
+            ...state.groupsByWorktree,
+            [homeKey]: groups.map((group) =>
+              group.id === tab.groupId ? { ...group, activeTabId: previousActive ?? null } : group
+            )
+          }
+        }
+      })
+    }
+    const id = tab.id
     rememberOpened(id)
     return id
+  }
+  const revealTab = (tabId: string): void => {
+    if (!background) {
+      showHomeWorktreeTab(homeKey, tabId, homeHostId)
+    }
   }
   const groupId =
     postState.activeGroupIdByWorktree[homeKey] ?? postState.ensureWorktreeRootGroup(homeKey)
@@ -205,11 +242,10 @@ export function openBotWorkerHomeTargetInHome(
         }
         repairHomeWorktreeTabLabel(homeKey, targetTabId, label)
         rememberOpened(targetTabId)
-        showHomeWorktreeTab(homeKey, targetTabId, homeHostId)
+        revealTab(targetTabId)
       },
       refused: () => {
-        const id = drawHere()
-        showHomeWorktreeTab(homeKey, id, homeHostId)
+        revealTab(drawHere())
       },
       drawHere: () => drawHere(tabId)
     })
@@ -218,7 +254,7 @@ export function openBotWorkerHomeTargetInHome(
       return { opened: surface }
     }
   }
-  showHomeWorktreeTab(homeKey, drawHere(), homeHostId)
+  revealTab(drawHere())
   scheduleBotWorkerTabReconcile()
   return { opened: surface }
 }

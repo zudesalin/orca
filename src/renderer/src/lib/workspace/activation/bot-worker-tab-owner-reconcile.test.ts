@@ -234,6 +234,10 @@ describe('reconcileBotWorkerTabs Dispatch ownership', () => {
     expect(starterWorkerTabs()).toEqual([
       expect.objectContaining({ entityId: WORKER_ID, label: 'fix worker' })
     ])
+    const state = useAppStore.getState()
+    expect(state.activeWorktreeId).toBe(HOME_KEY)
+    expect(state.activeWorkspaceKey).toBe(HOME_KEY)
+    expect(state.groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
   })
 
   it('keeps a worker tab the user reopened in the wrong Home while opening the starter Home tab', async () => {
@@ -244,5 +248,60 @@ describe('reconcileBotWorkerTabs Dispatch ownership', () => {
     expect(starterWorkerTabs()).toEqual([
       expect.objectContaining({ entityId: WORKER_ID, label: 'fix worker' })
     ])
+    const state = useAppStore.getState()
+    expect(state.activeWorktreeId).toBe(HOME_KEY)
+    expect(state.groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
+  })
+
+  it('opens another bot worker tab in the background without leaving the active workspace or chat', async () => {
+    const starterGroup = 'starter-group'
+    const worker = makeWorktree({
+      id: WORKER_ID,
+      repoId: 'repo-1',
+      path: '/tmp/fix-worker',
+      displayName: 'fix worker',
+      botOwner: { installationId: 'inst-1', botId: 'bot', how: 'created' }
+    })
+    const homeChat = makeTab({ id: 'home-chat', worktreeId: HOME_KEY, groupId: HOME_GROUP })
+    const starterChat = makeTab({
+      id: 'starter-chat',
+      worktreeId: STARTER_KEY,
+      groupId: starterGroup
+    })
+    seedHome([homeChat], [worker])
+    useAppStore.setState({
+      activeWorktreeId: STARTER_KEY,
+      activeWorkspaceKey: STARTER_KEY,
+      activeGroupIdByWorktree: { [HOME_KEY]: HOME_GROUP, [STARTER_KEY]: starterGroup },
+      unifiedTabsByWorktree: { [HOME_KEY]: [homeChat], [STARTER_KEY]: [starterChat] },
+      groupsByWorktree: {
+        [HOME_KEY]: useAppStore.getState().groupsByWorktree[HOME_KEY]!,
+        [STARTER_KEY]: [
+          {
+            id: starterGroup,
+            worktreeId: STARTER_KEY,
+            activeTabId: 'starter-chat',
+            tabOrder: ['starter-chat'],
+            recentTabIds: ['starter-chat']
+          }
+        ]
+      },
+      layoutByWorktree: {
+        [HOME_KEY]: { type: 'leaf', groupId: HOME_GROUP },
+        [STARTER_KEY]: { type: 'leaf', groupId: starterGroup }
+      }
+    })
+    main = await drawTabsFromMain(useAppStore)
+    homes.respond = async () => ({ homes: { [WORKER_ID]: HOME_KEY } })
+    activity.respond = async () => ({ workspaces: { [WORKER_ID]: 'active' } })
+
+    await settleAndSync()
+
+    const state = useAppStore.getState()
+    expect(homeTabs().filter((tab) => tab.contentType === 'worktree')).toHaveLength(1)
+    expect(state.activeWorktreeId).toBe(STARTER_KEY)
+    expect(state.activeWorkspaceKey).toBe(STARTER_KEY)
+    expect(state.groupsByWorktree[STARTER_KEY]?.[0]?.activeTabId).toBe('starter-chat')
+    expect(state.groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe('home-chat')
   })
 })

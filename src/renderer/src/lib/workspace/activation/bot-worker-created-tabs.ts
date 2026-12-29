@@ -84,7 +84,9 @@ export function openCreatedBotWorkerTabs({
         providesInitialSurface: true,
         fromOwnerRouting: true,
         notifyHostRuntime: false,
-        autoOpened: true
+        autoOpened: true,
+        activateExisting: false,
+        background: true
       },
       activateAndRevealFolderWorkspaceWithOutcome
     )
