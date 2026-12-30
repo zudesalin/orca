@@ -25,7 +25,12 @@ import {
   type TestSyncStore
 } from '../computer-sync/computer-sync-test-fixture'
 import { buildBotSyncPackage } from './bot-sync-source'
-import { applyBotSyncPackage, type BotSyncTargetDeps } from './bot-sync-target'
+import {
+  readBotSyncPackageFile,
+  writeBotSyncPackageFile,
+  type BotSyncPayload
+} from './bot-sync-package-file'
+import { applyBotSyncPackage, applyBotSyncPayload, type BotSyncTargetDeps } from './bot-sync-target'
 import { BotSyncError } from './bot-sync-error'
 
 const tempDirs: string[] = []
@@ -46,7 +51,13 @@ type SeedItem = { id: string; sequence: number; ordinal?: number; text: string; 
 
 function seedSession(
   dbFile: string,
-  options: { sessionId: string; workspaceId: string; title: string; items: SeedItem[] }
+  options: {
+    sessionId: string
+    workspaceId: string
+    title: string
+    items: SeedItem[]
+    extraRecord?: Record<string, unknown>
+  }
 ): void {
   mkdirSync(dirname(dbFile), { recursive: true })
   const { db } = openJournalDomainDatabase(dbFile)
@@ -69,6 +80,7 @@ function seedSession(
         conversationName: options.title,
         createdAt: updatedAt - 1000,
         updatedAt,
+        ...options.extraRecord,
         lease: {
           sessionId: options.sessionId,
           runtimeKind: 'native',
@@ -382,17 +394,34 @@ function makeFixture(options: { withTargetBot?: boolean } = {}): Fixture {
     sourceItemsFile,
     targetItemsFile,
     targetDeps,
-    buildPackage: () =>
-      buildBotSyncPackage(
-        { store: sourceStore.store, paths: sourcePaths },
-        {
-          sourceBotId: 'source-bot',
-          environmentId: 'env-target',
-          targetBotId: 'target-bot',
-          createIfMissing: true,
-          scopes: { conversations: true, botConfig: true, items: true, projects: false }
-        }
+    buildPackage: async () =>
+      toLegacyPackage(
+        await buildBotSyncPackage(
+          { store: sourceStore.store, paths: sourcePaths },
+          {
+            sourceBotId: 'source-bot',
+            environmentId: 'env-target',
+            targetBotId: 'target-bot',
+            createIfMissing: true,
+            scopes: { conversations: true, botConfig: true, items: true, projects: false }
+          }
+        )
       )
+  }
+}
+
+function toLegacyPackage(payload: BotSyncPayload): BotSyncPackage {
+  return {
+    source: payload.source,
+    target: payload.target,
+    scopes: payload.scopes,
+    ...(payload.bot === undefined ? {} : { bot: payload.bot }),
+    files: payload.files.map((file) => ({
+      relativePath: file.relativePath,
+      text: file.data.toString('utf8')
+    })),
+    sessions: payload.sessions,
+    items: payload.items
   }
 }
 
@@ -663,5 +692,88 @@ describe('append-only single-bot merge', () => {
       package: await fx.buildPackage()
     })
     expect(params.success).toBe(true)
+  })
+
+  it('round-trips large records and binary home files through the package file', async () => {
+    const fx = makeFixture()
+    const sourceHome = join(fx.sourceDir, 'bots', 'alice')
+    const binary = Buffer.from([0x00, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff])
+    writeFileSync(join(sourceHome, 'memory', 'avatar.bin'), binary)
+    writeFileSync(join(sourceHome, 'memory', 'bad name.txt'), 'skipped')
+    const largeText = 'r'.repeat(5 * 1024 * 1024)
+    seedSession(fx.sourceDbFile, {
+      sessionId: 'big-record',
+      workspaceId: folderWorkspaceKey('fw-source'),
+      title: 'Large',
+      items: [{ id: 'big-item-0', sequence: 1, text: 'big' }],
+      extraRecord: { largePayload: largeText }
+    })
+    const payload = await buildBotSyncPackage(
+      {
+        store: fx.sourceStore.store,
+        paths: {
+          botsRoot: () => join(fx.sourceDir, 'bots'),
+          agentSessionDbFile: () => fx.sourceDbFile,
+          botItemsFile: () => fx.sourceItemsFile
+        }
+      },
+      {
+        sourceBotId: 'source-bot',
+        environmentId: 'env-target',
+        targetBotId: 'target-bot',
+        createIfMissing: true,
+        scopes: { conversations: true, botConfig: true, items: false, projects: false }
+      }
+    )
+    const packageFile = join(fx.root, 'roundtrip.pkg')
+    const written = await writeBotSyncPackageFile(packageFile, payload)
+    expect(written.totalBytes).toBeGreaterThan(5 * 1024 * 1024)
+    const unpacked = await readBotSyncPackageFile(packageFile)
+    expect(unpacked.skipped).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: 'files',
+          ref: 'memory/bad name.txt',
+          reason: 'invalid-path'
+        })
+      ])
+    )
+    const apply = (dryRun: boolean) =>
+      applyBotSyncPayload(fx.targetDeps, {
+        protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+        dryRun,
+        payload: unpacked
+      })
+    const preview = await apply(true)
+    expect(preview.stats.sessions).toEqual({ added: 2, skipped: 1 })
+    expect(preview.stats.messages).toEqual({ added: 4, skipped: 1 })
+    expect(preview.stats.files).toEqual({ added: 2, skipped: 3 })
+    expect(preview.conflicts).toContain('file:memory/bad name.txt (invalid-path)')
+    expect(existsSync(join(fx.targetDir, 'bots', 'bob', 'memory', 'avatar.bin'))).toBe(false)
+
+    const result = await apply(false)
+    expect(result.stats).toEqual(preview.stats)
+    const targetHome = join(fx.targetDir, 'bots', 'bob')
+    expect(Buffer.compare(readFileSync(join(targetHome, 'memory', 'avatar.bin')), binary)).toBe(0)
+    expect(existsSync(join(targetHome, 'memory', 'bad name.txt'))).toBe(false)
+    const { db } = openJournalDomainDatabase(fx.targetDbFile)
+    try {
+      const row = db
+        .prepare('SELECT record_json FROM agent_session_records WHERE session_id = ?')
+        .get('big-record')
+      const record = JSON.parse(String((row as { record_json?: string }).record_json)) as {
+        largePayload: string
+        location: { workspaceId: string }
+      }
+      expect(record.largePayload).toBe(largeText)
+      expect(record.location.workspaceId).toBe(folderWorkspaceKey('fw-target'))
+    } finally {
+      db.close()
+    }
+    const replay = await apply(false)
+    expect(replay.stats.sessions).toEqual({ added: 0, skipped: 3 })
+    expect(replay.stats.messages).toEqual({ added: 0, skipped: 5 })
+    expect(replay.stats.files).toEqual({ added: 0, skipped: 5 })
+    expect(Buffer.compare(readFileSync(join(targetHome, 'memory', 'avatar.bin')), binary)).toBe(0)
   })
 })

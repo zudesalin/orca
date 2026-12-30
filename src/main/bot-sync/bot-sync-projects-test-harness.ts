@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import {
+  BOT_SYNC_PACKAGE_BEGIN_METHOD,
+  BOT_SYNC_PACKAGE_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_METHOD,
   BOT_SYNC_PROJECT_CHUNK_METHOD,
@@ -8,6 +10,8 @@ import {
   BOT_SYNC_PUSH_CHUNK_METHOD,
   BOT_SYNC_PUSH_METHOD,
   BOT_SYNC_TARGET_INFO_METHOD,
+  BotSyncPackageBeginParams,
+  BotSyncPackageChunkParams,
   BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
@@ -28,6 +32,7 @@ import {
   pushBotSyncFromEnv,
   type BotSyncSourceEnv
 } from './bot-sync-runtime'
+import { beginBotSyncPackage, receiveBotSyncPackageChunk } from './bot-sync-package-target'
 import {
   applyBotSyncPackage,
   receiveBotSyncPushChunk,
@@ -75,6 +80,13 @@ export function wireProjectSync(
         result = await applyBotSyncPackage(targetDeps, BotSyncPushParams.parse(params))
       } else if (method === BOT_SYNC_PUSH_CHUNK_METHOD) {
         result = await receiveBotSyncPushChunk(targetDeps, BotSyncPushChunkParams.parse(params))
+      } else if (method === BOT_SYNC_PACKAGE_BEGIN_METHOD) {
+        result = await beginBotSyncPackage(targetDeps, BotSyncPackageBeginParams.parse(params))
+      } else if (method === BOT_SYNC_PACKAGE_CHUNK_METHOD) {
+        result = await receiveBotSyncPackageChunk(
+          targetDeps,
+          BotSyncPackageChunkParams.parse(params)
+        )
       } else if (method === BOT_SYNC_PROJECT_BEGIN_METHOD) {
         result = await applyRuntimeBotSyncProjectBegin(
           targetRuntime,

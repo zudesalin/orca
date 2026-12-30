@@ -3,13 +3,25 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** Wire protocol for one-way, append-only single-bot sync between paired Orca computers. */
 export const BOT_SYNC_PROTOCOL_VERSION = 1
+export type BotSyncProtocolVersion = typeof BOT_SYNC_PROTOCOL_VERSION
 export const BOT_SYNC_PUSH_METHOD = 'orchestration.botSyncPush'
 export const BOT_SYNC_PUSH_CHUNK_METHOD = 'orchestration.botSyncPushChunk'
 export const BOT_SYNC_PROJECT_BEGIN_METHOD = 'orchestration.botSyncProjectBegin'
 export const BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD = 'orchestration.botSyncProjectBeginChunk'
 export const BOT_SYNC_PROJECT_FILES_METHOD = 'orchestration.botSyncProjectFiles'
 export const BOT_SYNC_PROJECT_CHUNK_METHOD = 'orchestration.botSyncProjectChunk'
+export const BOT_SYNC_PACKAGE_BEGIN_METHOD = 'orchestration.botSyncPackageBegin'
+export const BOT_SYNC_PACKAGE_CHUNK_METHOD = 'orchestration.botSyncPackageChunk'
 export const BOT_SYNC_TARGET_INFO_METHOD = 'orchestration.botSyncTargetInfo'
+/** File package format: one streamed archive sent in raw 256 KiB chunks instead of JSON RPC payloads. */
+export const BOT_SYNC_PACKAGE_FORMAT_VERSION = 1
+export const BOT_SYNC_PACKAGE_CHUNK_BYTES = 256 * 1024
+export const BOT_SYNC_PACKAGE_CHUNK_BASE64_MAX = 4 * Math.ceil(BOT_SYNC_PACKAGE_CHUNK_BYTES / 3)
+export const BOT_SYNC_PACKAGE_CHUNK_RETRIES = 2
+export const BOT_SYNC_PACKAGE_TIMEOUT_MS = 120_000
+export const BOT_SYNC_PACKAGE_MAX_BYTES = 8 * 1024 * 1024 * 1024
+export const BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES = 32 * 1024 * 1024
+export const BOT_SYNC_PACKAGE_MAX_FILES = 10_000
 export const BOT_SYNC_TIMEOUT_MS = 60_000
 export const BOT_SYNC_PROJECT_TIMEOUT_MS = 120_000
 export const BOT_SYNC_PAYLOAD_CHUNK_TIMEOUT_MS = 120_000
@@ -129,6 +141,46 @@ export type BotSyncPushChunkParams = z.infer<typeof BotSyncPushChunkParams>
 
 export const BotSyncProjectBeginChunkParams = lazyZodSchema(payloadChunkParamsSchema)
 export type BotSyncProjectBeginChunkParams = z.infer<typeof BotSyncProjectBeginChunkParams>
+
+export const BotSyncPackageBeginParams = lazyZodSchema(() =>
+  z
+    .object({
+      protocolVersion: z.literal(BOT_SYNC_PROTOCOL_VERSION),
+      requestId: z.string().min(1).max(128),
+      dryRun: z.boolean(),
+      totalBytes: z.number().int().positive().max(BOT_SYNC_PACKAGE_MAX_BYTES),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+      target: z.object({ botId: z.string().min(1).max(256), createIfMissing: z.boolean() }).strict()
+    })
+    .strict()
+)
+export type BotSyncPackageBeginParams = z.infer<typeof BotSyncPackageBeginParams>
+
+export const BotSyncPackageBeginResultSchema = lazyZodSchema(() =>
+  z
+    .object({
+      protocolVersion: z.literal(BOT_SYNC_PROTOCOL_VERSION),
+      chunkBytes: z.number().int().positive()
+    })
+    .strict()
+)
+export type BotSyncPackageBeginResult = z.infer<typeof BotSyncPackageBeginResultSchema>
+
+export const BotSyncPackageChunkParams = lazyZodSchema(() =>
+  z
+    .object({
+      protocolVersion: z.literal(BOT_SYNC_PROTOCOL_VERSION),
+      requestId: z.string().min(1).max(128),
+      chunkIndex: z.number().int().nonnegative().max(1_000_000),
+      offset: z.number().int().nonnegative(),
+      totalBytes: z.number().int().positive().max(BOT_SYNC_PACKAGE_MAX_BYTES),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+      data: z.string().max(BOT_SYNC_PACKAGE_CHUNK_BASE64_MAX),
+      final: z.boolean()
+    })
+    .strict()
+)
+export type BotSyncPackageChunkParams = z.infer<typeof BotSyncPackageChunkParams>
 
 export const BotSyncRequestParams = lazyZodSchema(() =>
   z
@@ -389,6 +441,17 @@ export const BotSyncPushChunkResultSchema = lazyZodSchema(() =>
     .strict()
 )
 export type BotSyncPushChunkResult = z.infer<typeof BotSyncPushChunkResultSchema>
+
+export const BotSyncPackageChunkResultSchema = lazyZodSchema(() =>
+  z
+    .object({
+      protocolVersion: z.literal(BOT_SYNC_PROTOCOL_VERSION),
+      final: z.boolean(),
+      result: BotSyncPushResultSchema.optional()
+    })
+    .strict()
+)
+export type BotSyncPackageChunkResult = z.infer<typeof BotSyncPackageChunkResultSchema>
 
 export const BotSyncProjectBeginChunkResultSchema = lazyZodSchema(() =>
   z

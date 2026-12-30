@@ -34,6 +34,8 @@ export type BotHomeFilesystem = {
   /** True only when the file is known not to exist (`isDefinitiveAbsence`), not merely unreadable. */
   fileMissing(path: string): Promise<boolean>
   writeBytes(path: string, bytes: Uint8Array): Promise<void>
+  /** Writes bytes only when no file exists yet; false when the path already exists. */
+  writeBytesExclusive(path: string, bytes: Uint8Array): Promise<boolean>
   /** Replaces the file whole or not at all: a crash mid-write leaves the old one. */
   replaceBytes(path: string, bytes: Uint8Array): Promise<void>
   /** `exclusive` leaves an existing file untouched and reports false. */
@@ -57,6 +59,17 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
     ),
   fileMissing: (path) => stat(path).then(() => false, isDefinitiveAbsence),
   writeBytes: (path, bytes) => writeFile(path, bytes),
+  writeBytesExclusive: async (path, bytes) => {
+    try {
+      await writeFile(path, bytes, { flag: 'wx' })
+      return true
+    } catch (error) {
+      if (errnoCodeOrUnknown(error) === 'EEXIST') {
+        return false
+      }
+      throw error
+    }
+  },
   replaceBytes: (path, bytes) => writeFileDurable(durableWriteTempPath(path), path, bytes),
   writeText: async (path, text, options) => {
     try {

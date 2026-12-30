@@ -47,6 +47,17 @@ export function propagateError(error: unknown): never {
   if (/^(bot_sync_|target_|source_)/u.test(code)) {
     throw new BotSyncError(code, message)
   }
+  if (
+    code === 'method_not_found' ||
+    code === 'orchestration_migration_required' ||
+    code === 'capability_unsupported' ||
+    code === 'unsupported_method'
+  ) {
+    throw new BotSyncError(
+      'bot_sync_target_unsupported',
+      'The target computer does not support this sync protocol. Update Orca on both computers, then try again.'
+    )
+  }
   if (isOfflineError(error)) {
     throw new BotSyncError(
       'bot_sync_target_offline',

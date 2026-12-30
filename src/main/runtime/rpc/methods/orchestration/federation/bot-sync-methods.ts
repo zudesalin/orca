@@ -2,6 +2,8 @@ import type { RpcContext } from '../../../core'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { requireRuntimePairing } from './peer-mail-methods'
 import {
+  applyRuntimeBotSyncPackageBegin,
+  applyRuntimeBotSyncPackageChunk,
   applyRuntimeBotSyncProjectBegin,
   applyRuntimeBotSyncProjectBeginChunk,
   applyRuntimeBotSyncProjectChunk,
@@ -11,6 +13,8 @@ import {
   applyRuntimeBotSyncTargetInfo
 } from '../../../../../bot-sync/bot-sync-runtime'
 import {
+  BOT_SYNC_PACKAGE_BEGIN_METHOD,
+  BOT_SYNC_PACKAGE_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_METHOD,
   BOT_SYNC_PROJECT_CHUNK_METHOD,
@@ -18,6 +22,8 @@ import {
   BOT_SYNC_PUSH_CHUNK_METHOD,
   BOT_SYNC_PUSH_METHOD,
   BOT_SYNC_TARGET_INFO_METHOD,
+  BotSyncPackageBeginParams,
+  BotSyncPackageChunkParams,
   BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
@@ -51,6 +57,30 @@ export const ORCHESTRATION_BOT_SYNC_METHODS = [
     handler: (params, ctx: RpcContext) => {
       requireRuntimePairing(ctx)
       return applyRuntimeBotSyncPushChunk(ctx.runtime, params)
+    }
+  }),
+  defineOrchestrationMethod({
+    name: BOT_SYNC_PACKAGE_BEGIN_METHOD,
+    callers: { phone: 'refused', teammate: 'refused' },
+    access: { kind: 'localOnly', targets: {} },
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotSyncPackageBeginParams,
+    handler: (params, ctx: RpcContext) => {
+      requireRuntimePairing(ctx)
+      return applyRuntimeBotSyncPackageBegin(ctx.runtime, params)
+    }
+  }),
+  defineOrchestrationMethod({
+    name: BOT_SYNC_PACKAGE_CHUNK_METHOD,
+    callers: { phone: 'refused', teammate: 'refused' },
+    access: { kind: 'localOnly', targets: {} },
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotSyncPackageChunkParams,
+    handler: (params, ctx: RpcContext) => {
+      requireRuntimePairing(ctx)
+      return applyRuntimeBotSyncPackageChunk(ctx.runtime, params)
     }
   }),
   defineOrchestrationMethod({
