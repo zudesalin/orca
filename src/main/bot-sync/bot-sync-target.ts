@@ -3,16 +3,16 @@ import { dirname, join } from 'node:path'
 import { BotSchema } from '../../shared/bots/core/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
 import type {
-  BotSyncPackage,
+  BotSyncProtocolVersion,
   BotSyncPushChunkParams,
   BotSyncPushChunkResult,
   BotSyncPushResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import {
   BOT_LOCAL_ONLY_KEYS,
-  isSyncableBotHomePath,
   sanitizeBotForSync
 } from '../../shared/computer-sync/computer-sync-scope'
+import { isBotSyncHomePath } from '../../shared/computer-sync/bot-sync-paths'
 import { stripBotSyncSecretsDeep } from '../../shared/computer-sync/bot-sync-secrets'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -33,6 +33,11 @@ import { parseItemPayload } from '../computer-sync/bot-items-sync-payload'
 import { BotSyncError } from './bot-sync-error'
 import { receiveBotSyncJsonChunk } from './bot-sync-chunked-json'
 import { mergeItems } from './bot-sync-items'
+import type {
+  BotSyncPayload,
+  BotSyncPayloadFile,
+  BotSyncSkippedEntry
+} from './bot-sync-package-file'
 import { mergeSessions, messageCount } from './bot-sync-sessions'
 import { addConflict, isRecord, parseRecord, type Stats } from './bot-sync-target-shared'
 
@@ -174,9 +179,36 @@ function buildNewBot(
   return parsed.data
 }
 
+function applySkippedEntries(
+  skipped: readonly BotSyncSkippedEntry[],
+  stats: Stats,
+  conflicts: string[]
+): void {
+  for (const entry of skipped) {
+    switch (entry.category) {
+      case 'sessions':
+        stats.sessions.skipped += entry.count
+        addConflict(conflicts, `session:${entry.ref} (${entry.reason})`)
+        break
+      case 'messages':
+        stats.messages.skipped += entry.count
+        addConflict(conflicts, `message:${entry.ref} (${entry.reason})`)
+        break
+      case 'files':
+        stats.files.skipped += entry.count
+        addConflict(conflicts, `file:${entry.ref} (${entry.reason})`)
+        break
+      case 'items':
+        stats.items.skipped += entry.count
+        addConflict(conflicts, `item:${entry.ref} (${entry.reason})`)
+        break
+    }
+  }
+}
+
 async function copyMissingFiles(
   deps: BotSyncTargetDeps,
-  packageFiles: BotSyncPackage['files'],
+  packageFiles: readonly BotSyncPayloadFile[],
   homeDir: string,
   dryRun: boolean,
   stats: Stats,
@@ -185,7 +217,8 @@ async function copyMissingFiles(
 ): Promise<void> {
   const fs = deps.filesystem ?? localBotHomeFilesystem
   for (const file of packageFiles) {
-    if (!isSyncableBotHomePath(file.relativePath)) {
+    if (!isBotSyncHomePath(file.relativePath)) {
+      stats.files.skipped += 1
       addConflict(conflicts, `file:${file.relativePath} (invalid path)`)
       continue
     }
@@ -207,7 +240,7 @@ async function copyMissingFiles(
     }
     try {
       await fs.makeDirectory(dirname(targetPath))
-      const written = await fs.writeText(targetPath, file.text, { exclusive: true })
+      const written = await fs.writeBytesExclusive(targetPath, file.data)
       if (written) {
         stats.files.added += 1
       } else {
@@ -260,13 +293,19 @@ function mergeMissingConfig(
   return merged.data
 }
 
-/** Applies a pushed single-bot package to this computer. Only missing rows, files and keys are added. */
-export async function applyBotSyncPackage(
+export type BotSyncApplyPayloadInput = {
+  protocolVersion: BotSyncProtocolVersion
+  dryRun: boolean
+  payload: BotSyncPayload
+}
+
+/** Applies one synced bot package on this computer. Only missing rows, files and keys are added. */
+export async function applyBotSyncPayload(
   deps: BotSyncTargetDeps,
-  params: BotSyncPushParams
+  input: BotSyncApplyPayloadInput
 ): Promise<BotSyncPushResult> {
-  const pkg = params.package
-  const dryRun = params.dryRun
+  const pkg = input.payload
+  const dryRun = input.dryRun
   const store = deps.store
   const bots = store?.getBots?.() ?? []
   const existingTarget =
@@ -283,6 +322,7 @@ export async function applyBotSyncPackage(
   }
   const stats = emptyBotSyncStats()
   const conflicts: string[] = []
+  applySkippedEntries(pkg.skipped, stats, conflicts)
   const now = (deps.now ?? Date.now)()
   const fs = deps.filesystem ?? localBotHomeFilesystem
   const botsRoot = deps.paths.botsRoot()
@@ -359,7 +399,8 @@ export async function applyBotSyncPackage(
         folderWorkspaceKey(targetBot.folderWorkspaceId),
         dryRun,
         stats,
-        conflicts
+        conflicts,
+        { maxTotalItems: null }
       )
     }
     if (pkg.scopes.items) {
@@ -378,7 +419,8 @@ export async function applyBotSyncPackage(
         folderWorkspaceKey(targetBot.folderWorkspaceId),
         dryRun,
         stats,
-        conflicts
+        conflicts,
+        { maxTotalItems: null }
       )
     }
     if (pkg.scopes.items) {
@@ -417,7 +459,7 @@ export async function applyBotSyncPackage(
     }
   }
   return {
-    protocolVersion: params.protocolVersion,
+    protocolVersion: input.protocolVersion,
     dryRun,
     target: {
       botId: pkg.target.botId,
@@ -427,6 +469,32 @@ export async function applyBotSyncPackage(
     stats,
     conflicts: conflicts.slice(0, BOT_SYNC_MAX_CONFLICTS)
   }
+}
+
+/** Legacy JSON push entry point kept so older peers can still push to this computer. */
+export async function applyBotSyncPackage(
+  deps: BotSyncTargetDeps,
+  params: BotSyncPushParams
+): Promise<BotSyncPushResult> {
+  const pkg = params.package
+  const payload: BotSyncPayload = {
+    source: pkg.source,
+    target: pkg.target,
+    scopes: pkg.scopes,
+    ...(pkg.bot === undefined ? {} : { bot: pkg.bot }),
+    files: pkg.files.map((file) => ({
+      relativePath: file.relativePath,
+      data: Buffer.from(file.text, 'utf8')
+    })),
+    sessions: pkg.sessions,
+    items: pkg.items,
+    skipped: []
+  }
+  return applyBotSyncPayload(deps, {
+    protocolVersion: params.protocolVersion,
+    dryRun: params.dryRun,
+    payload
+  })
 }
 
 export async function receiveBotSyncPushChunk(

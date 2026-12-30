@@ -5,14 +5,13 @@ import { dirname, join } from 'node:path'
 import { openJournalDomainDatabase } from '../native-chat/agent-session-journal/database/journal-domain-database'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
-  BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX,
-  BOT_SYNC_PAYLOAD_CHUNK_BYTES,
-  BOT_SYNC_PUSH_CHUNK_METHOD,
-  BOT_SYNC_PUSH_METHOD,
-  BotSyncPushChunkParams,
-  BotSyncPushParams,
-  BotSyncRequestParams,
-  type BotSyncPushResult
+  BOT_SYNC_PACKAGE_BEGIN_METHOD,
+  BOT_SYNC_PACKAGE_CHUNK_BASE64_MAX,
+  BOT_SYNC_PACKAGE_CHUNK_BYTES,
+  BOT_SYNC_PACKAGE_CHUNK_METHOD,
+  BotSyncPackageBeginParams,
+  BotSyncPackageChunkParams,
+  BotSyncRequestParams
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
 import { REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES } from '../../shared/remote-runtime/remote-runtime-memory-limits'
@@ -25,11 +24,8 @@ import {
   runtimeBotSyncSourceEnv,
   runtimeBotSyncTargetDeps
 } from './bot-sync-runtime'
-import {
-  applyBotSyncPackage,
-  receiveBotSyncPushChunk,
-  type BotSyncTargetDeps
-} from './bot-sync-target'
+import { beginBotSyncPackage, receiveBotSyncPackageChunk } from './bot-sync-package-target'
+import type { BotSyncTargetDeps } from './bot-sync-target'
 
 const appPaths = vi.hoisted(() => ({ userData: '' }))
 vi.mock('../orca-profiles/profile-storage-paths', () => ({
@@ -127,7 +123,7 @@ function makeEnv() {
   return { root, sourceDir, targetDir, sourceStore, targetStore }
 }
 
-type RecordedPushChunk = { params: BotSyncPushChunkParams; raw: string }
+type RecordedPushChunk = { params: BotSyncPackageChunkParams; raw: string }
 
 function expectChunksBelowLimit(chunks: readonly RecordedPushChunk[]): void {
   expect(chunks.length).toBeGreaterThan(1)
@@ -136,10 +132,26 @@ function expectChunksBelowLimit(chunks: readonly RecordedPushChunk[]): void {
     expect(bytes).toBeLessThanOrEqual(PAIRED_REQUEST_PARAMS_MAX_BYTES)
     expect(bytes).toBeLessThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
     expect(chunk.params.chunkIndex).toBe(index)
-    expect(chunk.params.offset).toBe(index * BOT_SYNC_PAYLOAD_CHUNK_BYTES)
-    expect(chunk.params.data.length).toBeLessThanOrEqual(BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX)
+    expect(chunk.params.offset).toBe(index * BOT_SYNC_PACKAGE_CHUNK_BYTES)
+    expect(chunk.params.data.length).toBeLessThanOrEqual(BOT_SYNC_PACKAGE_CHUNK_BASE64_MAX)
     expect(chunk.params.final).toBe(index === chunks.length - 1)
   })
+}
+
+async function handlePackageCall(
+  targetDeps: BotSyncTargetDeps,
+  method: string,
+  params: unknown
+): Promise<unknown> {
+  if (method === BOT_SYNC_PACKAGE_BEGIN_METHOD) {
+    const parsed = BotSyncPackageBeginParams.parse(JSON.parse(JSON.stringify(params)))
+    return JSON.parse(JSON.stringify(await beginBotSyncPackage(targetDeps, parsed)))
+  }
+  if (method === BOT_SYNC_PACKAGE_CHUNK_METHOD) {
+    const parsed = BotSyncPackageChunkParams.parse(JSON.parse(JSON.stringify(params)))
+    return JSON.parse(JSON.stringify(await receiveBotSyncPackageChunk(targetDeps, parsed)))
+  }
+  throw new Error(`Unexpected method ${method}`)
 }
 
 describe('botSync wire protocol', () => {
@@ -173,7 +185,7 @@ describe('botSync wire protocol', () => {
       }
     }
     const seenMethods: string[] = []
-    const pushedParams: BotSyncPushParams[] = []
+    const beginParams: BotSyncPackageBeginParams[] = []
     const servers = [{ environmentId: 'env-b', name: 'Other Mac' }]
     const env = {
       store: sourceStore.store,
@@ -204,11 +216,12 @@ describe('botSync wire protocol', () => {
               ]
             }
           }
-          expect(method).toBe(BOT_SYNC_PUSH_METHOD)
-          const parsed = BotSyncPushParams.parse(JSON.parse(JSON.stringify(params)))
-          pushedParams.push(parsed)
-          const answer = await applyBotSyncPackage(targetDeps, parsed)
-          return JSON.parse(JSON.stringify(answer)) as BotSyncPushResult
+          if (method === BOT_SYNC_PACKAGE_BEGIN_METHOD) {
+            const parsed = BotSyncPackageBeginParams.parse(JSON.parse(JSON.stringify(params)))
+            beginParams.push(parsed)
+            return JSON.parse(JSON.stringify(await beginBotSyncPackage(targetDeps, parsed)))
+          }
+          return handlePackageCall(targetDeps, method, params)
         }
       }
     } satisfies BotSyncSourceEnv
@@ -242,14 +255,16 @@ describe('botSync wire protocol', () => {
     const pushed = await pushBotSyncFromEnv(env, request, false)
     expect(pushed.dryRun).toBe(false)
     expect(pushed.stats).toEqual(preview.stats)
-    expect(pushedParams[0]?.package.source.botId).toBe('bot-1')
-    expect(pushedParams[0]?.package.target.botId).toBe('bot-2')
+    expect(beginParams[0]?.target.botId).toBe('bot-2')
+    expect(beginParams[0]?.target.createIfMissing).toBe(false)
+    expect(beginParams[0]?.totalBytes).toBeGreaterThan(0)
 
     const replay = await pushBotSyncFromEnv(env, request, false)
     expect(replay.stats.sessions).toEqual({ added: 0, skipped: 1 })
     expect(replay.stats.messages).toEqual({ added: 0, skipped: 2 })
     expect(replay.stats.files).toEqual({ added: 0, skipped: 1 })
-    expect(seenMethods).toContain(`env-b:${BOT_SYNC_PUSH_METHOD}`)
+    expect(seenMethods).toContain(`env-b:${BOT_SYNC_PACKAGE_BEGIN_METHOD}`)
+    expect(seenMethods).toContain(`env-b:${BOT_SYNC_PACKAGE_CHUNK_METHOD}`)
   })
 
   it('creates a new bot with a generated id from the real runtime parts shape and stays idempotent', async () => {
@@ -299,11 +314,7 @@ describe('botSync wire protocol', () => {
         _selector: string,
         method: string,
         params: unknown
-      ): Promise<unknown> => {
-        expect(method).toBe(BOT_SYNC_PUSH_METHOD)
-        const parsed = BotSyncPushParams.parse(JSON.parse(JSON.stringify(params)))
-        return JSON.parse(JSON.stringify(await applyBotSyncPackage(targetDeps, parsed)))
-      }
+      ): Promise<unknown> => handlePackageCall(targetDeps, method, params)
     }
     const sourceRuntime = {
       parts: { host: { store: sourceStore.store }, orchestration }
@@ -425,11 +436,7 @@ describe('botSync wire protocol', () => {
         _selector: string,
         method: string,
         params: unknown
-      ): Promise<unknown> => {
-        expect(method).toBe(BOT_SYNC_PUSH_METHOD)
-        const parsed = BotSyncPushParams.parse(JSON.parse(JSON.stringify(params)))
-        return JSON.parse(JSON.stringify(await applyBotSyncPackage(targetDeps, parsed)))
-      }
+      ): Promise<unknown> => handlePackageCall(targetDeps, method, params)
     }
     const sourceRuntime = { parts: { host: { store: sourceStore.store }, orchestration } }
     const env = runtimeBotSyncSourceEnv(sourceRuntime)
@@ -655,13 +662,13 @@ describe('botSync wire protocol', () => {
           method: string,
           params: unknown
         ): Promise<unknown> => {
-          if (method === BOT_SYNC_PUSH_CHUNK_METHOD) {
+          if (method === BOT_SYNC_PACKAGE_CHUNK_METHOD) {
             const raw = JSON.stringify(params)
-            const parsed = BotSyncPushChunkParams.parse(JSON.parse(raw))
+            const parsed = BotSyncPackageChunkParams.parse(JSON.parse(raw))
             chunks.push({ params: parsed, raw })
-            return JSON.parse(JSON.stringify(await receiveBotSyncPushChunk(targetDeps, parsed)))
+            return JSON.parse(JSON.stringify(await receiveBotSyncPackageChunk(targetDeps, parsed)))
           }
-          throw new Error(`Unexpected method ${method}`)
+          return handlePackageCall(targetDeps, method, params)
         }
       }
     } satisfies BotSyncSourceEnv
@@ -763,7 +770,7 @@ describe('botSync wire protocol', () => {
         botItemsFile: () => join(targetDir, 'bot-items.sqlite')
       }
     }
-    const chunks: BotSyncPushChunkParams[] = []
+    const chunks: BotSyncPackageChunkParams[] = []
     let chunkOneFailures = 0
     let finalResponseDropped = false
     const env = {
@@ -780,16 +787,16 @@ describe('botSync wire protocol', () => {
           method: string,
           params: unknown
         ): Promise<unknown> => {
-          if (method !== BOT_SYNC_PUSH_CHUNK_METHOD) {
-            throw new Error(`Unexpected method ${method}`)
+          if (method !== BOT_SYNC_PACKAGE_CHUNK_METHOD) {
+            return handlePackageCall(targetDeps, method, params)
           }
-          const parsed = BotSyncPushChunkParams.parse(JSON.parse(JSON.stringify(params)))
+          const parsed = BotSyncPackageChunkParams.parse(JSON.parse(JSON.stringify(params)))
           chunks.push(parsed)
           if (parsed.chunkIndex === 1 && chunkOneFailures === 0) {
             chunkOneFailures += 1
             throw Object.assign(new Error('connect ECONNRESET'), { code: 'offline' })
           }
-          const result = await receiveBotSyncPushChunk(targetDeps, parsed)
+          const result = await receiveBotSyncPackageChunk(targetDeps, parsed)
           if (parsed.final && !finalResponseDropped) {
             finalResponseDropped = true
             throw Object.assign(new Error('connect ECONNRESET'), { code: 'offline' })
@@ -810,7 +817,7 @@ describe('botSync wire protocol', () => {
     expect(pushed.stats.sessions).toEqual({ added: 1, skipped: 0 })
     expect(pushed.stats.messages).toEqual({ added: 30, skipped: 0 })
     const totalBytes = chunks[0]!.totalBytes
-    const expectedChunks = Math.ceil(totalBytes / BOT_SYNC_PAYLOAD_CHUNK_BYTES)
+    const expectedChunks = Math.ceil(totalBytes / BOT_SYNC_PACKAGE_CHUNK_BYTES)
     expect(totalBytes).toBeGreaterThan(REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES)
     expect(chunks).toHaveLength(expectedChunks + 2)
     expect(chunks.filter((chunk) => chunk.chunkIndex === 1)).toHaveLength(2)

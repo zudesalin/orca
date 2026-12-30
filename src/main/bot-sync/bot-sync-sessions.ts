@@ -352,13 +352,16 @@ export function mergeSessions(
   targetWorkspaceId: string,
   dryRun: boolean,
   stats: Stats,
-  conflicts: string[]
+  conflicts: string[],
+  options: { maxTotalItems?: number | null } = {}
 ): void {
   if (sessions.length === 0) {
     return
   }
+  const maxTotalItems =
+    options.maxTotalItems === undefined ? BOT_SYNC_MAX_TOTAL_ITEMS : options.maxTotalItems
   const totalItems = sessions.reduce((sum, session) => sum + session.items.length, 0)
-  if (totalItems > BOT_SYNC_MAX_TOTAL_ITEMS) {
+  if (maxTotalItems !== null && totalItems > maxTotalItems) {
     throw new BotSyncError(
       'bot_sync_too_large',
       'This bot has too many chat messages to sync in one request.'

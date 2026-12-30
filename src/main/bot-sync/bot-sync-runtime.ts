@@ -13,6 +13,10 @@ import {
   BOT_SYNC_TARGET_INFO_METHOD,
   BOT_SYNC_TIMEOUT_MS,
   BotSyncProjectBeginParams,
+  type BotSyncPackageBeginParams,
+  type BotSyncPackageBeginResult,
+  type BotSyncPackageChunkParams,
+  type BotSyncPackageChunkResult,
   type BotSyncProjectBeginChunkParams,
   type BotSyncProjectBeginChunkResult,
   type BotSyncProjectChunkParams,
@@ -30,7 +34,9 @@ import {
   type BotSyncTargetInfoResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { BotSyncError } from './bot-sync-error'
-import { sendBotSyncProjectBegin, sendBotSyncPush } from './bot-sync-chunked-upload'
+import { sendBotSyncProjectBegin } from './bot-sync-chunked-upload'
+import { sendBotSyncPackage } from './bot-sync-package-upload'
+import { beginBotSyncPackage, receiveBotSyncPackageChunk } from './bot-sync-package-target'
 import { collectBotSyncProjects, type BotSyncSourceProjectFile } from './bot-sync-projects'
 import { syncProjectFiles } from './bot-sync-projects-upload'
 import {
@@ -142,6 +148,20 @@ export async function applyRuntimeBotSyncPushChunk(
   params: BotSyncPushChunkParams
 ): Promise<BotSyncPushChunkResult> {
   return runTargetCall(() => receiveBotSyncPushChunk(runtimeBotSyncTargetDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncPackageBegin(
+  runtime: object,
+  params: BotSyncPackageBeginParams
+): Promise<BotSyncPackageBeginResult> {
+  return runTargetCall(() => beginBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params))
+}
+
+export async function applyRuntimeBotSyncPackageChunk(
+  runtime: object,
+  params: BotSyncPackageChunkParams
+): Promise<BotSyncPackageChunkResult> {
+  return runTargetCall(() => receiveBotSyncPackageChunk(runtimeBotSyncTargetDeps(runtime), params))
 }
 
 export async function applyRuntimeBotSyncProjectBegin(
@@ -353,13 +373,10 @@ export async function pushBotSyncFromEnv(
     }
   }
 
-  const params: BotSyncPushParams = {
-    protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
-    requestId,
+  const botResult = await sendBotSyncPackage(env, request.environmentId, requestId, {
     dryRun,
-    package: pkg
-  }
-  const botResult = await sendBotSyncPush(env, request.environmentId, requestId, params)
+    payload: pkg
+  })
 
   if (request.scopes.projects && projectRoot !== undefined) {
     await syncProjectFiles(

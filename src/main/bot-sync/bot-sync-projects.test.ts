@@ -7,6 +7,8 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import {
   BOT_SYNC_PAYLOAD_CHUNK_BASE64_MAX,
   BOT_SYNC_PAYLOAD_CHUNK_BYTES,
+  BOT_SYNC_PACKAGE_BEGIN_METHOD,
+  BOT_SYNC_PACKAGE_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_CHUNK_METHOD,
   BOT_SYNC_PROJECT_BEGIN_METHOD,
   BOT_SYNC_PROJECT_CHUNK_BASE64_MAX,
@@ -14,7 +16,6 @@ import {
   BOT_SYNC_PROJECT_CHUNK_METHOD,
   BOT_SYNC_PROJECT_FILES_METHOD,
   BOT_SYNC_PROTOCOL_VERSION,
-  BOT_SYNC_PUSH_METHOD,
   BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
@@ -274,11 +275,13 @@ describe('bot sync projects', () => {
     expect(fx.targetStore.repoList).toEqual([])
     expect(fx.targetStore.folderWorkspaces).toEqual([])
     expect(existsSync(fx.targetRoot)).toBe(false)
-    expect(calls.map((call) => call.method)).toEqual([
+    const methodNames = calls.map((call) => call.method)
+    expect(methodNames.filter((method) => method !== BOT_SYNC_PACKAGE_CHUNK_METHOD)).toEqual([
       BOT_SYNC_PROJECT_BEGIN_METHOD,
-      BOT_SYNC_PUSH_METHOD,
+      BOT_SYNC_PACKAGE_BEGIN_METHOD,
       BOT_SYNC_PROJECT_FILES_METHOD
     ])
+    expect(methodNames).toContain(BOT_SYNC_PACKAGE_CHUNK_METHOD)
 
     const pushed = await pushBotSyncFromEnv(env, request, false)
     expect(pushed.dryRun).toBe(false)

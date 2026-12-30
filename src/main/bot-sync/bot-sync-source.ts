@@ -3,21 +3,23 @@ import { lstat, readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import {
-  BOT_HOME_MAX_FILE_BYTES,
   BOT_HOME_MEMORY_DIR,
   BOT_HOME_TOP_LEVEL_FILES,
-  isSyncableBotHomePath,
   sanitizeBotForSync
 } from '../../shared/computer-sync/computer-sync-scope'
 import { stripBotSyncSecretsDeep } from '../../shared/computer-sync/bot-sync-secrets'
+import { isBotSyncHomePath } from '../../shared/computer-sync/bot-sync-paths'
 import {
-  BOT_SYNC_MAX_FILES,
-  BOT_SYNC_MAX_ITEMS_PER_SESSION,
-  BOT_SYNC_MAX_SESSIONS,
-  BOT_SYNC_MAX_TOTAL_ITEMS,
+  BOT_SYNC_PACKAGE_MAX_ENTRY_BYTES,
+  addBotSyncSkipped,
+  type BotSyncPayload,
+  type BotSyncPayloadFile,
+  type BotSyncSkippedEntry
+} from './bot-sync-package-file'
+import {
+  BOT_SYNC_PACKAGE_MAX_FILES,
+  BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES,
   BOT_SYNC_PROTOCOL_VERSION,
-  type BotSyncFile,
-  type BotSyncPackage,
   type BotSyncRequest,
   type BotSyncRow,
   type BotSyncSession
@@ -32,6 +34,8 @@ import { readItemPayload } from '../computer-sync/bot-items-sync-payload'
 import { BotSyncError } from './bot-sync-error'
 import { toBotSyncRow } from './bot-sync-row-codec'
 
+const BOT_SYNC_HOME_MAX_DIR_DEPTH = 7
+
 export type BotSyncPaths = {
   botsRoot: () => string
   agentSessionDbFile: () => string
@@ -44,77 +48,122 @@ export type BotSyncDeps = {
   now?: () => number
 }
 
+type FileCollection = {
+  files: BotSyncPayloadFile[]
+  skipped: BotSyncSkippedEntry[]
+  limitReported: boolean
+}
+
 async function collectFiles(
   relativeDir: string,
   homeDir: string,
   depth: number,
-  out: BotSyncFile[]
+  out: FileCollection
 ): Promise<void> {
-  if (depth > 4 || out.length >= BOT_SYNC_MAX_FILES) {
+  if (depth > BOT_SYNC_HOME_MAX_DIR_DEPTH) {
     return
   }
-  const entries = await readdir(join(homeDir, relativeDir), { withFileTypes: true }).catch(() => [])
+  const entries = await readdir(join(homeDir, ...relativeDir.split('/')), {
+    withFileTypes: true
+  }).catch(() => [])
+  entries.sort((left, right) => left.name.localeCompare(right.name))
   for (const entry of entries) {
-    if (out.length >= BOT_SYNC_MAX_FILES) {
+    if (out.files.length >= BOT_SYNC_PACKAGE_MAX_FILES) {
+      if (!out.limitReported) {
+        out.limitReported = true
+        addBotSyncSkipped(out.skipped, 'files', '*', 'too-many-files')
+      }
       return
     }
+    const relativePath = `${relativeDir}/${entry.name}`
     if (entry.isSymbolicLink()) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'symlink')
       continue
     }
-    const relativePath = `${relativeDir}/${entry.name}`
     if (entry.isDirectory()) {
       await collectFiles(relativePath, homeDir, depth + 1, out)
       continue
     }
-    if (!entry.isFile() || !isSyncableBotHomePath(relativePath)) {
+    if (!entry.isFile()) {
       continue
     }
-    const path = join(homeDir, relativePath)
+    if (!isBotSyncHomePath(relativePath)) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'invalid-path')
+      continue
+    }
+    const path = join(homeDir, ...relativePath.split('/'))
     const stats = await lstat(path).catch(() => null)
-    if (!stats || !stats.isFile() || stats.size > BOT_HOME_MAX_FILE_BYTES) {
+    if (!stats || !stats.isFile()) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'unreadable')
       continue
     }
-    const text = await readFile(path, 'utf8').catch(() => null)
-    if (text === null || Buffer.byteLength(text, 'utf8') > BOT_HOME_MAX_FILE_BYTES) {
+    if (stats.size > BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'too-large')
       continue
     }
-    out.push({ relativePath, text })
+    const data = await readFile(path).catch(() => null)
+    if (data === null) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'unreadable')
+      continue
+    }
+    if (data.length > BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES) {
+      addBotSyncSkipped(out.skipped, 'files', relativePath, 'too-large')
+      continue
+    }
+    out.files.push({ relativePath, data })
   }
 }
 
-async function readBotHomeFiles(homeDir: string): Promise<BotSyncFile[]> {
-  const files: BotSyncFile[] = []
+async function readBotHomeFiles(homeDir: string): Promise<FileCollection> {
+  const out: FileCollection = { files: [], skipped: [], limitReported: false }
   for (const name of BOT_HOME_TOP_LEVEL_FILES) {
     const path = join(homeDir, name)
     const stats = await lstat(path).catch(() => null)
-    if (!stats || !stats.isFile() || stats.size > BOT_HOME_MAX_FILE_BYTES) {
+    if (!stats) {
       continue
     }
-    const text = await readFile(path, 'utf8').catch(() => null)
-    if (text !== null && Buffer.byteLength(text, 'utf8') <= BOT_HOME_MAX_FILE_BYTES) {
-      files.push({ relativePath: name, text })
+    if (stats.isSymbolicLink()) {
+      addBotSyncSkipped(out.skipped, 'files', name, 'symlink')
+      continue
     }
+    if (!stats.isFile()) {
+      continue
+    }
+    if (stats.size > BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES) {
+      addBotSyncSkipped(out.skipped, 'files', name, 'too-large')
+      continue
+    }
+    const data = await readFile(path).catch(() => null)
+    if (data === null) {
+      addBotSyncSkipped(out.skipped, 'files', name, 'unreadable')
+      continue
+    }
+    if (data.length > BOT_SYNC_PACKAGE_MAX_HOME_FILE_BYTES) {
+      addBotSyncSkipped(out.skipped, 'files', name, 'too-large')
+      continue
+    }
+    out.files.push({ relativePath: name, data })
   }
-  await collectFiles(BOT_HOME_MEMORY_DIR, homeDir, 0, files)
-  return files.slice(0, BOT_SYNC_MAX_FILES)
+  await collectFiles(BOT_HOME_MEMORY_DIR, homeDir, 0, out)
+  return out
 }
 
-function readSessions(dbFile: string, workspaceKey: string): BotSyncSession[] {
+function readSessions(
+  dbFile: string,
+  workspaceKey: string
+): { sessions: BotSyncSession[]; skipped: BotSyncSkippedEntry[] } {
   if (!existsSync(dbFile)) {
-    return []
+    return { sessions: [], skipped: [] }
   }
   const background = parseBackgroundRunSessionsSync(dirname(dbFile))
   const { db } = openJournalDomainDatabase(dbFile)
+  const sessions: BotSyncSession[] = []
+  const skipped: BotSyncSkippedEntry[] = []
   try {
     const recordRows = db
       .prepare('SELECT session_id, record_json FROM agent_session_records ORDER BY session_id')
       .all()
-    const sessions: BotSyncSession[] = []
-    let totalItems = 0
     for (const row of recordRows) {
-      if (sessions.length >= BOT_SYNC_MAX_SESSIONS) {
-        break
-      }
       const sessionId = String(row.session_id ?? '')
       if (!sessionId || background.has(sessionId)) {
         continue
@@ -140,6 +189,7 @@ function readSessions(dbFile: string, workspaceKey: string): BotSyncSession[] {
         .prepare('SELECT * FROM journal_chat_state WHERE session_id = ?')
         .get(sessionId)
       if (!stateRow || typeof stateRow.epoch !== 'string' || stateRow.epoch.length === 0) {
+        addBotSyncSkipped(skipped, 'sessions', sessionId, 'missing-state')
         continue
       }
       const itemRows = db
@@ -154,12 +204,14 @@ function readSessions(dbFile: string, workspaceKey: string): BotSyncSession[] {
       }
       const chatState = toBotSyncRow(stateRow as Record<string, unknown>)
       if (!chatState) {
+        addBotSyncSkipped(skipped, 'sessions', sessionId, 'unsupported-state')
         continue
       }
       const items: BotSyncRow[] = []
       for (const itemRow of itemRows) {
         const converted = toBotSyncRow(itemRow as Record<string, unknown>)
         if (!converted || typeof converted.item_id !== 'string') {
+          addBotSyncSkipped(skipped, 'messages', sessionId, 'unsupported-row')
           continue
         }
         items.push(converted)
@@ -167,27 +219,29 @@ function readSessions(dbFile: string, workspaceKey: string): BotSyncSession[] {
       if (items.length === 0) {
         continue
       }
+      const recordJson = String(row.record_json)
+      if (Buffer.byteLength(recordJson, 'utf8') > BOT_SYNC_PACKAGE_MAX_ENTRY_BYTES) {
+        addBotSyncSkipped(skipped, 'sessions', sessionId, 'too-large')
+        continue
+      }
+      if (Buffer.byteLength(JSON.stringify(items), 'utf8') > BOT_SYNC_PACKAGE_MAX_ENTRY_BYTES) {
+        addBotSyncSkipped(skipped, 'sessions', sessionId, 'too-large')
+        continue
+      }
       sessions.push({
         sessionId,
-        recordJson: String(row.record_json),
+        recordJson,
         chatState,
         items
       })
-      totalItems += items.length
-      if (totalItems > BOT_SYNC_MAX_TOTAL_ITEMS || items.length > BOT_SYNC_MAX_ITEMS_PER_SESSION) {
-        throw new BotSyncError(
-          'bot_sync_too_large',
-          'This bot has too many chat messages to sync in one request.'
-        )
-      }
     }
-    return sessions
+    return { sessions, skipped }
   } catch (error) {
     if (error instanceof BotSyncError) {
       throw error
     }
     if (error instanceof Error && /no such table/iu.test(error.message)) {
-      return []
+      return { sessions: [], skipped }
     }
     throw error
   } finally {
@@ -204,7 +258,7 @@ function parseBackgroundRunSessionsSync(dbDirectory: string): Set<string> {
   }
 }
 
-function readItems(dbFile: string, botId: string): unknown[] {
+function readItems(dbFile: string, botId: string, skipped: BotSyncSkippedEntry[]): unknown[] {
   if (!existsSync(dbFile)) {
     return []
   }
@@ -218,7 +272,20 @@ function readItems(dbFile: string, botId: string): unknown[] {
          FROM items WHERE owner_bot_id = ? ORDER BY created_at, number`
       )
       .all(botId)
-    return rows.map((row) => readItemPayload(db, row as Record<string, unknown>))
+    const items: unknown[] = []
+    for (const row of rows) {
+      try {
+        items.push(readItemPayload(db, row as Record<string, unknown>))
+      } catch {
+        addBotSyncSkipped(
+          skipped,
+          'items',
+          String((row as { uid?: unknown }).uid ?? '*'),
+          'unreadable'
+        )
+      }
+    }
+    return items
   } catch (error) {
     if (error instanceof Error && /no such table/iu.test(error.message)) {
       return []
@@ -229,11 +296,11 @@ function readItems(dbFile: string, botId: string): unknown[] {
   }
 }
 
-/** Snapshots one local bot for a one-way append-only push to another paired computer. */
+/** Snapshots one local bot into a package payload for an append-only push to another paired computer. */
 export async function buildBotSyncPackage(
   deps: BotSyncDeps,
   request: BotSyncRequest
-): Promise<BotSyncPackage> {
+): Promise<BotSyncPayload> {
   const source = deps.store?.getBots?.().find((bot) => bot.id === request.sourceBotId)
   if (!source) {
     throw new BotSyncError('source_bot_missing', 'The source bot was not found on this computer.')
@@ -246,32 +313,43 @@ export async function buildBotSyncPackage(
   }
   const scopes = request.scopes
   const homeDir = botHomeFolder(source, deps.paths.botsRoot())
-  const [files, sessions, items] = await Promise.all([
-    scopes.botConfig ? readBotHomeFiles(homeDir) : Promise.resolve([]),
+  const skipped: BotSyncSkippedEntry[] = []
+  const itemsSkipped: BotSyncSkippedEntry[] = []
+  const [homeFiles, sessionData, items] = await Promise.all([
+    scopes.botConfig
+      ? readBotHomeFiles(homeDir)
+      : Promise.resolve<FileCollection>({
+          files: [],
+          skipped: [],
+          limitReported: false
+        }),
     Promise.resolve(
       scopes.conversations
         ? readSessions(
             deps.paths.agentSessionDbFile(),
             folderWorkspaceKey(source.folderWorkspaceId)
           )
-        : []
+        : { sessions: [], skipped: [] }
     ),
-    Promise.resolve(scopes.items ? readItems(deps.paths.botItemsFile(), source.id) : [])
+    Promise.resolve(
+      scopes.items ? readItems(deps.paths.botItemsFile(), source.id, itemsSkipped) : []
+    )
   ])
-  let botPayload: unknown
+  skipped.push(...homeFiles.skipped, ...sessionData.skipped, ...itemsSkipped)
   const sanitized = sanitizeBotForSync(source)
   if (!sanitized) {
     throw new BotSyncError('invalid_bot_payload', 'The source bot settings could not be read.')
   }
-  botPayload = stripBotSyncSecretsDeep(sanitized)
+  const botPayload = stripBotSyncSecretsDeep(sanitized)
   return {
     source: { botId: source.id, botName: source.name },
     target: { botId: request.targetBotId, createIfMissing: request.createIfMissing },
     scopes,
     bot: botPayload,
-    files,
-    sessions,
-    items
+    files: homeFiles.files,
+    sessions: sessionData.sessions,
+    items,
+    skipped
   }
 }
 

@@ -61,6 +61,8 @@ import {
   DesktopBrowserBridgeSetUnroutedStatusParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  BotSyncPackageBeginParams,
+  BotSyncPackageChunkParams,
   BotSyncProjectBeginChunkParams,
   BotSyncProjectBeginParams,
   BotSyncProjectChunkParams,
@@ -2394,6 +2396,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'orcad.terminalCensus': OrcadTerminalCensusParamsSchema,
   'orchestration.approvalAnswer': ApprovalAnswerParams,
   'orchestration.ask': AskParams,
+  'orchestration.botSyncPackageBegin': BotSyncPackageBeginParams,
+  'orchestration.botSyncPackageChunk': BotSyncPackageChunkParams,
   'orchestration.botSyncProjectBegin': BotSyncProjectBeginParams,
   'orchestration.botSyncProjectBeginChunk': BotSyncProjectBeginChunkParams,
   'orchestration.botSyncProjectChunk': BotSyncProjectChunkParams,

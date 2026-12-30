@@ -1138,6 +1138,8 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'orcad.terminalCensus': CALLERS_0,
   'orchestration.approvalAnswer': CALLERS_1,
   'orchestration.ask': CALLERS_0,
+  'orchestration.botSyncPackageBegin': CALLERS_0,
+  'orchestration.botSyncPackageChunk': CALLERS_0,
   'orchestration.botSyncProjectBegin': CALLERS_0,
   'orchestration.botSyncProjectBeginChunk': CALLERS_0,
   'orchestration.botSyncProjectChunk': CALLERS_0,
