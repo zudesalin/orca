@@ -106,7 +106,7 @@ export async function sendBotSyncPackage(
           }
         }
         if (lastError !== null) {
-          propagateError(lastError)
+          propagateError(lastError, env.targetVersion)
         }
         const parsed = BotSyncPackageChunkResultSchema.safeParse(raw)
         if (!parsed.success) {

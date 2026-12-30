@@ -143,6 +143,9 @@ async function handlePackageCall(
   method: string,
   params: unknown
 ): Promise<unknown> {
+  if (method === 'status.get') {
+    return { capabilities: ['bots.sync-package.v1'] }
+  }
   if (method === BOT_SYNC_PACKAGE_BEGIN_METHOD) {
     const parsed = BotSyncPackageBeginParams.parse(JSON.parse(JSON.stringify(params)))
     return JSON.parse(JSON.stringify(await beginBotSyncPackage(targetDeps, parsed)))

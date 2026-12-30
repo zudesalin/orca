@@ -22,6 +22,10 @@ import {
   BotSyncTargetInfoParams,
   type BotSyncRequest
 } from '../../shared/computer-sync/bot-sync-protocol'
+import {
+  BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY,
+  BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY
+} from '../../shared/bot-runtime-capabilities'
 import type { TestSyncStore } from '../computer-sync/computer-sync-test-fixture'
 import {
   applyRuntimeBotSyncProjectBegin,
@@ -72,6 +76,17 @@ export function wireProjectSync(
       method: string,
       params: unknown
     ): Promise<unknown> => {
+      if (method === 'status.get') {
+        return {
+          runtimeId: 'target-runtime',
+          appVersion: '1.4.317-local.test',
+          capabilities: [
+            BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY,
+            BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY
+          ],
+          hostDescriptor: { installationId: 'remote-installation' }
+        }
+      }
       const call = { selector, method, params }
       calls.push(call)
       await hooks.beforeCall?.(call)
