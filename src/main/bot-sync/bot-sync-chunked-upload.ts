@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
+import { BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY } from '../../shared/bot-runtime-capabilities'
 import {
   BOT_SYNC_PAYLOAD_CHUNK_BYTES,
   BOT_SYNC_PAYLOAD_CHUNK_RETRIES,
@@ -28,8 +29,16 @@ import {
   invalidResponse,
   isOfflineError,
   propagateError,
+  targetUnsupportedError,
   type BotSyncSourceEnv
 } from './bot-sync-source-transport'
+
+function requiresChunkedWithoutSupport(env: BotSyncSourceEnv): boolean {
+  return (
+    env.targetCapabilities !== undefined &&
+    !env.targetCapabilities.includes(BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY)
+  )
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -100,7 +109,7 @@ async function sendChunkedJson<TResult>(args: {
       }
     }
     if (lastError !== null) {
-      propagateError(lastError)
+      propagateError(lastError, args.env.targetVersion)
     }
     const parsed = args.parseResult(raw)
     if (!final) {
@@ -163,6 +172,9 @@ export async function sendBotSyncPush(
     }
     return parsed.data
   }
+  if (requiresChunkedWithoutSupport(env)) {
+    throw targetUnsupportedError(env.targetVersion)
+  }
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   return sendChunkedJson<BotSyncPushResult>({
     env,
@@ -210,6 +222,9 @@ export async function sendBotSyncProjectBegin(
       invalidResponse()
     }
     return parsed.data
+  }
+  if (requiresChunkedWithoutSupport(env)) {
+    throw targetUnsupportedError(env.targetVersion)
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   return sendChunkedJson<BotSyncProjectBeginResult>({

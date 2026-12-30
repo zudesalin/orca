@@ -1,27 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
-import { botsRootFolder } from '../bots/workspaces/bot-home'
-import { botItemsStoreFile } from '../bots/items/bot-items-input'
-import { knownHostInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
+import {
+  getPublishedHostDescriptor,
+  knownHostInstallationId,
+  readExistingHostInstallationId
+} from '../runtime/hosts/platform-probe/host-descriptor'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
-import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { readPairedBotRosters } from '../bots/hosts/paired-bot-rosters'
+import {
+  BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY,
+  BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY
+} from '../../shared/bot-runtime-capabilities'
 import {
   BOT_SYNC_MAX_CONFLICTS,
   BOT_SYNC_PROTOCOL_VERSION,
   BOT_SYNC_TARGET_INFO_METHOD,
   BOT_SYNC_TIMEOUT_MS,
   BotSyncProjectBeginParams,
-  type BotSyncPackageBeginParams,
-  type BotSyncPackageBeginResult,
-  type BotSyncPackageChunkParams,
-  type BotSyncPackageChunkResult,
-  type BotSyncProjectBeginChunkParams,
-  type BotSyncProjectBeginChunkResult,
-  type BotSyncProjectChunkParams,
-  type BotSyncPushChunkParams,
-  type BotSyncPushChunkResult,
   BotSyncTargetInfoParams,
   BotSyncTargetInfoResultSchema,
   emptyBotSyncStats,
@@ -34,35 +28,40 @@ import {
   type BotSyncTargetInfoResult
 } from '../../shared/computer-sync/bot-sync-protocol'
 import { BotSyncError } from './bot-sync-error'
-import { sendBotSyncProjectBegin } from './bot-sync-chunked-upload'
+import { sendBotSyncProjectBegin, sendBotSyncPush } from './bot-sync-chunked-upload'
 import { sendBotSyncPackage } from './bot-sync-package-upload'
-import { beginBotSyncPackage, receiveBotSyncPackageChunk } from './bot-sync-package-target'
+import type { BotSyncPayload } from './bot-sync-package-file'
 import { collectBotSyncProjects, type BotSyncSourceProjectFile } from './bot-sync-projects'
 import { syncProjectFiles } from './bot-sync-projects-upload'
-import {
-  beginBotSyncProjects,
-  checkBotSyncProjectFiles,
-  readBotSyncTargetInfo,
-  receiveBotSyncProjectBeginChunk,
-  receiveBotSyncProjectChunk,
-  type BotSyncTargetProjectDeps
-} from './bot-sync-projects-target'
-import { buildBotSyncPackage, type BotSyncPaths } from './bot-sync-source'
+import { buildBotSyncPackage } from './bot-sync-source'
 import { callTarget, invalidResponse, type BotSyncSourceEnv } from './bot-sync-source-transport'
 import { isRecord } from './bot-sync-target-shared'
 import {
-  applyBotSyncPackage,
-  receiveBotSyncPushChunk,
-  type BotSyncTargetDeps,
-  type BotSyncTargetPaths
-} from './bot-sync-target'
+  botSyncUserDataDirectory,
+  runtimeBotSyncLocalTarget,
+  runtimeBotSyncSourcePaths
+} from './bot-sync-runtime-target'
 
 export type { BotSyncOrchestrationClient, BotSyncSourceEnv } from './bot-sync-source-transport'
+export {
+  applyRuntimeBotSyncPackageBegin,
+  applyRuntimeBotSyncPackageChunk,
+  applyRuntimeBotSyncProjectBegin,
+  applyRuntimeBotSyncProjectBeginChunk,
+  applyRuntimeBotSyncProjectChunk,
+  applyRuntimeBotSyncProjectFiles,
+  applyRuntimeBotSyncPush,
+  applyRuntimeBotSyncPushChunk,
+  applyRuntimeBotSyncTargetInfo,
+  runtimeBotSyncProjectDeps,
+  runtimeBotSyncSourcePaths,
+  runtimeBotSyncTargetDeps
+} from './bot-sync-runtime-target'
 
 type RuntimeLike = {
   store?: RuntimeStore | null
   parts?: {
-    host?: { store?: RuntimeStore | null }
+    host?: { store?: RuntimeStore | null; getRuntimeId?: () => string }
     orchestration?: {
       listOrchestrationWorkerServers?: () => Promise<
         readonly { environmentId: string; name: string }[]
@@ -79,131 +78,10 @@ type RuntimeLike = {
   }
 }
 
-function profileDirectoryOf(store: RuntimeStore | null): string {
-  return store?.getProfileStorageDirectory?.() ?? getProfileUserDataPath()
-}
-
-/** Journals, items, and the host identity live in the shared userData root, above per-profile folders. */
-function userDataDirectoryOf(): string {
-  return getProfileUserDataPath()
-}
-
-function pathsFor(): BotSyncPaths {
-  return {
-    botsRoot: () => botsRootFolder(),
-    agentSessionDbFile: () => join(userDataDirectoryOf(), 'agent-session-domain.db'),
-    botItemsFile: () => botItemsStoreFile(userDataDirectoryOf())
-  }
-}
-
-function runtimeStore(runtime: object): RuntimeStore | null {
-  const like = runtime as RuntimeLike
-  return like.parts?.host?.store ?? like.store ?? null
-}
-
-export function runtimeBotSyncTargetDeps(runtime: object): BotSyncTargetDeps {
-  const store = runtimeStore(runtime)
-  const paths: BotSyncTargetPaths = pathsFor()
-  return { store, paths }
-}
-
-export function runtimeBotSyncProjectDeps(runtime: object): BotSyncTargetProjectDeps {
-  const store = runtimeStore(runtime)
-  return {
-    store,
-    profileDirectory: () => profileDirectoryOf(store),
-    userDataDirectory: () => userDataDirectoryOf()
-  }
-}
-
-export function runtimeBotSyncSourcePaths(runtime: object): {
-  store: RuntimeStore | null
-  paths: BotSyncPaths
-} {
-  const store = runtimeStore(runtime)
-  return { store, paths: pathsFor() }
-}
-
-async function runTargetCall<T>(call: () => Promise<T>): Promise<T> {
-  try {
-    return await call()
-  } catch (error) {
-    if (error instanceof BotSyncError) {
-      throw new OrchestrationError(error.code, error.message, { effectsApplied: false })
-    }
-    throw error
-  }
-}
-
-/** Target-side wire handler: runs the append-only merge locally and returns its statistics. */
-export async function applyRuntimeBotSyncPush(
-  runtime: object,
-  params: BotSyncPushParams
-): Promise<BotSyncPushResult> {
-  return runTargetCall(() => applyBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncPushChunk(
-  runtime: object,
-  params: BotSyncPushChunkParams
-): Promise<BotSyncPushChunkResult> {
-  return runTargetCall(() => receiveBotSyncPushChunk(runtimeBotSyncTargetDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncPackageBegin(
-  runtime: object,
-  params: BotSyncPackageBeginParams
-): Promise<BotSyncPackageBeginResult> {
-  return runTargetCall(() => beginBotSyncPackage(runtimeBotSyncTargetDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncPackageChunk(
-  runtime: object,
-  params: BotSyncPackageChunkParams
-): Promise<BotSyncPackageChunkResult> {
-  return runTargetCall(() => receiveBotSyncPackageChunk(runtimeBotSyncTargetDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncProjectBegin(
-  runtime: object,
-  params: BotSyncProjectBeginParams
-) {
-  return runTargetCall(() => beginBotSyncProjects(runtimeBotSyncProjectDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncProjectBeginChunk(
-  runtime: object,
-  params: BotSyncProjectBeginChunkParams
-): Promise<BotSyncProjectBeginChunkResult> {
-  return runTargetCall(() =>
-    receiveBotSyncProjectBeginChunk(runtimeBotSyncProjectDeps(runtime), params)
-  )
-}
-
-export async function applyRuntimeBotSyncProjectFiles(
-  runtime: object,
-  params: Parameters<typeof checkBotSyncProjectFiles>[1]
-) {
-  return runTargetCall(() => checkBotSyncProjectFiles(runtimeBotSyncProjectDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncProjectChunk(
-  runtime: object,
-  params: BotSyncProjectChunkParams
-) {
-  return runTargetCall(() => receiveBotSyncProjectChunk(runtimeBotSyncProjectDeps(runtime), params))
-}
-
-export async function applyRuntimeBotSyncTargetInfo(
-  runtime: object,
-  params: BotSyncTargetInfoParams
-) {
-  return runTargetCall(() => readBotSyncTargetInfo(runtimeBotSyncProjectDeps(runtime), params))
-}
-
 export function runtimeBotSyncSourceEnv(runtime: object): BotSyncSourceEnv {
   const { store, paths } = runtimeBotSyncSourcePaths(runtime)
-  const orchestration = (runtime as RuntimeLike).parts?.orchestration
+  const parts = (runtime as RuntimeLike).parts
+  const orchestration = parts?.orchestration
   if (
     !orchestration?.listOrchestrationWorkerServers ||
     !orchestration.callOrchestrationWorkerServer
@@ -213,6 +91,7 @@ export function runtimeBotSyncSourceEnv(runtime: object): BotSyncSourceEnv {
       'Cross-computer sync is unavailable in this runtime.'
     )
   }
+  const localRuntimeId = parts?.host?.getRuntimeId?.()
   return {
     store,
     paths,
@@ -227,7 +106,9 @@ export function runtimeBotSyncSourceEnv(runtime: object): BotSyncSourceEnv {
           envelope,
           internal
         )
-    }
+    },
+    localTarget: runtimeBotSyncLocalTarget(runtime),
+    ...(localRuntimeId ? { localRuntimeId } : {})
   }
 }
 
@@ -259,13 +140,84 @@ export async function listBotSyncHostsFromRuntime(runtime: object): Promise<BotS
 }
 
 function sourceKeyFor(): string {
-  return knownHostInstallationId(userDataDirectoryOf()) ?? 'default'
+  return knownHostInstallationId(botSyncUserDataDirectory()) ?? 'default'
+}
+
+const LOCAL_TARGET_CAPABILITIES = [
+  BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY,
+  BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY
+] as const
+
+function readTargetCapabilities(status: Record<string, unknown>): string[] {
+  if (!Array.isArray(status.capabilities)) {
+    return []
+  }
+  return status.capabilities.filter((entry): entry is string => typeof entry === 'string')
+}
+
+/** Reads the target build and routes a paired target that is this same installation in-process. */
+async function negotiateTargetEnv(
+  env: BotSyncSourceEnv,
+  environmentId: string
+): Promise<BotSyncSourceEnv> {
+  const raw = await callTarget(env, environmentId, 'status.get', {}, BOT_SYNC_TIMEOUT_MS)
+  const status = isRecord(raw) ? raw : {}
+  env.targetVersion =
+    typeof status.appVersion === 'string' && status.appVersion.trim().length > 0
+      ? status.appVersion
+      : undefined
+  env.targetCapabilities = readTargetCapabilities(status)
+  const descriptor = isRecord(status.hostDescriptor) ? status.hostDescriptor : null
+  const targetInstallationId =
+    descriptor && typeof descriptor.installationId === 'string'
+      ? descriptor.installationId
+      : undefined
+  const targetRuntimeId = typeof status.runtimeId === 'string' ? status.runtimeId : undefined
+  const local = env.localTarget
+  if (!local) {
+    return env
+  }
+  const ownInstallationId =
+    (env.localRuntimeId
+      ? getPublishedHostDescriptor(env.localRuntimeId)?.installationId
+      : undefined) ?? (await readExistingHostInstallationId(botSyncUserDataDirectory()))
+  const sameInstallation =
+    targetInstallationId !== undefined &&
+    ownInstallationId !== undefined &&
+    targetInstallationId === ownInstallationId
+  const sameRuntime =
+    env.localRuntimeId !== undefined &&
+    targetRuntimeId !== undefined &&
+    env.localRuntimeId === targetRuntimeId
+  if (!sameInstallation && !sameRuntime) {
+    return env
+  }
+  return {
+    ...env,
+    orchestration: {
+      listOrchestrationWorkerServers: env.orchestration.listOrchestrationWorkerServers,
+      callOrchestrationWorkerServer: (_selector, method, params) => local.call(method, params)
+    },
+    targetCapabilities: LOCAL_TARGET_CAPABILITIES
+  }
 }
 
 export async function getBotSyncTargetInfoFromEnv(
   env: BotSyncSourceEnv,
   environmentId: string,
   sourceKey = sourceKeyFor()
+): Promise<BotSyncTargetInfoResult> {
+  return await readBotSyncTargetInfoFromEnv(
+    await negotiateTargetEnv(env, environmentId),
+    environmentId,
+    sourceKey
+  )
+}
+
+async function readBotSyncTargetInfoFromEnv(
+  env: BotSyncSourceEnv,
+  environmentId: string,
+  sourceKey: string
 ): Promise<BotSyncTargetInfoResult> {
   const servers = await env.orchestration
     .listOrchestrationWorkerServers()
@@ -288,6 +240,30 @@ export async function getBotSyncTargetInfoFromEnv(
     invalidResponse()
   }
   return parsed.data
+}
+
+function legacyBotSyncPushParams(
+  payload: BotSyncPayload,
+  dryRun: boolean,
+  requestId: string
+): BotSyncPushParams {
+  return {
+    protocolVersion: BOT_SYNC_PROTOCOL_VERSION,
+    requestId,
+    dryRun,
+    package: {
+      source: payload.source,
+      target: payload.target,
+      scopes: payload.scopes,
+      ...(payload.bot === undefined ? {} : { bot: payload.bot }),
+      files: payload.files.map((file) => ({
+        relativePath: file.relativePath,
+        text: file.data.toString('utf8')
+      })),
+      sessions: payload.sessions,
+      items: payload.items
+    }
+  }
 }
 
 export function getBotSyncTargetInfo(
@@ -316,6 +292,7 @@ export async function pushBotSyncFromEnv(
       'That computer is not paired with this one. Pair both Orca computers, then try again.'
     )
   }
+  const targetEnv = await negotiateTargetEnv(env, request.environmentId)
   const sourceBot = env.store?.getBots?.().find((bot) => bot.id === request.sourceBotId) ?? null
   let pkg = await buildBotSyncPackage({ store: env.store, paths: env.paths }, request)
   const requestId = randomUUID()
@@ -333,7 +310,7 @@ export async function pushBotSyncFromEnv(
     projectFiles = manifest.files
     let targetDir = request.targetDir?.trim() ?? ''
     if (!targetDir) {
-      const info = await getBotSyncTargetInfoFromEnv(env, request.environmentId, sourceKey)
+      const info = await readBotSyncTargetInfoFromEnv(targetEnv, request.environmentId, sourceKey)
       targetDir = (info.rememberedDir ?? info.defaultDir).trim()
     }
     if (!targetDir) {
@@ -352,7 +329,7 @@ export async function pushBotSyncFromEnv(
       entries: manifest.entries
     })
     const beginParsedResult = await sendBotSyncProjectBegin(
-      env,
+      targetEnv,
       request.environmentId,
       requestId,
       beginParams
@@ -373,14 +350,23 @@ export async function pushBotSyncFromEnv(
     }
   }
 
-  const botResult = await sendBotSyncPackage(env, request.environmentId, requestId, {
-    dryRun,
-    payload: pkg
-  })
+  const supportsPackage =
+    targetEnv.targetCapabilities?.includes(BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY) ?? false
+  const botResult = supportsPackage
+    ? await sendBotSyncPackage(targetEnv, request.environmentId, requestId, {
+        dryRun,
+        payload: pkg
+      })
+    : await sendBotSyncPush(
+        targetEnv,
+        request.environmentId,
+        requestId,
+        legacyBotSyncPushParams(pkg, dryRun, requestId)
+      )
 
   if (request.scopes.projects && projectRoot !== undefined) {
     await syncProjectFiles(
-      env,
+      targetEnv,
       request,
       requestId,
       projectRoot,

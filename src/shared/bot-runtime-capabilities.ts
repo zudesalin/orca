@@ -213,6 +213,13 @@ export const BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY = 'bots.tidy-up-time.v1' as co
 // Host's phone page picks a bot in the form behind Home's +; an older host's form has no bots, so there + lists them itself.
 export const BOTS_IN_LAUNCHER_RUNTIME_CAPABILITY = 'bots.in-launcher.v1' as const
 
+// Host receives a bot sync as one streamed package file (orchestration.botSyncPackageBegin/Chunk);
+// an older host knows only the JSON push payload.
+export const BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY = 'bots.sync-package.v1' as const
+
+// Host accepts an oversized bot sync JSON payload split across chunked RPCs (orchestration.botSyncPushChunk).
+export const BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY = 'bots.sync-chunked.v1' as const
+
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
@@ -267,5 +274,7 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_ITEM_CLEAR_CURSOR_RUNTIME_CAPABILITY,
   BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY,
   BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY,
-  BOTS_IN_LAUNCHER_RUNTIME_CAPABILITY
+  BOTS_IN_LAUNCHER_RUNTIME_CAPABILITY,
+  BOTS_SYNC_PACKAGE_RUNTIME_CAPABILITY,
+  BOTS_SYNC_CHUNKED_RUNTIME_CAPABILITY
 ] as const

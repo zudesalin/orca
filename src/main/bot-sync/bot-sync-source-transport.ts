@@ -15,18 +15,51 @@ export type BotSyncOrchestrationClient = {
   ): Promise<unknown>
 }
 
+export type BotSyncLocalTarget = {
+  call(method: string, params: unknown): Promise<unknown>
+}
+
 export type BotSyncSourceEnv = {
   store: RuntimeStore | null
   paths: BotSyncPaths
   orchestration: BotSyncOrchestrationClient
+  /** Package protocol handlers on this computer, used when the paired target is this same install. */
+  localTarget?: BotSyncLocalTarget
+  /** This runtime's id, to recognize a paired target that is this same process. */
+  localRuntimeId?: string
+  /** Filled by the push preflight so protocol refusals name the target build. */
+  targetVersion?: string
+  /** Filled by the push preflight; undefined when the target's capabilities are unknown. */
+  targetCapabilities?: readonly string[]
+}
+
+export function errorCodeOf(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code ?? '')
+    : ''
+}
+
+export function isProtocolUnsupportedCode(code: string): boolean {
+  return (
+    code === 'method_not_found' ||
+    code === 'orchestration_migration_required' ||
+    code === 'capability_unsupported' ||
+    code === 'unsupported_method'
+  )
+}
+
+export function targetUnsupportedError(targetVersion?: string): BotSyncError {
+  const version = targetVersion?.trim()
+  const target = version ? `The target computer (Orca ${version})` : 'The target computer'
+  return new BotSyncError(
+    'bot_sync_target_unsupported',
+    `${target} does not support this sync protocol. Update Orca on both computers, then try again.`
+  )
 }
 
 export function isOfflineError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error)
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : ''
+  const code = errorCodeOf(error)
   if (/^(bot_sync_|target_|source_)/u.test(code)) {
     return false
   }
@@ -35,28 +68,17 @@ export function isOfflineError(error: unknown): boolean {
   )
 }
 
-export function propagateError(error: unknown): never {
+export function propagateError(error: unknown, targetVersion?: string): never {
   if (error instanceof BotSyncError) {
     throw error
   }
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : ''
+  const code = errorCodeOf(error)
   const message = error instanceof Error ? error.message : String(error)
   if (/^(bot_sync_|target_|source_)/u.test(code)) {
     throw new BotSyncError(code, message)
   }
-  if (
-    code === 'method_not_found' ||
-    code === 'orchestration_migration_required' ||
-    code === 'capability_unsupported' ||
-    code === 'unsupported_method'
-  ) {
-    throw new BotSyncError(
-      'bot_sync_target_unsupported',
-      'The target computer does not support this sync protocol. Update Orca on both computers, then try again.'
-    )
+  if (isProtocolUnsupportedCode(code)) {
+    throw targetUnsupportedError(targetVersion)
   }
   if (isOfflineError(error)) {
     throw new BotSyncError(
@@ -85,7 +107,7 @@ export async function callTarget(
       timeoutMs
     )
   } catch (error) {
-    propagateError(error)
+    propagateError(error, env.targetVersion)
   }
 }
 

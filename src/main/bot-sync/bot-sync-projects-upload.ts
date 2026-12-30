@@ -88,7 +88,7 @@ async function uploadProjectFile(
         }
       }
       if (lastError !== null) {
-        propagateError(lastError)
+        propagateError(lastError, env.targetVersion)
       }
       const parsed = BotSyncProjectChunkResultSchema.safeParse(raw)
       if (!parsed.success) {
