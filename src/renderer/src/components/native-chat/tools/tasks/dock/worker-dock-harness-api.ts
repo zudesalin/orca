@@ -1,5 +1,5 @@
 export type WorkerDockHarnessEvent = {
-  action: 'remote-stop' | 'stop-all' | 'stop' | 'clear' | 'clear-all' | 'open'
+  action: 'remote-stop' | 'stop-all' | 'stop' | 'clear' | 'clear-all' | 'continue' | 'open'
   id: string
 }
 export type WorkerDockHarnessApi = {

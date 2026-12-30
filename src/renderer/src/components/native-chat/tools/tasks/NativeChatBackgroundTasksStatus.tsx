@@ -32,6 +32,7 @@ import type { WorkerDockIdentity } from './dock/worker-dock-groups'
 import type { SummaryIdentity } from './dock/worker-dock-summary'
 import type { WorkerDockElsewhereEntry } from '../../../../../../shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowView } from './dock/WorkerDockRow'
+import type { WorkerDockAction } from './dock/WorkerDockRowAction'
 import type { WorkerDockExpandedDetail } from './dock/worker-dock-open'
 
 /** A provider row's dock state, one projection for its row and the chip's count alike. */
@@ -179,7 +180,7 @@ export function NativeChatBackgroundTasksStatus(liveProps: {
   sessionId?: string
   onOpenWorker?: (row: WorkerDockRowView, opener: HTMLElement) => void
   expandedWorkerDetail?: WorkerDockExpandedDetail | null
-  onWorkerAction?: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
+  onWorkerAction?: (row: WorkerDockRowView, action: WorkerDockAction) => void
   onClearAll?: () => void
   loadWindow?: (anchor: string) => Promise<void>
   /** Work running in chats this chat handed work to (read-only rows). */
@@ -384,7 +385,12 @@ export function NativeChatBackgroundTasksStatus(liveProps: {
         }
       }}
       onAction={(row, action) => {
-        if (row.kind === 'worker' || action === 'clear') {
+        if (action === 'continue') {
+          // Provider rows have no dispatch chat to resume: only this chat's orchestration workers continue.
+          if (!row.providerId) {
+            props.onWorkerAction?.(row, action)
+          }
+        } else if (row.kind === 'worker' || action === 'clear') {
           props.onWorkerAction?.(row, action)
         } else if (action === 'stop' && row.providerId) {
           props.onStop(row.providerId)

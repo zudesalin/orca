@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   workerDockClearable,
+  workerDockContinuable,
   type WorkerDockSnapshot
 } from '../../../../../../../shared/orchestration/dock/worker-dock'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -107,10 +108,34 @@ export function useWorkerDockOwnerActions(
     },
     [setKept, setPending]
   )
+  const continueInFlight = useRef(new Set<string>())
+  const continueOne = useCallback(
+    (row: { id: string; dispatchId: string }) => {
+      if (!party || continueInFlight.current.has(row.dispatchId)) {
+        return
+      }
+      continueInFlight.current.add(row.dispatchId)
+      const requestId = createNonSecureContextUuid()
+      track(new Set([row.id]), () =>
+        callRuntimeRpc(target, 'orchestration.workerDockContinue', {
+          party,
+          dispatch: row.dispatchId,
+          requestId
+        }).finally(() => continueInFlight.current.delete(row.dispatchId))
+      )
+    },
+    [party, target, track]
+  )
   const action = useCallback(
-    (row: WorkerDockRowView, kind: 'stop' | 'clear') => {
+    (row: WorkerDockRowView, kind: 'stop' | 'clear' | 'continue') => {
       // Clear only acknowledges; a row with no settlement has nothing to clear and must not Stop.
       if (!party || (kind === 'clear' && !row.settlement)) {
+        return
+      }
+      if (kind === 'continue') {
+        if (workerDockContinuable(row)) {
+          continueOne(row)
+        }
         return
       }
       const requestId = createNonSecureContextUuid()
@@ -135,7 +160,7 @@ export function useWorkerDockOwnerActions(
             })
       })
     },
-    [acknowledge, party, stopBlock, t, target, track]
+    [acknowledge, continueOne, party, stopBlock, t, target, track]
   )
   const clearAll = useCallback(() => {
     const captured = (identities ?? []).flatMap((row) =>

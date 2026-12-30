@@ -16,6 +16,7 @@ import {
 import { runLoadingAndLayerChecks } from './loading-and-layer-checks.mjs'
 import { runChipNameChecks } from './chip-name-checks.mjs'
 import { runCommandGroupChecks } from './command-group-checks.mjs'
+import { runContinueChecks } from './continue-checks.mjs'
 import { runPopoverChecks } from './popover-checks.mjs'
 import { runLayerPlacementChecks } from './layer-placement-checks.mjs'
 import { runListScrollChecks } from './list-scroll-checks.mjs'
@@ -128,6 +129,7 @@ await check('opens and folds after a held gesture that ended outside the card', 
 
 await runChipNameChecks({ check, scene, assert })
 await runCommandGroupChecks({ check, scene, assert, open, shot })
+await runContinueChecks({ check, scene, assert, shot })
 
 await runPopoverChecks({ check, scene, assert })
 

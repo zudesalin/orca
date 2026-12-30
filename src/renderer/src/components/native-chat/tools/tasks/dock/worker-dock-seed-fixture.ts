@@ -51,7 +51,13 @@ export function worker(index: number, state: WorkerDockRowView['state'], remote:
 const LONG_TITLE =
   'Fix-forward: bind the listing to the resolver so a renamed branch keeps its open pull request and review comments'
 
-export type Seed = { ask?: boolean; variety?: boolean; long?: boolean; reorder?: boolean }
+export type Seed = {
+  ask?: boolean
+  variety?: boolean
+  long?: boolean
+  reorder?: boolean
+  unexpected?: boolean
+}
 export function seed(
   count: number,
   failed: number,
@@ -61,7 +67,13 @@ export function seed(
   return Array.from({ length: count }, (_, index) => {
     // Reorder: the host lists newer queued workers first; the card puts the two older running first.
     const state =
-      index < failed ? 'failed' : options.reorder && index < count - 2 ? 'coordinator' : 'running'
+      index < failed
+        ? options.unexpected
+          ? 'unexpected'
+          : 'failed'
+        : options.reorder && index < count - 2
+          ? 'coordinator'
+          : 'running'
     const row = worker(index, state, remote)
     const title = options.long && index % 2 === 0 ? `${LONG_TITLE} (${index + 1})` : row.title
     // The newest running worker asks a question: it outranks the failures in the pill and card.

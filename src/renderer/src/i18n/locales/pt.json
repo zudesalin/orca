@@ -27068,7 +27068,7 @@
         "notNow": "Agora não",
         "retry": "Tentar novamente",
         "dismiss": "Dispensar",
-        "remoteOwner": "Pare ou limpe isto no computador em que é executado",
+        "remoteOwner": "Continue, pare ou limpe isto no computador em que é executado",
         "alreadyStopped": "Já está parado",
         "cantStop": "Não é possível parar agora",
         "clearAllLabel_one": "Limpar worker com falha",
@@ -27165,7 +27165,11 @@
         "workflowsRegion": "Fluxos de trabalho",
         "tasksRegion": "Tarefas em segundo plano",
         "doneCount": "Concluídos: {{count}}",
-        "workflowAgentCount": "{{done}}/{{total}} agentes"
+        "workflowAgentCount": "{{done}}/{{total}} agentes",
+        "continue": "Continuar",
+        "continuing": "Continuando…",
+        "continueName": "Continuar {{name}} · {{title}}",
+        "continueUnavailable": "Continuar {{name}} · {{title}} indisponível · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Configurar um webhook",

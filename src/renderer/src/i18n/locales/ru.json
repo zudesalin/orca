@@ -26615,7 +26615,7 @@
         "notNow": "Не сейчас",
         "retry": "Повторить",
         "dismiss": "Скрыть",
-        "remoteOwner": "Остановите или уберите это на компьютере, где оно выполняется",
+        "remoteOwner": "Продолжите, остановите или уберите это на компьютере, где оно выполняется",
         "alreadyStopped": "Уже остановлено",
         "cantStop": "Сейчас остановить нельзя",
         "clearAllLabel_one": "Убрать всех исполнителей с ошибками ({{count}})",
@@ -26722,7 +26722,11 @@
         "workflowsRegion": "Рабочие процессы",
         "tasksRegion": "Фоновые задачи",
         "doneCount": "Завершено: {{count}}",
-        "workflowAgentCount": "Агенты: {{done}}/{{total}}"
+        "workflowAgentCount": "Агенты: {{done}}/{{total}}",
+        "continue": "Продолжить",
+        "continuing": "Продолжение…",
+        "continueName": "Продолжить {{name}} · {{title}}",
+        "continueUnavailable": "Продолжить {{name}} · {{title}}: недоступно · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Настройка вебхука",

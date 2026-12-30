@@ -2,6 +2,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { workerDockClearable } from '../../../../../../../shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowView } from './WorkerDockRow'
+import type { WorkerDockAction } from './WorkerDockRowAction'
 import { workerDockRowTitle } from './worker-dock-row-words'
 import type { WorkerDockExpandedDetail } from './worker-dock-open'
 import { WorkerDockGroupedRows } from './WorkerDockGroupedRows'
@@ -72,7 +73,7 @@ export function WorkerDockRoster(props: {
   pending: ReadonlySet<string>
   expandedDetail?: WorkerDockExpandedDetail | null
   onOpen: (row: WorkerDockRowView, opener: HTMLElement, agentId?: string) => void
-  onAction: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
+  onAction: (row: WorkerDockRowView, action: WorkerDockAction) => void
   onClearAll: () => void
   loadWindow?: (anchor: string) => Promise<void>
   /** Work running in chats this chat handed work to: read-only rows after its own workers. */

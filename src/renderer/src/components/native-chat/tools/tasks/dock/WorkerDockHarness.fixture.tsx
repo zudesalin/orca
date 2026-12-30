@@ -3,6 +3,7 @@ import { useLatestHandler } from '@/lib/use-latest-handler'
 import { useWorkerDockOwnerActions } from './use-worker-dock-owner-actions'
 import {
   WorkerDockAcknowledge,
+  WorkerDockContinue,
   WorkerDockStop
 } from '../../../../../../../shared/orchestration/dock/worker-dock'
 import type { AgentSessionBackgroundTask } from '../../../../../../../shared/agent-session/background-tasks/agent-session-background-task-wire'
@@ -140,6 +141,28 @@ function Harness({
           record({ action: 'stop', id: row.id })
           setRows((current) => current.filter((item) => item.id !== row.id))
         }
+      } else if (method === 'orchestration.workerDockContinue') {
+        const { dispatch } = WorkerDockContinue.parse(params)
+        const row = rows.find((item) => item.dispatchId === dispatch)
+        if (row) {
+          // A moment later, as the host takes: the row turns running and its failure is gone.
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          record({ action: 'continue', id: row.id })
+          setRows((current) =>
+            current.map((item) =>
+              item.dispatchId === dispatch
+                ? {
+                    ...item,
+                    state: 'running',
+                    reason: null,
+                    settlement: null,
+                    changedAt: Date.now(),
+                    stoppable: true
+                  }
+                : item
+            )
+          )
+        }
       }
       return { id: 'dock-fixture', ok: true as const, result: {}, _meta: { runtimeId: 'fixture' } }
     }
@@ -271,6 +294,28 @@ function failedRow(width: number) {
 }
 export const failedLong720 = failedRow(720)
 export const failedLong320 = failedRow(320)
+// One unexpectedly stopped worker: the row offers Continue beside Clear, and its failure clears.
+export const unexpectedOpen720 = defineFixture({
+  width: 720,
+  render: () => workerDockFixturePane(<Harness count={3} failed={2} unexpected open />)
+})
+export const unexpectedContinue720 = defineFixture({
+  width: 720,
+  render: () => workerDockFixturePane(<Harness count={1} failed={1} unexpected open />),
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('[data-worker-dock-continue="dock:0"]')?.focus()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+})
+// A failed list with Continue on each failed row and the header's Clear failed.
+export const failedListContinue720 = defineFixture({
+  width: 720,
+  render: () => workerDockFixturePane(<Harness count={4} failed={3} open />),
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('[data-worker-dock-continue="dock:0"]')?.focus()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+})
 // A failed row whose host has nothing to open: clicking expands the reason inline, with Clear.
 export const failedOpenToast720 = defineFixture({
   width: 720,

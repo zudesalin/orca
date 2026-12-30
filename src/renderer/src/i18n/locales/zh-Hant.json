@@ -25689,7 +25689,7 @@
         "notNow": "稍後再說",
         "retry": "重試",
         "dismiss": "關閉",
-        "remoteOwner": "請在執行它的電腦上停止或清除",
+        "remoteOwner": "請在執行它的電腦上繼續、停止或清除",
         "alreadyStopped": "已停止",
         "cantStop": "目前無法停止",
         "clearAllLabel_other": "清除全部 {{count}} 個失敗的工作者",
@@ -25776,7 +25776,11 @@
         "workflowsRegion": "工作流程",
         "tasksRegion": "背景任務",
         "doneCount": "{{count}} 個已完成",
-        "workflowAgentCount": "{{done}}/{{total}} 個代理程式"
+        "workflowAgentCount": "{{done}}/{{total}} 個代理程式",
+        "continue": "繼續",
+        "continuing": "正在繼續…",
+        "continueName": "繼續 {{name}} · {{title}}",
+        "continueUnavailable": "繼續 {{name}} · {{title}} 無法使用 · {{reason}}"
       },
       "webhookSetup": {
         "heading": "設定 Webhook",
