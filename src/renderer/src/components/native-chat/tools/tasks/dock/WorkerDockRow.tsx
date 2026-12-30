@@ -3,7 +3,7 @@ import type { AgentSessionCommandDetailTuple } from '../../../../../../../shared
 import { memo, useId, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
-import { WorkerDockRowAction } from './WorkerDockRowAction'
+import { WorkerDockRowAction, type WorkerDockAction } from './WorkerDockRowAction'
 import { WorkerDockRowDetail } from './WorkerDockRowDetail'
 import { WorkerDockWorkflowTree } from './WorkerDockWorkflowTree'
 import type { WorkflowRunView } from '../../../../../../../shared/agent-status/presentation/workflow-run-view'
@@ -174,7 +174,7 @@ export const WorkerDockRow = memo(function WorkerDockRow({
   opened?: WorkerDockOpenState
   /** `agentId`: one agent inside the row's workflow run. */
   onOpen: (row: WorkerDockRowView, opener: HTMLElement, agentId?: string) => void
-  onAction: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
+  onAction: (row: WorkerDockRowView, action: WorkerDockAction) => void
 }) {
   const t = useTranslate()
   const detailId = useId()
@@ -270,11 +270,11 @@ export const WorkerDockRow = memo(function WorkerDockRow({
                 <WorkerDockRowMeta row={row} visible={visible} treeOpen={treeOpen} />
               ) : undefined
             }
-            // Hidden while Stop or Clear shows over it, so a wide age never peeks out beside the action.
+            // Hidden while Stop, Clear or Continue shows over it, so a wide age never peeks out beside the action.
             metaClassName={
               pending
-                ? 'group-has-[[data-worker-dock-action]]/worker:invisible'
-                : 'group-[:hover:has([data-worker-dock-action])]/worker:invisible group-[:focus-within:has([data-worker-dock-action])]/worker:invisible [@media(pointer:coarse)]:group-has-[[data-worker-dock-action]]/worker:invisible'
+                ? 'group-has-[[data-worker-dock-action]]/worker:invisible group-has-[[data-worker-dock-continue]]/worker:invisible'
+                : 'group-[:hover:has([data-worker-dock-action])]/worker:invisible group-[:hover:has([data-worker-dock-continue])]/worker:invisible group-[:focus-within:has([data-worker-dock-action])]/worker:invisible group-[:focus-within:has([data-worker-dock-continue])]/worker:invisible [@media(pointer:coarse)]:group-has-[[data-worker-dock-action]]/worker:invisible [@media(pointer:coarse)]:group-has-[[data-worker-dock-continue]]/worker:invisible'
             }
           />
         </WorkerDockRowHoverCard>

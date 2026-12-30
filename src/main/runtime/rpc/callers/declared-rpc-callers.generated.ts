@@ -1234,6 +1234,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'orchestration.workerAutoClose': CALLERS_8,
   'orchestration.workerChatTouch': CALLERS_8,
   'orchestration.workerDockAcknowledge': CALLERS_10,
+  'orchestration.workerDockContinue': CALLERS_15,
   'orchestration.workerDockRead': CALLERS_9,
   'orchestration.workerDockResult': CALLERS_11,
   'orchestration.workerDockStop': CALLERS_10,

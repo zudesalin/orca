@@ -24400,7 +24400,7 @@
         "notNow": "後で",
         "retry": "再試行",
         "dismiss": "閉じる",
-        "remoteOwner": "実行元のコンピュータで停止またはクリアしてください",
+        "remoteOwner": "実行元のコンピュータで続行、停止、またはクリアしてください",
         "alreadyStopped": "停止済み",
         "cantStop": "今は停止できません",
         "clearAllLabel_other": "失敗したワーカー {{count}} 件をすべてクリア",
@@ -24488,7 +24488,11 @@
         "workflowsRegion": "ワークフロー",
         "tasksRegion": "バックグラウンドタスク",
         "doneCount": "{{count}} 件完了",
-        "workflowAgentCount": "Agent {{done}}/{{total}}"
+        "workflowAgentCount": "Agent {{done}}/{{total}}",
+        "continue": "続行",
+        "continuing": "続行中…",
+        "continueName": "{{name}} · {{title}} を続行",
+        "continueUnavailable": "{{name}} · {{title}} を続行できません · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Webhook を設定",

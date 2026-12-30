@@ -25882,7 +25882,7 @@
         "notNow": "Şimdi değil",
         "retry": "Yeniden dene",
         "dismiss": "Kapat",
-        "remoteOwner": "Bunu, çalıştığı bilgisayardan durdurun veya temizleyin",
+        "remoteOwner": "Bunu, çalıştığı bilgisayardan sürdürün, durdurun veya temizleyin",
         "alreadyStopped": "Zaten durduruldu",
         "cantStop": "Şu anda durdurulamıyor",
         "clearAllLabel_one": "Başarısız çalışanı temizle",
@@ -25970,7 +25970,11 @@
         "workflowsRegion": "İş akışları",
         "tasksRegion": "Arka plan görevleri",
         "doneCount": "{{count}} tamamlandı",
-        "workflowAgentCount": "{{done}}/{{total}} ajan"
+        "workflowAgentCount": "{{done}}/{{total}} ajan",
+        "continue": "Devam et",
+        "continuing": "Devam ediyor…",
+        "continueName": "Devam et: {{name}} · {{title}}",
+        "continueUnavailable": "Devam et: {{name}} · {{title}} kullanılamıyor · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Webhook kur",

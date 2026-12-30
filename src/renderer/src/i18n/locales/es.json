@@ -25015,7 +25015,7 @@
         "notNow": "Ahora no",
         "retry": "Reintentar",
         "dismiss": "Descartar",
-        "remoteOwner": "Detenlo o bórralo desde el equipo en el que se ejecuta",
+        "remoteOwner": "Continuar, detener o borrar esto desde el equipo en el que se ejecuta",
         "alreadyStopped": "Ya detenido",
         "cantStop": "No se puede detener ahora",
         "clearAllLabel_one": "Borrar el trabajador con error",
@@ -25113,7 +25113,11 @@
         "workflowsRegion": "Flujos de trabajo",
         "tasksRegion": "Tareas en segundo plano",
         "doneCount": "Completados: {{count}}",
-        "workflowAgentCount": "{{done}}/{{total}} agentes"
+        "workflowAgentCount": "{{done}}/{{total}} agentes",
+        "continue": "Continuar",
+        "continuing": "Continuando…",
+        "continueName": "Continuar {{name}} · {{title}}",
+        "continueUnavailable": "Continuar {{name}} · {{title}} no disponible · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Configura un webhook",

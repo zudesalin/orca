@@ -159,7 +159,7 @@ function remoteOwnerHint(t: Translate, row: WorkerDockRowView): string {
   return row.kind === 'worker' && row.ownerActionsAvailable === false
     ? t(
         'components.native-chat.workerDock.remoteOwner',
-        'Stop or clear this from the computer it runs on'
+        'Continue, stop or clear this from the computer it runs on'
       )
     : ''
 }

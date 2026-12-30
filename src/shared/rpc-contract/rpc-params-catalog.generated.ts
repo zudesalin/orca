@@ -85,6 +85,7 @@ import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-m
 import { OrcadMigrationSnapshotChunkRequestSchema } from '../orcad-migration/orcad-migration-scrollback'
 import {
   WorkerDockAcknowledge,
+  WorkerDockContinue,
   WorkerDockRead,
   WorkerDockResultRead,
   WorkerDockStop,
@@ -2476,6 +2477,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.workerAutoClose': OrchestrationWorkerSubjectParams,
   'orchestration.workerChatTouch': OrchestrationWorkerSubjectParams,
   'orchestration.workerDockAcknowledge': WorkerDockAcknowledge,
+  'orchestration.workerDockContinue': WorkerDockContinue,
   'orchestration.workerDockRead': WorkerDockRead,
   'orchestration.workerDockResult': WorkerDockResultRead,
   'orchestration.workerDockStop': WorkerDockStop,

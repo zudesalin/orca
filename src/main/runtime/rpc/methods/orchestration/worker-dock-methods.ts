@@ -3,7 +3,8 @@ import {
   WorkerDockRead,
   WorkerDockAcknowledge,
   WorkerDockResultRead,
-  WorkerDockStop
+  WorkerDockStop,
+  WorkerDockContinue
 } from '#shared/orchestration/dock/worker-dock'
 import {
   defineOrchestrationMethod,
@@ -26,6 +27,7 @@ import {
 } from '../../../orchestration/dock/worker-dock-elsewhere-activity'
 import { subscribeWorkerDock } from '../../../orchestration/dock/worker-dock-stream'
 import { stopWorkerAndHelpers } from './worker/worker-stop'
+import { continueWorkerFromDock } from './worker-dock-continue'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { isPersonCaller } from './access/worker-approval-access'
 import type { RpcContext } from '../../core'
@@ -37,7 +39,7 @@ function requireOwner({ ctx }: { ctx: RpcContext }): void {
   if (!isPersonCaller(ctx)) {
     throw new OrchestrationError(
       'owner_required',
-      'Use Orca to clear or stop workers in this dock.'
+      'Use Orca to continue, clear or stop workers in this dock.'
     )
   }
 }
@@ -129,6 +131,26 @@ export const ORCHESTRATION_WORKER_DOCK_METHODS = [
       // The worker-stop owner: a repeat joins the stop in flight or finds the worker settled.
       return stopWorkerAndHelpers(runtime, dispatch, orchestrationMutation)
     }
+  }),
+  defineOrchestrationMethod({
+    name: 'orchestration.workerDockContinue',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: {
+      phone: 'refused',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
+    access: {
+      kind: 'localOnly',
+      targets: { party: 'party', dispatch: 'dispatch' },
+      rule: requireOwner
+    },
+    params: WorkerDockContinue,
+    handler: ({ party, dispatch, requestId }, ctx) =>
+      continueWorkerFromDock(
+        { party, dispatchId: dispatch, ...(requestId ? { requestId } : {}) },
+        ctx
+      )
   }),
   defineOrchestrationStreamingMethod({
     name: 'orchestration.workerDockSubscribe',

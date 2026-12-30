@@ -226,7 +226,12 @@ export function getPendingWorkerStartRecovery(
   receipt: string | null
 ): { dispatchId: string } | undefined {
   // A send to a finished worker accepts a follow-up worker-start the same way.
-  if ((method !== 'orchestration.workerStart' && method !== 'orchestration.send') || !receipt) {
+  if (
+    (method !== 'orchestration.workerStart' &&
+      method !== 'orchestration.send' &&
+      method !== 'orchestration.workerDockContinue') ||
+    !receipt
+  ) {
     return undefined
   }
   try {

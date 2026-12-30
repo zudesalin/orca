@@ -159,6 +159,18 @@ export function workerDockClearable(row: {
 export function workerDockNeedsAttention(state: WorkerDockEntry['state']): boolean {
   return state === 'failed' || state === 'unexpected' || state === 'needs-you'
 }
+/** A failure or unexpected stop of one of this chat's own workers, which Continue can resume. */
+export function workerDockContinuable(row: {
+  state: WorkerDockEntry['state']
+  ownerActionsAvailable?: boolean
+  kind?: WorkerDockEntry['kind']
+}): boolean {
+  return (
+    (row.state === 'failed' || row.state === 'unexpected') &&
+    row.ownerActionsAvailable !== false &&
+    (row.kind === undefined || row.kind === 'worker')
+  )
+}
 export function compareWorkerDockEntries(
   a: Pick<WorkerDockEntry, 'id' | 'state' | 'changedAt'>,
   b: Pick<WorkerDockEntry, 'id' | 'state' | 'changedAt'>
@@ -176,6 +188,12 @@ export const WorkerDockResultRead = lazyZodSchema(() =>
 )
 /** `requestId` is unread here; clients keep sending it because older hosts still require it. */
 export const WorkerDockStop = lazyZodSchema(() =>
+  WorkerDockResultRead.extend({
+    requestId: z.string().min(1).optional()
+  })
+)
+/** Continue a failed or unexpectedly stopped worker through its saved chat or a follow-up. */
+export const WorkerDockContinue = lazyZodSchema(() =>
   WorkerDockResultRead.extend({
     requestId: z.string().min(1).optional()
   })

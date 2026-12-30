@@ -25858,7 +25858,7 @@
         "notNow": "Nicht jetzt",
         "retry": "Erneut versuchen",
         "dismiss": "Ausblenden",
-        "remoteOwner": "Auf dem Computer stoppen oder entfernen, auf dem dies läuft",
+        "remoteOwner": "Auf dem Computer fortsetzen, stoppen oder entfernen, auf dem dies läuft",
         "alreadyStopped": "Bereits gestoppt",
         "cantStop": "Stoppen derzeit nicht möglich",
         "clearAllLabel_one": "Fehlgeschlagenen Worker entfernen",
@@ -25946,7 +25946,11 @@
         "workflowsRegion": "Workflows",
         "tasksRegion": "Hintergrundaufgaben",
         "doneCount": "{{count}} fertig",
-        "workflowAgentCount": "{{done}}/{{total}} Agenten"
+        "workflowAgentCount": "{{done}}/{{total}} Agenten",
+        "continue": "Fortfahren",
+        "continuing": "Wird fortgesetzt…",
+        "continueName": "{{name}} · {{title}} fortsetzen",
+        "continueUnavailable": "Fortfahren mit {{name}} · {{title}} nicht verfügbar · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Webhook einrichten",

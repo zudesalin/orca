@@ -2,7 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { workerDockClearable } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import {
+  workerDockClearable,
+  workerDockContinuable
+} from '../../../../../../../shared/orchestration/dock/worker-dock'
+import type { WorkerDockAction } from './WorkerDockRowAction'
 import type { WorkerDockRowView } from './WorkerDockRow'
 import type { WorkerDockExpandedDetail, WorkerDockRowEnding } from './worker-dock-open'
 
@@ -60,7 +64,7 @@ export function WorkerDockRowDetail({
   row: WorkerDockRowView
   detail: WorkerDockExpandedDetail
   pending: boolean
-  onAction: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
+  onAction: (row: WorkerDockRowView, action: WorkerDockAction) => void
 }) {
   const t = useTranslate()
   const [overflows, setOverflows] = useState(false)
@@ -83,10 +87,11 @@ export function WorkerDockRowDetail({
   }, [copy.text, copy.isReason, detail.showFull])
 
   const canClear = !row.retired && workerDockClearable(row)
+  const canContinue = !row.retired && !row.providerId && workerDockContinuable(row)
   // Retrying open only helps while a run is still saving its result; settled rows have no chat to open.
   const canRetry = row.state === 'saving'
   const showToggle = copy.isReason && (overflows || detail.showFull)
-  const showActions = showToggle || canRetry || canClear
+  const showActions = showToggle || canRetry || canClear || canContinue
 
   return (
     <div id={id} data-worker-dock-row-detail="" className="min-w-0 pb-2 pl-8 pr-2">
@@ -128,6 +133,22 @@ export function WorkerDockRowDetail({
               onClick={() => detail.onRetry(row)}
             >
               {t('components.native-chat.workerDock.retry', 'Retry')}
+            </Button>
+          ) : null}
+          {canContinue ? (
+            <Button
+              type="button"
+              variant="ghost-muted-inset"
+              size="xs-compact"
+              data-worker-dock-detail-continue={row.id}
+              aria-disabled={pending}
+              onClick={() => {
+                if (!pending) {
+                  onAction(row, 'continue')
+                }
+              }}
+            >
+              {t('components.native-chat.workerDock.continue', 'Continue')}
             </Button>
           ) : null}
           {canClear ? (

@@ -26113,7 +26113,7 @@
         "notNow": "Not now",
         "retry": "Retry",
         "dismiss": "Dismiss",
-        "remoteOwner": "Stop or clear this from the computer it runs on",
+        "remoteOwner": "Continue, stop or clear this from the computer it runs on",
         "alreadyStopped": "Already stopped",
         "cantStop": "Can't stop now",
         "clearAllLabel_one": "Clear failed worker",
@@ -26199,7 +26199,11 @@
         "workflowsRegion": "Workflows",
         "tasksRegion": "Background tasks",
         "doneCount": "{{count}} done",
-        "workflowAgentCount": "{{done}}/{{total}} agents"
+        "workflowAgentCount": "{{done}}/{{total}} agents",
+        "continue": "Continue",
+        "continuing": "Continuing…",
+        "continueName": "Continue {{name}} · {{title}}",
+        "continueUnavailable": "Continue {{name}} · {{title}} unavailable · {{reason}}"
       },
       "webhookSetup": {
         "heading": "Set up a webhook",

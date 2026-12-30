@@ -24715,7 +24715,7 @@
         "notNow": "나중에",
         "retry": "다시 시도",
         "dismiss": "닫기",
-        "remoteOwner": "이 워커가 실행 중인 컴퓨터에서 중지하거나 지우세요",
+        "remoteOwner": "이 워커가 실행 중인 컴퓨터에서 계속, 중지 또는 지우세요",
         "alreadyStopped": "이미 중지됨",
         "cantStop": "지금은 중지할 수 없음",
         "clearAllLabel_one": "실패한 워커 지우기",
@@ -24806,7 +24806,11 @@
         "workflowsRegion": "워크플로",
         "tasksRegion": "백그라운드 작업",
         "doneCount": "{{count}}개 완료",
-        "workflowAgentCount": "에이전트 {{done}}/{{total}}"
+        "workflowAgentCount": "에이전트 {{done}}/{{total}}",
+        "continue": "계속",
+        "continuing": "계속 중…",
+        "continueName": "{{name}} · {{title}} 계속",
+        "continueUnavailable": "{{name}} · {{title}} 계속할 수 없음 · {{reason}}"
       },
       "webhookSetup": {
         "heading": "웹훅 설정",
