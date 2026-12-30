@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
+import { botMemberReason } from '@/lib/workspace/ownership/bot-member-limit'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../../shared/bot-types'
@@ -182,7 +183,8 @@ function WorkerChip({
           onLinkOpened()
         }
       : openWorker
-  const canStop = botChatTreeWorkerRunning(worker) && Boolean(worker.dispatchId)
+  const canStop =
+    botChatTreeWorkerRunning(worker) && Boolean(worker.dispatchId) && !botMemberReason(bot)
   const { stopping, stop } = useWorkerStop(worker.dispatchId ?? '', botTarget(bot), worker.title)
   const botsEnabled = useBotsEnabled()
   const handoffWorktree = useAppStore((state) =>

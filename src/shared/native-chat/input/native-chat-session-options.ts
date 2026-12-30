@@ -36,6 +36,8 @@ export type SessionOptionDisabledReason =
   | 'set-when-session-starts'
   | 'models-loading'
   | 'sign-in-for-models'
+  /** Already in this person's language. */
+  | { said: string }
 
 export type SessionOptionDescriptor = {
   id: string

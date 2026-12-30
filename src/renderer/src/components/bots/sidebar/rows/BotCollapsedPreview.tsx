@@ -32,7 +32,11 @@ import { BotAvatar } from '../../avatars/BotAvatar'
 import { BotCompletionMark, BotWorkingCountMark } from '../../avatars/bot-avatar-status-badge'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { openBotHomePanelFromSidebar } from './BotRow'
-import { botPreviewFaceClassName, botPreviewLabel } from '../../bot-collapsed-preview-face'
+import {
+  botPreviewFaceClassName,
+  botPreviewFaceRing,
+  botPreviewLabel
+} from '../../bot-collapsed-preview-face'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
 import { botErrorMessage } from '../../core/bot-presentation'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
@@ -248,6 +252,7 @@ export function BotCollapsedPreview({
           <span className="relative block h-full" style={{ width: totalWidth }}>
             {renderedIndexes.map((index) => {
               const { fact, key, signal } = ordered[index]!
+              const ring = botPreviewFaceRing(fact)
               const isCurrent = index === currentIndex
               const cardOpen = key === openCardKey && openMenuKey === null
               // Unread outranks working in the shared ranking, so read running from status.
@@ -280,7 +285,7 @@ export function BotCollapsedPreview({
                           type="button"
                           aria-label={botPreviewLabel(fact, t)}
                           aria-current={isCurrent || undefined}
-                          className={botPreviewFaceClassName(fact, signal, isCurrent)}
+                          className={botPreviewFaceClassName(fact, ring, isCurrent)}
                           style={{ left: botPreviewFaceStart(index) }}
                           onFocus={(event) => {
                             const keyboard = event.currentTarget.matches(':focus-visible')

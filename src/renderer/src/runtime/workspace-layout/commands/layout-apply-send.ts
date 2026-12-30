@@ -140,13 +140,7 @@ export type WindowLayoutCommand =
   | (DrawnContentFields & { type: 'openRoomTab'; botGroupId: string })
   | (DrawnContentFields & { type: 'openWorktreeTab'; targetWorkspaceId: string })
   | (DrawnContentFields & { type: 'openSimulatorTab' })
-  | {
-      type: 'moveTabToWorkspace'
-      toWorkspace: string
-      tabs: { tabId: string; newTabId: string; newEntityId: string; view?: LayoutEditorView }[]
-      groupId: string
-      file?: LayoutEditorFile
-    }
+  | Omit<CommandOf<'moveTabToWorkspace'>, 'workspace'>
   | {
       type: 'renameEditorFiles'
       renames: EditorFileRename[]
@@ -177,8 +171,12 @@ export type LayoutApplyHandlers = {
   apply: (result: LayoutCommandResult, origin: LayoutApplyOrigin) => void
   asToday: () => void
   refused?: (code: WindowRefusalCode) => void
-  /** A sleeping recipe VM refused the command unsent: `done(true)` sends it again, `done(false)` is `call_failed`. */
-  awaitVm?: (environmentId: string, done: (up: boolean) => void) => void
+  /** A sleeping recipe VM or a host stopped idle refused the command unsent: `done(true)` sends it again, `done(false)` is `call_failed`. */
+  awaitHost?: (
+    environmentId: string,
+    refusal: 'vm-asleep' | 'idle-stopped',
+    done: (up: boolean) => void
+  ) => void
   /** Main replied over RPC; its matching frame may still be awaited. */
   replied?: () => void
   /** The window already drew the change: frames keep its tabs as drawn until the answer is in. */
@@ -253,7 +251,7 @@ export function sendLayoutApply(
     },
     server ? undefined : handlers.call,
     server?.route.environmentId,
-    handlers.awaitVm
+    handlers.awaitHost
   )
   return true
 }

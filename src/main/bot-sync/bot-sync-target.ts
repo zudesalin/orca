@@ -15,6 +15,7 @@ import {
 import { isBotSyncHomePath } from '../../shared/computer-sync/bot-sync-paths'
 import { stripBotSyncSecretsDeep } from '../../shared/computer-sync/bot-sync-secrets'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
   BOT_SYNC_MAX_CONFLICTS,
@@ -112,7 +113,7 @@ function ensureHomeWorkspace(
     projectGroupId: group.id,
     name,
     folderPath: homePath,
-    createdWithAgent: agent
+    ...(isTuiAgent(agent) ? { createdWithAgent: agent } : {})
   })
   return workspace.id
 }

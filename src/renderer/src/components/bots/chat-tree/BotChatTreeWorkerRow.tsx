@@ -19,6 +19,7 @@ import {
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { openWorkerHandToBot } from '../hand-to-bot/hand-to-bot-open'
 import { openBotAutomation } from '../automations/bot-automation-open'
+import { botMemberReason } from '@/lib/workspace/ownership/bot-member-limit'
 import { useBotHostLabel } from '../hosts/use-bot-host-label'
 import { WorkerActivityRow } from '../work/WorkerActivityRow'
 import { useBotUsageLimitStopIndex } from '../core/use-bot-usage-limit-stops'
@@ -131,6 +132,9 @@ export function botChatTreeWorkerOpen(
   worker: BotChatTreeWorker
 ): (() => void) | undefined {
   const { run, dispatchId, worktreeId } = worker
+  if (botMemberReason(bot)) {
+    return undefined
+  }
   if (run) {
     return () => openBotAutomation(bot.hostId, run.automationId, run.runId)
   }
@@ -249,7 +253,7 @@ export function BotChatTreeWorkerRow({
       coordinator={bot.name}
       workspaceId={worktreeId ?? null}
       worker={null}
-      canStop={running && Boolean(dispatchId)}
+      canStop={running && Boolean(dispatchId) && !botMemberReason(bot)}
       target={botTarget(bot)}
       onHandToBot={onHandToBot}
       agent={worker.agent}

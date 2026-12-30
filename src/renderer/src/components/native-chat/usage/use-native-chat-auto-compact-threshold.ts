@@ -34,8 +34,9 @@ export function useNativeChatAutoCompactThreshold(
     structuredTransport.sessionPending !== true &&
     structuredTransport.conversationCommands?.includes('compact') === true
   const write = useCallback(
-    (thresholdPercent: number) =>
-      update(clampNativeChatAutoCompactThresholdPercent(thresholdPercent)),
+    async (thresholdPercent: number) => {
+      await update(clampNativeChatAutoCompactThresholdPercent(thresholdPercent))
+    },
     [update]
   )
   return useMemo<NativeChatAutoCompactControl>(

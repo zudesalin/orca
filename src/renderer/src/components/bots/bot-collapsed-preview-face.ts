@@ -4,16 +4,27 @@ import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import {
   botPreviewSignal,
-  type BotPreviewFacts,
-  type BotPreviewSignal
+  type BotPreviewFacts
 } from '../../../../shared/bots/sidebar/bot-collapsed-preview'
 import { botHostDownText } from './sidebar/rows/BotRowActivityLine'
 
 export type BotPreviewFaceFacts = BotPreviewFacts & { bot: Bot; hostDown: BotHostDown }
+export type BotPreviewFaceRing = 'attention' | 'working' | null
+
+export function botPreviewFaceRing(fact: BotPreviewFaceFacts): BotPreviewFaceRing {
+  if (botPreviewSignal(fact) === 'attention') {
+    return 'attention'
+  }
+  // A down host's status is its last known one, so it must not spin.
+  return !fact.hostDown && (fact.status === 'working' || fact.status === 'monitoring')
+    ? 'working'
+    : null
+}
 
 export function botPreviewLabel(fact: BotPreviewFaceFacts, t: Translate): string {
-  const running = fact.status === 'working' || fact.status === 'monitoring'
-  const attention = botPreviewSignal(fact) === 'attention'
+  const ring = botPreviewFaceRing(fact)
+  const running = ring === 'working'
+  const attention = ring === 'attention'
   const completion = fact.unread && !fact.hostDown && !running && !attention
   const status = fact.hostDown
     ? botHostDownText(t, fact.hostDown)
@@ -37,16 +48,15 @@ export function botPreviewLabel(fact: BotPreviewFaceFacts, t: Translate): string
 
 export function botPreviewFaceClassName(
   fact: BotPreviewFaceFacts,
-  signal: BotPreviewSignal,
+  ring: BotPreviewFaceRing,
   isCurrent: boolean
 ): string {
-  const running = !fact.hostDown && (fact.status === 'working' || fact.status === 'monitoring')
   return cn(
     FACE_CLASS_NAME,
     fact.hostDown ? 'opacity-60' : null,
-    signal === 'attention' || running
+    ring === 'attention' || ring === 'working'
       ? cn(
-          signal === 'attention' ? ATTENTION_RING_CLASS_NAME : RING_GAP_CLASS_NAME,
+          ring === 'attention' ? ATTENTION_RING_CLASS_NAME : RING_GAP_CLASS_NAME,
           isCurrent
             ? 'after:[--gap:var(--color-sidebar-foreground)]'
             : 'after:[--gap:var(--color-worktree-sidebar)]'

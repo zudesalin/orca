@@ -28,10 +28,16 @@ export function createDirectForegroundNotifier(deps: DirectForegroundDependencie
   notify(reason?: ForegroundNudgeReason): void
 } {
   function retryConnection(reason: ForegroundNudgeReason, followUp = false): void {
+    if (deps.isIntentionallyClosed()) {
+      return
+    }
     const state = deps.getState()
     const dialing = deps.getSocketSession()
     const dialAgeMs = Date.now() - deps.socketFactory.getDialStartedAt()
-    if (deps.isIntentionallyClosed() || !deps.reconnect.canRetryFromHint(reason, dialAgeMs)) {
+    if (!deps.reconnect.canRetryFromHint(reason, dialAgeMs)) {
+      if (reason === 'app-resume' && state === 'reconnecting') {
+        deps.reconnect.restoreDormantBackoff()
+      }
       return
     }
     if (reason !== 'focus' && dialing && isStaleForegroundDial(state, dialAgeMs, followUp)) {

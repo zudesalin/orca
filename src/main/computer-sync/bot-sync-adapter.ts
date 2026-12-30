@@ -8,6 +8,7 @@ import {
   sanitizeBotForSync
 } from '../../shared/computer-sync/computer-sync-scope'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bots/workspaces/bot-home'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { ComputerSyncAdapter, SnapshotRecord, SyncApplyResult } from './sync-adapter'
@@ -97,7 +98,7 @@ async function ensureHomeWorkspace(
     projectGroupId: group.id,
     name: bot.name,
     folderPath: homePath,
-    createdWithAgent: bot.agent
+    ...(isTuiAgent(bot.agent) ? { createdWithAgent: bot.agent } : {})
   })
   return workspace.id
 }

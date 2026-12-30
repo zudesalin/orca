@@ -30,7 +30,9 @@ export function useNativeChatContextWindow(
     )
   })
   const write = useCallback(
-    (tokens: number) => update(clampNativeChatContextWindowTokens(tokens)),
+    async (tokens: number) => {
+      await update(clampNativeChatContextWindowTokens(tokens))
+    },
     [update]
   )
   const modelWindowTokens = structuredTransport?.contextUsage?.windowTokens ?? null

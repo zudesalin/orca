@@ -99,6 +99,7 @@ function renderRows(args: {
   const { sectionRows } = renderSidebarFeedRows(
     {
       plan,
+      workspaceHostOrder: [],
       hostScoped: !args.projectWindowScope,
       orderedHostOptions: args.hostOptions ?? HOST_OPTIONS,
       ...(args.projectWindowScope ? { projectWindowScope: args.projectWindowScope } : {})

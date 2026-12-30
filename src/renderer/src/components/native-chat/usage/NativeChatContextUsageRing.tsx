@@ -2,13 +2,10 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Loader2, Minimize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Progress } from '@/components/ui/progress'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
   contextUsageRingReadout,
-  formatContextTokenCount,
-  keyContextUsageRows,
   type NativeChatContextUsageSummary
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatAutoCompactControl } from './native-chat-auto-compact-control'
@@ -16,6 +13,7 @@ import type { NativeChatContextWindowControl } from './native-chat-context-windo
 import { ContextAutoCompactSection } from './NativeChatContextAutoCompact'
 import { ContextWindowSection } from './NativeChatContextWindow'
 import type { NativeChatContextCompactionControl } from './native-chat-context-compaction'
+import { ContextUsageCard } from './NativeChatContextUsageCard'
 
 const RING_SIZE = 16
 const RING_STROKE = 2
@@ -71,83 +69,27 @@ function useContextCardOpen(): {
 }
 
 /** Keyed by the provider's stable row id; unknown or missing ids show the provider's name. */
-const CATEGORY_LABELS = new Map<string, (t: Translate) => string>([
-  [
-    'system_prompt',
-    (t) => t('components.native-chat.contextUsage.categories.systemPrompt', 'System prompt')
-  ],
-  [
-    'system_tools',
-    (t) => t('components.native-chat.contextUsage.categories.systemTools', 'System tools')
-  ],
-  [
-    'system_tools_deferred',
-    (t) =>
-      t(
-        'components.native-chat.contextUsage.categories.deferredSystemTools',
-        'System tools (deferred)'
-      )
-  ],
-  ['mcp_tools', (t) => t('components.native-chat.contextUsage.categories.mcpTools', 'MCP tools')],
-  [
-    'mcp_tools_deferred',
-    (t) =>
-      t('components.native-chat.contextUsage.categories.deferredMcpTools', 'MCP tools (deferred)')
-  ],
-  [
-    'mcp_instructions',
-    (t) => t('components.native-chat.contextUsage.categories.mcpInstructions', 'MCP instructions')
-  ],
-  [
-    'custom_agents',
-    (t) => t('components.native-chat.contextUsage.categories.customAgents', 'Custom agents')
-  ],
-  [
-    'memory_files',
-    (t) => t('components.native-chat.contextUsage.categories.memoryFiles', 'Memory files')
-  ],
-  ['skills', (t) => t('components.native-chat.contextUsage.categories.skills', 'Skills')],
-  ['messages', (t) => t('components.native-chat.contextUsage.categories.messages', 'Messages')],
-  [
-    'autocompact_buffer',
-    (t) =>
-      t('components.native-chat.contextUsage.categories.autocompactBuffer', 'Autocompact buffer')
-  ],
-  [
-    'compact_buffer',
-    (t) => t('components.native-chat.contextUsage.categories.compactBuffer', 'Compact buffer')
-  ],
-  ['free_space', (t) => t('components.native-chat.contextUsage.categories.freeSpace', 'Free space')]
-])
-
-/** Deferred rows sit outside the window, so they show tokens rather than a share of it. */
-function ContextUsageRowList({
-  rows,
-  className
-}: {
-  rows: ReturnType<typeof keyContextUsageRows>
-  className: string
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <ul className={cn('space-y-1 text-xs', className)}>
-      {rows.map(({ key, row }) => (
-        <li key={key} className="flex items-baseline justify-between gap-3">
-          <span
-            className={cn(
-              'min-w-0 truncate',
-              row.deferred ? 'text-muted-foreground' : 'text-foreground'
-            )}
-          >
-            {(row.id ? CATEGORY_LABELS.get(row.id)?.(t) : undefined) ?? row.name}
-          </span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">
-            {row.deferred ? formatContextTokenCount(row.tokens) : `${row.percentage}%`}
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
+/** The card opens without taking focus, so the ring's own scroll keys move it. */
+function scrollCardByKey(
+  event: React.KeyboardEvent<HTMLButtonElement>,
+  scroller: HTMLDivElement | null
+): void {
+  if (!scroller || event.altKey || event.ctrlKey || event.metaKey) {
+    return
+  }
+  const distances = new Map([
+    ['ArrowDown', 40],
+    ['ArrowUp', -40],
+    ['PageDown', scroller.clientHeight],
+    ['PageUp', -scroller.clientHeight],
+    ['End', scroller.scrollHeight],
+    ['Home', -scroller.scrollHeight]
+  ])
+  const distance = distances.get(event.key)
+  if (distance !== undefined) {
+    event.preventDefault()
+    scroller.scrollTop += distance
+  }
 }
 
 export type NativeChatContextUsageRingProps = {
@@ -203,9 +145,95 @@ export function NativeChatContextUsageRing({
         percent
       })
   const { open, setOpen, setOpenAfterHover } = useContextCardOpen()
-  const rows = keyContextUsageRows(usage.rows)
-  const counted = rows.filter(({ row }) => !row.deferred)
-  const deferred = rows.filter(({ row }) => row.deferred)
+  const cardScroller = useRef<HTMLDivElement>(null)
+
+  const headerRight = autoCompact ? (
+    <button
+      type="button"
+      data-native-chat-context-usage-line=""
+      aria-expanded={autoCompactOpen}
+      disabled={!autoCompactEditable}
+      className="shrink-0 rounded-sm tabular-nums text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
+        event.preventDefault()
+        if (autoCompactEditable) {
+          toggleAutoCompactEditor()
+        }
+      }}
+    >
+      {usageText}
+    </button>
+  ) : (
+    <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+      {tokens ? (
+        <span className="text-xs text-muted-foreground">{`${tokens.used} / ${tokens.window}`}</span>
+      ) : null}
+      <span className={cn('font-semibold', critical && 'text-destructive')}>{percent}%</span>
+    </span>
+  )
+
+  const controls =
+    autoCompact || contextWindow ? (
+      <>
+        {autoCompact ? (
+          <ContextAutoCompactSection
+            control={autoCompact}
+            open={autoCompactOpen}
+            editable={autoCompactEditable}
+            onToggle={toggleAutoCompactEditor}
+          />
+        ) : null}
+        {contextWindow ? (
+          <ContextWindowSection
+            control={contextWindow}
+            open={contextWindowOpen}
+            editable={contextWindowEditable}
+            onToggle={toggleContextWindowEditor}
+          />
+        ) : null}
+      </>
+    ) : undefined
+
+  const footer = (
+    <div className="shrink-0 border-t border-border px-4 py-3">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-full"
+        data-native-chat-context-compact={
+          busy ? 'busy' : blocked !== null ? 'unavailable' : 'ready'
+        }
+        aria-describedby={busy ? undefined : hintId}
+        aria-busy={busy || undefined}
+        disabled={compactDisabled}
+        // Keep the composer's caret in place, as the ring does when it opens the card.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          event.preventDefault()
+          compaction.onCompact()
+        }}
+      >
+        {busy ? (
+          <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+        ) : (
+          <Minimize2 aria-hidden="true" className="size-3.5" />
+        )}
+        <span>
+          {busy
+            ? t('components.native-chat.status.compacting', 'Compacting context…')
+            : t('components.native-chat.contextUsage.compact', 'Compact context')}
+        </span>
+      </Button>
+      {busy ? null : (
+        <p id={hintId} className="mt-1.5 text-2xs text-muted-foreground">
+          {compactHint}
+        </p>
+      )}
+    </div>
+  )
+
   return (
     <div
       className="flex"
@@ -258,6 +286,7 @@ export function NativeChatContextUsageRing({
                 compaction.onCompact()
               }
             }}
+            onKeyDown={(event) => scrollCardByKey(event, cardScroller.current)}
           >
             <svg
               width={RING_SIZE}
@@ -294,111 +323,22 @@ export function NativeChatContextUsageRing({
           side="top"
           align="end"
           sideOffset={8}
-          className="w-72"
+          collisionPadding={8}
+          wheelScroll
+          className="@container flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-72 max-w-(--radix-popover-content-available-width) flex-col"
           onOpenAutoFocus={(event) => event.preventDefault()}
           // Closing on pointer leave or Escape would otherwise focus the ring and strand typing.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <div className="p-4">
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium text-foreground">
-                {t('components.native-chat.contextUsage.title', 'Context')}
-              </span>
-              {autoCompact ? (
-                <button
-                  type="button"
-                  data-native-chat-context-usage-line=""
-                  aria-expanded={autoCompactOpen}
-                  disabled={!autoCompactEditable}
-                  className="rounded-sm tabular-nums text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    if (autoCompactEditable) {
-                      toggleAutoCompactEditor()
-                    }
-                  }}
-                >
-                  {usageText}
-                </button>
-              ) : (
-                <span className="tabular-nums text-muted-foreground">{usageText}</span>
-              )}
-            </div>
-            <Progress value={filled} aria-label={label} className="mt-2 h-1.5" />
-            {autoCompact ? (
-              <ContextAutoCompactSection
-                control={autoCompact}
-                open={autoCompactOpen}
-                editable={autoCompactEditable}
-                onToggle={toggleAutoCompactEditor}
-              />
-            ) : null}
-            {contextWindow ? (
-              <ContextWindowSection
-                control={contextWindow}
-                open={contextWindowOpen}
-                editable={contextWindowEditable}
-                onToggle={toggleContextWindowEditor}
-              />
-            ) : null}
-            {counted.length > 0 ? <ContextUsageRowList rows={counted} className="mt-3" /> : null}
-            {deferred.length > 0 ? (
-              <div className="mt-3 border-t border-border pt-3">
-                <p className="text-2xs text-muted-foreground">
-                  {t(
-                    'components.native-chat.contextUsage.deferredNote',
-                    'Loaded on demand. Not counted in the used total.'
-                  )}
-                </p>
-                <ContextUsageRowList rows={deferred} className="mt-2" />
-              </div>
-            ) : null}
-            {usage.estimated ? (
-              <p className="mt-3 text-2xs text-muted-foreground">
-                {t(
-                  'components.native-chat.contextUsage.estimated',
-                  'Estimated from the last response.'
-                )}
-              </p>
-            ) : null}
-            <div className="mt-3 border-t border-border pt-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full"
-                data-native-chat-context-compact={
-                  busy ? 'busy' : blocked !== null ? 'unavailable' : 'ready'
-                }
-                aria-describedby={busy ? undefined : hintId}
-                aria-busy={busy || undefined}
-                disabled={compactDisabled}
-                // Keep the composer's caret in place, as the ring does when it opens the card.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={(event) => {
-                  event.preventDefault()
-                  compaction.onCompact()
-                }}
-              >
-                {busy ? (
-                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-                ) : (
-                  <Minimize2 aria-hidden="true" className="size-3.5" />
-                )}
-                <span>
-                  {busy
-                    ? t('components.native-chat.status.compacting', 'Compacting context…')
-                    : t('components.native-chat.contextUsage.compact', 'Compact context')}
-                </span>
-              </Button>
-              {busy ? null : (
-                <p id={hintId} className="mt-1.5 text-2xs text-muted-foreground">
-                  {compactHint}
-                </p>
-              )}
-            </div>
-          </div>
+          <ContextUsageCard
+            usage={usage}
+            label={label}
+            percent={percent}
+            scrollerRef={cardScroller}
+            headerRight={headerRight}
+            controls={controls}
+            footer={footer}
+          />
         </PopoverContent>
       </Popover>
     </div>

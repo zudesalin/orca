@@ -150,8 +150,8 @@ function createBotReopenedFollowUpFixture(options?: {
       chatSessionId: BOT_HOME_SESSION
     })
   ])
-  vi.spyOn(runtime.botWork, 'turnOf').mockResolvedValue(null)
-  vi.spyOn(runtime.botWork, 'started').mockResolvedValue()
+  vi.spyOn(runtime.parts.bots.botWork, 'turnOf').mockResolvedValue(null)
+  vi.spyOn(runtime.parts.bots.botWork, 'started').mockResolvedValue()
   vi.spyOn(runtime.parts.chatHost, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({
     supported: true
   })

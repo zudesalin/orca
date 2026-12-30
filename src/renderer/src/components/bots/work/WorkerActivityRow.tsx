@@ -27,7 +27,6 @@ import {
   type OrchestrationSessionWorker
 } from '../../../../../shared/orchestration-session-workers'
 import { useProgressNoteAge } from '@/lib/orchestration-progress-note-label'
-import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import {
   sessionWorkerActivityBadge,
   workerActivityBadgeLabel
@@ -297,7 +296,7 @@ export function WorkerActivityDetails({
   const branch = useAppStore((state) =>
     workspaceId ? (findWorktreeById(state, workspaceId)?.branch ?? null) : null
   )
-  const agent = agentId && isTuiAgent(agentId) ? getAgentLabel(agentId) : null
+  const agent = agentId ? getAgentLabel(agentId) : null
   return (
     <div className="grid gap-2">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">

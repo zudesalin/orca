@@ -10,6 +10,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
+import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 
 /** The row whose hover or keyboard focus `row-end-active:` waits on. */
 const ROW_END_HOST = 'group/row-end'
@@ -222,6 +223,7 @@ export function BotRowChevron({
       }
       aria-describedby={describedBy}
       aria-expanded={fold.open}
+      {...keepPaneFocusPressProps}
       onClick={(event) => {
         event.stopPropagation()
         fold.onToggle(event)

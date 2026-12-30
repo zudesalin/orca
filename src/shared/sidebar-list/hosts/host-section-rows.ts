@@ -24,6 +24,7 @@ import {
 import { getProjectGroupExecutionHostIdForRows, getVisibleSidebarHostIds } from './host-filtering'
 import { summarizeHostRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
+import type { SidebarOccurrencePlan } from './sidebar-row-host'
 
 export type HostSectionOption = {
   id: ExecutionHostId
@@ -72,7 +73,10 @@ export function getRowHostId(row: Row, defaultHostId: ExecutionHostId): Executio
   }
 }
 
-function getFallbackHost(hostId: ExecutionHostId, localHostLabel: string): HostSectionOption {
+export function getFallbackHost(
+  hostId: ExecutionHostId,
+  localHostLabel: string
+): HostSectionOption {
   const isLocal = hostId === LOCAL_EXECUTION_HOST_ID
   return {
     id: hostId,
@@ -87,6 +91,7 @@ function getFallbackHost(hostId: ExecutionHostId, localHostLabel: string): HostS
 export function addHostSectionRows(args: {
   rows: readonly Row[]
   hostOptions: readonly HostSectionOption[]
+  workspaceHostOrder?: readonly ExecutionHostId[]
   workspaceHostScope: ExecutionHostScope
   visibleWorkspaceHostIds?: readonly ExecutionHostId[] | null
   defaultHostId: ExecutionHostId
@@ -97,6 +102,7 @@ export function addHostSectionRows(args: {
   forceCollapseHosts?: boolean
   /** Places a project group with no rows of its own in its projects' host sections. */
   getProjectGroupHostIds?: (groupId: string) => readonly ExecutionHostId[]
+  hostIdOf: SidebarOccurrencePlan['hostIdOf']
   /** The checkout whose icon a project header shared by every host draws. */
   getProjectIconRepo?: (sectionKey: string) => Repo | undefined
 }): HostSectionRow[] {
@@ -242,18 +248,6 @@ export function addHostSectionRows(args: {
 
   flushUnusedPendingRows(pendingRows)
 
-  const hostOrder: ExecutionHostId[] = []
-  for (const host of args.hostOptions) {
-    if (rowsByHostId.has(host.id)) {
-      hostOrder.push(host.id)
-    }
-  }
-  for (const hostId of rowsByHostId.keys()) {
-    if (!hostOptionsById.has(hostId)) {
-      hostOrder.push(hostId)
-    }
-  }
-
   // Show host headers only for mixed hosts; registered empty hosts remain in the scope picker.
   if (contentHostIds.size <= 1) {
     return localizeRowsToHost(args.rows, contentHostIds.values().next().value)
@@ -272,6 +266,11 @@ export function addHostSectionRows(args: {
       }
     }
   }
+  const hostOrder = new Set([
+    ...(args.workspaceHostOrder ?? []),
+    ...hostOptionsById.keys(),
+    ...rowsByHostId.keys()
+  ])
   for (const hostId of hostOrder) {
     const hostRows = rowsByHostId.get(hostId)
     if (!hostRows || hostRows.length === 0) {
@@ -294,7 +293,7 @@ export function addHostSectionRows(args: {
       ...(host.vmState ? { vmState: host.vmState } : {}),
       connectionStatus: host.connectionStatus,
       collapsed,
-      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts)
+      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts, hostId, args.hostIdOf)
     })
     if (!collapsed) {
       result.push(

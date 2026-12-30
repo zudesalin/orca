@@ -233,7 +233,7 @@ export function removeWorktreeLayout(
       return [
         id,
         kinds.filter(
-          (kind) =>
+          ({ kind }) =>
             kind !== 'editor' || !worktreeIds.has(snapshots[editorIndex++]?.worktreeId ?? '')
         )
       ]
