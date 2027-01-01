@@ -3,8 +3,8 @@ import { useLatestHandler } from '@/lib/use-latest-handler'
 import { openOrchestrationCrewAgent } from '@/lib/agent-session/open/open-agent-message-sender'
 import { ensureBotWorkerTabInChatHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
 import { translate } from '@/i18n/i18n'
-import type { WorkerDockElsewhereEntry } from '../../../../../../../shared/orchestration/dock/worker-dock'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { WorkerDockElsewhereEntry } from '#shared/orchestration/dock/worker-dock'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type { WorkerDockRowView } from './WorkerDockRow'
 
 export type WorkerDockRowEnding = 'finished' | 'failed' | 'unexpected'
@@ -45,10 +45,17 @@ export function workerDockRowEnding(row: WorkerDockRowView): WorkerDockRowEnding
 export function openWorkerDockRow(
   row: WorkerDockRowView,
   target: RuntimeClientTarget,
+  opensChats: boolean,
   onEndedNothingToOpen?: (row: WorkerDockRowView, ending: WorkerDockRowEnding) => void,
   chatSessionId?: string
 ): void {
   const ended = workerDockRowEnding(row)
+  if (!opensChats) {
+    if (ended) {
+      onEndedNothingToOpen?.(row, ended)
+    }
+    return
+  }
   const openHomeTab = () => {
     if (row.workspaceId && chatSessionId) {
       ensureBotWorkerTabInChatHome(chatSessionId, row.workspaceId)
@@ -77,11 +84,14 @@ export function openWorkerDockRow(
 export function useWorkerDockExpandedDetail({
   expanded,
   target,
+  opensChats = true,
   chatSessionId,
   resolveRow
 }: {
   expanded: boolean
   target: RuntimeClientTarget
+  /** False for a team Member, whose host opens no worker: an ended row expands, a running one stays. */
+  opensChats?: boolean
   /** The chat these rows sit in; a click opens the worker's tab in this chat's bot Home. */
   chatSessionId?: string
   resolveRow: (id: string) => { row: WorkerDockRowView; reasonCurrent: boolean } | undefined
@@ -105,6 +115,7 @@ export function useWorkerDockExpandedDetail({
     openWorkerDockRow(
       openTargetRow,
       target,
+      opensChats,
       (endedRow, ending) => {
         if (seq !== requestSeq.current || !isExpanded()) {
           return

@@ -74,6 +74,8 @@ export type SessionOptionDescriptor = {
   activeValue?: string
   /** Model-pill display only: a provider fallback runs in place of currentValue, which stays the selection. */
   fallbackModel?: string
+  /** An observed answer alongside the checked selection, never a picker value. */
+  answeringModelLabel?: string
   /** Picker-only/flip-only PTY commands need action rows rather than invented absolute control states. */
   action?: { type: 'agent-picker' | 'toggle-command' }
 }
@@ -171,8 +173,11 @@ export type SessionOptionsCliUpdate = {
   openFailure: () => void
 }
 
+/** `onListed` runs once the asked-for list has arrived, or can't. */
+export type ModelListDemand = { onListed?: () => void }
+
 export type SessionOptionsSurface = {
-  demandModelCatalog?: () => void
+  demandModelCatalog?: (demand?: ModelListDemand) => void
   /** Re-list the host's model catalog now; only set when the host supports relist. */
   refreshModelCatalog?: () => void
   /** Re-listing the host's model catalog. */

@@ -39,7 +39,7 @@ type BotHostEntryRenderArgs = {
   hostOptionById: ReadonlyMap<string, SidebarHostOption>
   list: Pick<
     ReturnType<typeof useBotSidebarList>,
-    'folderOf' | 'permissions' | 'savedIds' | 'topCount'
+    'folderOf' | 'permissions' | 'savedIds' | 'topCount' | 'elsewhere'
   >
   arrangedLength: number
   canReorder: boolean
@@ -58,6 +58,7 @@ type BotHostEntryRenderArgs = {
   recoveryEnabled: boolean
   deleteGroup: ReturnType<typeof useBotGroupDelete>
   onReview: ReturnType<typeof useReviewFolder>
+  reviewBot: (bot: Bot) => void
   onManageGroupMembers: (group: BotGroup) => void
   allBots: readonly Bot[]
   EagerEntry?: React.ComponentType<React.ComponentProps<BotEntryComponent>>
@@ -117,6 +118,7 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
     recoveryEnabled,
     deleteGroup,
     onReview,
+    reviewBot,
     onManageGroupMembers,
     allBots,
     EagerEntry,
@@ -176,6 +178,7 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
       const props = {
         bot: entry.bot,
         asks: list.permissions.get(botRefKey(entry.bot))?.length ?? 0,
+        elsewhere: list.elsewhere.get(entry.id),
         home: entry.home,
         rowRef,
         isActive: isActiveHome(entry.bot, entry.home.id),
@@ -185,6 +188,7 @@ export function renderBotHostDisplayEntry<E extends BotHostEntryBase>(
         alwaysExpanded: tabScoped,
         ignoreSleepingWorkers: tabScoped,
         onShortcutWorkersChange,
+        onReview: reviewBot,
         ...rename,
         selection: selectionForEntry(entry)
       }

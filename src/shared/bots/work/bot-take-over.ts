@@ -91,7 +91,7 @@ export function withBotTakeOverContext(
 }
 
 /** The bot's one-line answer when no goal came with the workspace. */
-export function botTakeOverAskLine(takeOver: Pick<BotTakeOver, 'workspace' | 'agents'>): string {
+function botTakeOverAskLine(takeOver: Pick<BotTakeOver, 'workspace' | 'agents'>): string {
   const count = takeOver.agents.length
   const agents = count === 0 ? '' : ` (${count} ${count === 1 ? 'agent' : 'agents'})`
   return `I've taken over ${takeOver.workspace.name}${agents}. What should I do with it?`

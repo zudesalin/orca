@@ -125,7 +125,12 @@ export async function acquireAcpStructuredSession(input: {
           slot.history?.keep('session/update', update)
         }
         steeringChanged = routeAcpSessionEvent(
-          { lane: slot.lane, options, turns: session?.turns },
+          {
+            lane: slot.lane,
+            options,
+            permissionModes: session?.permissionModes,
+            turns: session?.turns
+          },
           event,
           now(),
           slot.reattaching
@@ -227,6 +232,7 @@ export async function acquireAcpStructuredSession(input: {
       providerSessionId,
       attaching,
       reopening,
+      carriedChildIds: connection.kept?.openWork('subagent'),
       now,
       onChildNotification: () => session?.turns?.syncQueueBoundary(),
       onReplayOverflow: () =>
@@ -264,6 +270,7 @@ export async function acquireAcpStructuredSession(input: {
     turns: null,
     options,
     prompts,
+    helperBackgroundCommand: () => slot.helperBackgroundCommand(),
     closeRequested: false,
     failureClose: null,
     journalClosed: null,

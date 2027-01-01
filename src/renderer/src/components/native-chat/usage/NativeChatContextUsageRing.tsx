@@ -7,13 +7,13 @@ import { cn } from '@/lib/class-names'
 import {
   contextUsageRingReadout,
   type NativeChatContextUsageSummary
-} from '../../../../../shared/native-chat/native-chat-context-usage-summary'
+} from '#shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatAutoCompactControl } from './native-chat-auto-compact-control'
 import type { NativeChatContextWindowControl } from './native-chat-context-window-control'
 import { ContextAutoCompactSection } from './NativeChatContextAutoCompact'
 import { ContextWindowSection } from './NativeChatContextWindow'
 import type { NativeChatContextCompactionControl } from './native-chat-context-compaction'
-import { ContextUsageCard } from './NativeChatContextUsageCard'
+import { ContextUsageCard, contextUsageSource } from './NativeChatContextUsageCard'
 
 const RING_SIZE = 16
 const RING_STROKE = 2
@@ -135,6 +135,7 @@ export function NativeChatContextUsageRing({
       'components.native-chat.contextUsage.compactHint',
       'Summarize this conversation to free up context space. Double-click the ring to do this too.'
     )
+  const source = contextUsageSource(usage, t)
   const label = tokens
     ? t(
         'components.native-chat.contextUsage.label',
@@ -264,6 +265,7 @@ export function NativeChatContextUsageRing({
           <button
             type="button"
             aria-label={label}
+            aria-description={source}
             aria-expanded={open}
             data-native-chat-context-usage={usage.percentage}
             data-native-chat-context-usage-estimated={usage.estimated ? 'true' : undefined}
@@ -333,6 +335,7 @@ export function NativeChatContextUsageRing({
           <ContextUsageCard
             usage={usage}
             label={label}
+            source={source}
             percent={percent}
             scrollerRef={cardScroller}
             headerRight={headerRight}

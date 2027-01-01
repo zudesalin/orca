@@ -402,7 +402,7 @@ describe('ensureBotWorkerTabInChatHome', () => {
     seedWorkerHome({ botOwner: null })
     drawThroughOwner()
 
-    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, undefined, 'home-chat')
+    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, true, undefined, 'home-chat')
 
     expect(worktreeTabs()).toHaveLength(1)
     expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
@@ -417,7 +417,7 @@ describe('ensureBotWorkerTabInChatHome', () => {
     useAppStore.setState({ worktreesByRepo: { 'repo-1': [] } })
     const ended = vi.fn()
 
-    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, ended, 'home-chat')
+    openWorkerDockRow(dockRow({ state: 'saving' }), { kind: 'local' }, true, ended, 'home-chat')
     await Promise.resolve()
 
     expect(homeTabs().map((tab) => tab.id)).toEqual(['home-chat'])
@@ -520,7 +520,7 @@ describe('openWorkerDockRow', () => {
     seedWorkerHome({ botOwner: null })
     drawThroughOwner()
 
-    openWorkerDockRow(dockRow(), { kind: 'local' }, undefined, 'home-chat')
+    openWorkerDockRow(dockRow(), { kind: 'local' }, true, undefined, 'home-chat')
     expect(worktreeTabs()).toHaveLength(1)
     expect(useAppStore.getState().groupsByWorktree[HOME_KEY]?.[0]?.activeTabId).toBe(
       worktreeTabs()[0]!.id
@@ -528,7 +528,7 @@ describe('openWorkerDockRow', () => {
     await Promise.resolve()
     expect(crewOpen).toHaveBeenCalledTimes(1)
 
-    openWorkerDockRow(dockRow(), { kind: 'local' }, undefined, 'home-chat')
+    openWorkerDockRow(dockRow(), { kind: 'local' }, true, undefined, 'home-chat')
     await Promise.resolve()
     expect(worktreeTabs()).toHaveLength(1)
     expect(openThroughOwner).toHaveBeenCalledTimes(1)

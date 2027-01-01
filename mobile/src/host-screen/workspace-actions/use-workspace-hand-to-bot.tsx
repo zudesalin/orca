@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
-import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../src/shared/bot-runtime-capabilities'
-import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
+import { chatPaneKey } from '#shared/agent-session/view/chat-pane-address'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '#shared/bot-runtime-capabilities'
+import { folderIdOfSelector } from '#shared/workspace/identity/workspace-scope'
 import {
   suggestedBotAgent,
   suggestedBotName,
   suggestedBotPurpose
-} from '../../../../src/shared/bots/work/hand-over-workspace'
+} from '#shared/bots/work/hand-over-workspace'
 import { MobileNewBotSheet } from '../../bots/create/MobileNewBotSheet'
 import type { ListedHostBots } from '../../bots/host-bot-listing'
 import { botHomeWorktreeId } from '../../bots/core/host-bots-read'

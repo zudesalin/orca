@@ -61,9 +61,14 @@ export function createDirectForegroundNotifier(deps: DirectForegroundDependencie
       const livenessSession = deps.getLivenessSession()
       if (livenessSession && reason === 'app-resume') {
         deps.reconnect.noteConnectedAppResume()
+        const minimumMs = deps.isTailnetActive()
+          ? DECISIVE_PROBE_TIMEOUT_MS
+          : LAN_RESUME_PROBE_TIMEOUT_MS
+        const timeoutMs = livenessSession.getResumeProbeTimeoutMs(minimumMs)
         deps.liveness.probeAfterBackground(
           livenessSession,
-          deps.isTailnetActive() ? DECISIVE_PROBE_TIMEOUT_MS : LAN_RESUME_PROBE_TIMEOUT_MS
+          timeoutMs,
+          timeoutMs > minimumMs ? 2 : 1
         )
       } else if (livenessSession) {
         const networkChange = reason === 'network-change'

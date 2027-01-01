@@ -1,6 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { workerDockClearable } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import { workerDockClearable } from '#shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowView } from './WorkerDockRow'
 import type { WorkerDockAction } from './WorkerDockRowAction'
 import { workerDockRowTitle } from './worker-dock-row-words'
@@ -49,7 +49,7 @@ import {
 } from './WorkerDockPill'
 import { useWorkerDockHoverIntent, useWorkerDockPresence } from './use-worker-dock-popover'
 import { useWorkerChipPlacement } from './worker-chip-slot'
-import type { WorkerDockElsewhereEntry } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import type { WorkerDockElsewhereEntry } from '#shared/orchestration/dock/worker-dock'
 import { useWorkerDockElsewhere, workerDockElsewhereChip } from './WorkerDockElsewhereRows'
 
 /** The chat's open workers as one floating pill over the end of the transcript; hovering or pressing

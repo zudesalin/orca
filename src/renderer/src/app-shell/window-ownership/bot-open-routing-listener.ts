@@ -14,6 +14,7 @@ import {
   showBotItemFileOpenFailedToast
 } from '@/components/bots/items/opening/bot-item-file-open'
 import { ensureBotWorkerTabInBotHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
+import { botWishIdOf } from '#shared/bots/wishes/bot-wish-card'
 import { isBotHome } from '../../../../shared/bots/workspaces/bot-homes'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -26,6 +27,7 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 import { beginLinkOpenRequest } from '@/lib/links/link-open-request'
 import { fetchBotHomeFolders } from '@/app-shell/ipc-events/bot-link-open'
 import { sayBotItemNotOpened } from '@/lib/bot-link-open-feedback'
+import { showOpenRequestFailedToast } from '@/lib/open-request-failure-toast'
 import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { appendNativeChatDraftCache } from '@/store/native-chat/drafts/native-chat-draft-views'
@@ -146,7 +148,17 @@ export async function applyBotOpenRequest(
     return runBotItemLinkOpen(
       [openKind, request.hostId, request.homeWorkspaceKey, request.botId, target.uid],
       async (signal, openPage) => {
-        await openRequestedBotTarget(request, signal, openPage, moved)
+        let notified = false
+        const opened = await openRequestedBotTarget(
+          request,
+          signal,
+          (bot) => openPage(bot, () => void (notified = true)),
+          moved
+        )
+        const quiet = opened || notified || signal.aborted || moved()
+        if (!quiet && botWishIdOf(target.uid)) {
+          showOpenRequestFailedToast()
+        }
       },
       { ignoreAutomaticSelection: true, supersede: true }
     )

@@ -4,9 +4,9 @@ import * as z from 'zod'
 import type {
   PairingRelay,
   PairingOffer
-} from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { PAIRING_DIRECT_ENDPOINTS_MAX } from '../../../src/shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
-import { hashRelayCredential } from '../../../src/shared/remote-runtime/relay/relay-credential-hash'
+} from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { PAIRING_DIRECT_ENDPOINTS_MAX } from '#shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
+import { hashRelayCredential } from '#shared/remote-runtime/relay/relay-credential-hash'
 
 const Base64Url32ByteSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 
@@ -19,6 +19,7 @@ export const MobileRelayPairingJournalMetadataSchema = z
       .object({
         id: z.string().min(1),
         name: z.string().min(1),
+        lastKnownMachineName: z.string().min(1).optional(),
         endpoint: z.string().min(1),
         directEndpoints: z.array(z.string().min(1)).max(PAIRING_DIRECT_ENDPOINTS_MAX).optional(),
         publicKeyB64: z.string().min(1),

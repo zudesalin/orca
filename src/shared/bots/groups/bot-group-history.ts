@@ -18,6 +18,7 @@ export const BOT_GROUP_HISTORY_MAX_LIMIT = 50
 export const BOT_GROUP_HISTORY_MAX_CHARS = 48_000
 export const BOT_GROUP_HISTORY_ENTRY_MAX_CHARS = 8_000
 export const BOT_GROUP_OWNER_LABEL = 'Owner'
+export const MOVED_GROUP_TURN = ':moved'
 export const BOT_GROUP_ROOM_HISTORY_REFUSAL =
   "Run this from a group room member's chat; it reads only that room's messages."
 
@@ -201,14 +202,22 @@ export function botGroupContext(
   const local = 'sessionId' in member ? member : null
   const remoteKey = 'remoteKey' in member ? member.remoteKey : null
   const messages = orderBotGroupMessages(posts)
+  // A mark of a turn that never ran marks nothing its member had read.
+  const unread = new Set(neverReached)
+  messages.forEach(({ turns }) =>
+    turns.forEach((turn) => turn.error && unread.add(turn.operationId))
+  )
   const seen = messages.findLastIndex((message) =>
     local
       ? message.turns.some(
           (turn) =>
             turn.sessionId === local.sessionId &&
             !turn.mailbox &&
-            !turn.error &&
-            !neverReached?.has(turn.operationId)
+            !unread.has(turn.operationId) &&
+            !(
+              turn.operationId.endsWith(MOVED_GROUP_TURN) &&
+              unread.has(turn.operationId.slice(0, -MOVED_GROUP_TURN.length))
+            )
         )
       : remoteMemberAsked(message, remoteKey)
   )

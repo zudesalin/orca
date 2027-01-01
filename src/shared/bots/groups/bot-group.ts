@@ -164,7 +164,7 @@ export const botGroupWokenOperation = (sessionId: string, turnItemId: string): s
   `${WOKEN_OPERATION_PREFIX}${sessionId}:${turnItemId}`
 
 /** What a turn leaves on its post once its answer is a line of its own; clients read both as one. */
-export const MOVED_GROUP_TURN = ':moved'
+export { MOVED_GROUP_TURN } from './bot-group-history'
 
 export const isBotGroupWokenOperation = (operationId: string): boolean =>
   operationId.startsWith(WOKEN_OPERATION_PREFIX)

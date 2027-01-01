@@ -88,6 +88,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   resolveStructuredAgentSwitchAccountHome: NonNullable<
     StructuredHostDeps['resolveSwitchAccountHome']
   >
+  awaitHostAccount: NonNullable<StructuredHostDeps['awaitHostAccount']>
   prepareLaunchAccountHome: NonNullable<StructuredHostDeps['prepareLaunchAccountHome']>
   prepareSelectedCodexHomeForChat: NonNullable<
     StructuredHostDeps['prepareSelectedCodexHomeForChat']
@@ -216,6 +217,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           record,
           context.requireStore().getSettings().antigravityChatAuth
         ),
+      awaitHostAccount: () => context.awaitHostAccount(),
       prepareLaunchAccountHome: (...args) => context.prepareLaunchAccountHome(...args),
       prepareSelectedCodexHomeForChat: () => context.prepareSelectedCodexHomeForChat(),
       codexSystemDefaultHomeSelected: () => context.codexSystemDefaultHomeSelected(),

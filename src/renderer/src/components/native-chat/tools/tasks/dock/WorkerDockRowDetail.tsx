@@ -2,15 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import {
-  workerDockClearable,
-  workerDockContinuable
-} from '../../../../../../../shared/orchestration/dock/worker-dock'
+import { workerDockClearable, workerDockContinuable } from '#shared/orchestration/dock/worker-dock'
 import type { WorkerDockAction } from './WorkerDockRowAction'
 import type { WorkerDockRowView } from './WorkerDockRow'
 import type { WorkerDockExpandedDetail, WorkerDockRowEnding } from './worker-dock-open'
 
-export function workerDockRowDetailCopy(
+function workerDockRowDetailCopy(
   t: Translate,
   row: Pick<WorkerDockRowView, 'state'>,
   ending: WorkerDockRowEnding,

@@ -15,6 +15,7 @@ import {
 } from './worktree-activation-surface-selection'
 import { recordShownTabFocus } from './worktree-activation-visit'
 import { ensureWebRuntimeWorktreeTerminalAfterWake } from '@/runtime/hosted-terminals/restoration/web-runtime-worktree-terminal-after-wake'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { activateWebRuntimeSessionWorktree } from '@/runtime/web-session-tabs-sync/actions/web-runtime-worktree-activation'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../ownership/worktree-runtime-owner'
@@ -109,7 +110,7 @@ export function ensureEmbeddedWorkerSurface(
           ? { runtimeEnvironmentId: ownerRuntimeEnvironmentId }
           : {}),
         startup: opts?.startup,
-        agent: opts?.agent
+        agent: isTuiAgent(opts?.agent) ? opts.agent : null
       })
     recordShownTabFocus(useAppStore.getState(), workspaceKey, false)
     return { primaryTabId, ...(startupAccepted ? { startupAccepted } : {}) }
@@ -154,7 +155,7 @@ export function ensureEmbeddedWorkerSurface(
     ensureWebRuntimeWorktreeTerminalAfterWake(workspaceKey, {
       runtimeEnvironmentId,
       startup: opts?.startup,
-      agent: opts?.agent
+      agent: isTuiAgent(opts?.agent) ? opts.agent : null
     })
   }
   recordShownTabFocus(useAppStore.getState(), workspaceKey, false)

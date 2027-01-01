@@ -1,9 +1,9 @@
 // The workspace Hand to bot is open for, from its card's menu; the flow is mounted once, outside the card,
 // so it outlives the card leaving Projects when the workspace moves under the bot.
 import { useSyncExternalStore } from 'react'
-import type { Worktree } from '../../../../../shared/worktree/types'
-import type { BotTakeOverWorker } from '../../../../../shared/bots/work/bot-take-over'
-import { createListenerSet } from '../../../../../shared/collections/listener-set'
+import type { Worktree } from '#shared/worktree/types'
+import { createListenerSet } from '#shared/collections/listener-set'
+import type { BotTakeOverWorker } from '#shared/bots/work/bot-take-over'
 
 /** A worker being handed to a bot with its workspace: its row's title and what it reported. */
 export type HandToBotWorker = Omit<BotTakeOverWorker, 'spec'>

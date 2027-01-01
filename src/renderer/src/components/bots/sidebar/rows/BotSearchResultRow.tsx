@@ -13,16 +13,16 @@ import {
   useWindowOwnershipIndex
 } from '@/lib/workspace/ownership/window-ownership-index'
 import { cn } from '@/lib/class-names'
-import type { Bot } from '../../../../../../shared/bot-types'
-import type { BotGroup } from '../../../../../../shared/bots/groups/bot-group'
+import type { Bot } from '#shared/bot-types'
+import type { BotGroup } from '#shared/bots/groups/bot-group'
 import {
   botPurposeSnippet,
   splitBotSearchText,
   type BotSearchMatch,
   type BotSearchRange
-} from '../../../../../../shared/bots/sidebar/bot-sidebar-search'
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
-import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
+} from '#shared/bots/sidebar/bot-sidebar-search'
+import type { FolderWorkspace } from '#shared/folder-workspaces/folder-workspace-types'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import { BotGroupContextMenuBody, BotRowContextMenuBody } from './BotRowContextMenu'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
 import { BotGroupResultPicture, BotResultPicture } from '../../BotSearchResultPicture'

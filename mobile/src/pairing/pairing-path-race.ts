@@ -1,5 +1,5 @@
 import type { ConnectOptions } from '../transport/rpc/direct-rpc-connect'
-import type { PairingOffer } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import type { PairingOffer } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type { MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
 import type { connectMobileRelayForPairing } from './mobile-relay-physical-client'
 import type { PairingCandidateClient } from './mobile-relay-physical-client'
@@ -9,7 +9,7 @@ import { attributePairingLogPath } from '../diagnostics/connection/pairing-log-p
 import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
 import type { PairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
 import { redactSocketEndpoint } from '../diagnostics/connection/socket-event-debug'
-import { errorMessage } from '../../../src/shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 import { PAIRING_DIRECT_TIER_TIMEOUT_MS, type DirectPairingStage } from './pairing-direct-candidate'
 import {
   PairingCodeRejectedError,
@@ -62,7 +62,7 @@ export async function racePairingPaths(args: {
       )
       break
     } catch (error) {
-      if (error instanceof PairingCodeRejectedError) {
+      if (error instanceof PairingCodeRejectedError && error.byDesktop) {
         throw error
       }
       lastError = error
@@ -111,7 +111,7 @@ export async function racePairingPaths(args: {
       })
       args.log('success', 'Pairing: relay path answered', `winner: ${winner.path}`)
     } catch (error) {
-      if (error instanceof PairingCodeRejectedError) {
+      if (error instanceof PairingCodeRejectedError && error.byDesktop) {
         throw error
       }
       lastError = error
@@ -125,7 +125,7 @@ export async function racePairingPaths(args: {
         timeoutMs: PAIRING_DIRECT_TIER_TIMEOUT_MS.lan
       })
     } catch (error) {
-      if (error instanceof PairingCodeRejectedError) {
+      if (error instanceof PairingCodeRejectedError && error.byDesktop) {
         throw error
       }
       lastError = error

@@ -57,18 +57,23 @@ const activateBotHome = (bot: Bot): WorkspaceActivationOutcome =>
     ...(isFromOwnerRouting() ? { fromOwnerRouting: true } : {})
   })
 
-/** The activation already said why, and trying the same folder again would only say it twice. */
-const isPathBlocked = (outcome: WorkspaceActivationOutcome): boolean =>
-  'refused' in outcome && outcome.refused.reason === 'path-blocked'
-
-/** False when the home is not in the catalog (or not reachable) yet. */
-export const openBotHome = (bot: Bot): boolean => {
-  const opened = 'opened' in activateBotHome(bot)
+/** False when the home is not in the catalog (or not reachable) yet. `onNotified`: the activation has
+ *  already told the person why. */
+export const openBotHome = (bot: Bot, onNotified?: () => void): boolean => {
+  const outcome = activateBotHome(bot)
+  const opened = 'opened' in outcome
+  if (!opened && 'refused' in outcome && outcome.refused.failureNotified) {
+    onNotified?.()
+  }
   if (opened) {
     markBotHomeRead(bot.folderWorkspaceId, bot.hostId)
   }
   return opened
 }
+
+/** The activation already said why, and trying the same folder again would only say it twice. */
+const isPathBlocked = (outcome: WorkspaceActivationOutcome): boolean =>
+  'refused' in outcome && outcome.refused.reason === 'path-blocked'
 
 /**
  * The bot's page on its Home tab, whatever tab was last open there. False when its home can't open yet.

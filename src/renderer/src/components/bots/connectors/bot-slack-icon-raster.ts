@@ -2,13 +2,9 @@
 // color, then its outfit's large art over it where the picture places it, as the big in-app picture draws.
 // A portrait preset is already the full-bleed square the icon needs.
 import { encodeBase64Bytes } from '@/lib/base64-bytes'
-import {
-  BOT_AVATAR_SIZE,
-  mascotTakesLook,
-  type BotMascotId
-} from '../../../../../shared/bot-avatar'
-import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../../shared/bots/avatars/bot-avatar-color'
-import type { BotAvatarOutfit } from '../../../../../shared/bots/avatars/bot-avatar-outfit'
+import { BOT_AVATAR_SIZE, mascotTakesLook, type BotMascotId } from '#shared/bot-avatar'
+import { DEFAULT_BOT_AVATAR_COLOR } from '#shared/bots/avatars/bot-avatar-color'
+import type { BotAvatarOutfit } from '#shared/bots/avatars/bot-avatar-outfit'
 import { readBotMascotSvg } from '../avatars/bot-mascot-look'
 import { BOT_MASCOT_URLS } from '../avatars/bot-mascots'
 import { getBotOutfitSheetUrl, readBotOutfitArt } from '../avatars/bot-outfit-art'

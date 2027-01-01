@@ -45,7 +45,7 @@ export type HostProfile = {
   relay?: MobileRelayEndpoint
 }
 
-export type HostDirectEndpointOrigin = 'host' | 'manual'
+type HostDirectEndpointOrigin = 'host' | 'manual'
 
 export type HostCredentialStatus = 'ready' | 'temporarily-unavailable' | 'missing'
 

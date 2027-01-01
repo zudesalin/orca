@@ -9,15 +9,15 @@ import {
 import {
   readAgentSessionUnavailable,
   type AgentSessionUnavailable
-} from '../../../../../../../shared/agent-session/failures/agent-session-availability'
-import type { AgentSessionModelCatalogResult } from '../../../../../../../shared/agent-session/agent-session-wire'
-import type { AgentType } from '../../../../../../../shared/agent-status/contracts/agent-status-types'
-import type { AgentSessionOptionCatalog } from '../../../../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-types'
+} from '#shared/agent-session/failures/agent-session-availability'
+import type { AgentSessionModelCatalogResult } from '#shared/agent-session/agent-session-wire'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import type { AgentSessionOptionCatalog } from '#shared/agent-session/options/catalog-providers/agent-session-option-catalog-types'
 import {
   settleStructuredAgentSessionBuiltinCatalog,
   type StructuredAgentSessionOptionState
-} from '../../../../../../../shared/agent-session/options/structured-agent-session-options'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-session/options/structured-agent-session-options'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { recordHostModelCatalogSnapshot } from '@/runtime/native-chat/model-catalogs/host-model-catalog-snapshots'
 import { useHostModelCatalogRefresh } from './use-host-model-catalog-refresh'
 import { useManagedModelCatalogAccountKey } from './host-model-catalog-account-key'
@@ -34,13 +34,13 @@ import {
   structuredAgentSessionHostKey,
   useStructuredAgentSessionHostCapabilityState
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
-import type { StructuredAgentSessionOptionRecord } from '../../../../../../../shared/agent-session/options/reconciliation/structured-agent-session-option-state'
+import type { StructuredAgentSessionOptionRecord } from '#shared/agent-session/options/reconciliation/structured-agent-session-option-state'
 import {
   isHostModelListingWaitInFlight,
   joinHostModelListingWait
-} from '../../../../../../../shared/agent-session/options/model-catalog/host-model-listing-waits'
-import { usesModelSpecificAcpEfforts } from '../../../../../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
-import { AGENT_SESSION_MODEL_EFFORT_DISCOVERY_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+} from '#shared/agent-session/options/model-catalog/host-model-listing-waits'
+import { usesModelSpecificAcpEfforts } from '#shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
+import { AGENT_SESSION_MODEL_EFFORT_DISCOVERY_CAPABILITY } from '#shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
 
 /** Warm visible chats from the host catalog and share one listing wait per chat. Recheck held unavailability on agent changes, focus and turn edges. */
@@ -92,6 +92,7 @@ export function useHostModelCatalogUpgrade(args: {
     optionCatalog,
     sessionId,
     target,
+    transportEnabled,
     updateOptionState,
     worktree
   } = args
@@ -103,7 +104,7 @@ export function useHostModelCatalogUpgrade(args: {
     recordsNewChat.current = newLaunch && args.hasTurn !== true
   }, [args.receiveCatalog, newLaunch, args.hasTurn])
   // Publishing pins the chat’s account and invalidates any listing read begun before creation.
-  const waitKey = `${structuredAgentSessionHostKey(target)}\u0000${agent}\u0000${sessionId}\u0000${args.transportEnabled}`
+  const waitKey = `${structuredAgentSessionHostKey(target)}\u0000${agent}\u0000${sessionId}\u0000${transportEnabled}`
   // Re-read Antigravity's catalog and drop stale signed-out verdicts on sign-in or auth changes across threads.
   const antigravityCatalogVersion = useSyncExternalStore(
     agent === 'antigravity' && enabled ? subscribeAntigravityChatSignIns : subscribeToNothing,
@@ -202,7 +203,9 @@ export function useHostModelCatalogUpgrade(args: {
           : { key: waitKey, unavailable: next, catalogVersion }
       })
       // A new chat's answer is the account's a new chat pins, so the next chat starts from it.
-      if (catalog && records) {
+      // Before publication the host has no such chat, so its bare unknown must not retire the held list.
+      const unproven = !transportEnabled && catalog?.origin === 'unknown' && !catalog.unavailable
+      if (catalog && records && !unproven) {
         recordHostModelCatalogSnapshot(target, agent, worktree ?? '', catalog)
       }
       if (catalog !== null && catalog.listingInProgress !== true) {
@@ -292,6 +295,7 @@ export function useHostModelCatalogUpgrade(args: {
     setRefreshing,
     turnWhileSaid,
     target,
+    transportEnabled,
     updateOptionState,
     waitKey,
     worktree

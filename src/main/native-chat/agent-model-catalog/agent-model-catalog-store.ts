@@ -153,6 +153,11 @@ export class AgentModelCatalogStore {
     return this.retiredObservations.has(fingerprint) ? null : this.get(fingerprint)
   }
 
+  /** Whether any account's catalog of `agent` is saved here. */
+  hasEntryForAgent(agent: string): boolean {
+    return this.entriesForAgent(agent).length > 0
+  }
+
   /** Any saved catalog of `agent`, for readers that need the freshest model list. */
   entriesForAgent(agent: string): AgentModelCatalogEntry[] {
     return [...this.entries.values()].filter((entry) => entry.agent === agent)
@@ -310,6 +315,9 @@ export class AgentModelCatalogStore {
       writeSuccess: createAgentModelCatalogSuccessWriter(() => this.lifetimeState(startedAt))
     })
   }
+
+  listingInvalidation = (key: string): AbortSignal | undefined =>
+    this.refreshes.get(key)?.invalidated.signal
 
   flushProgress = (key: string): void => this.refreshes.get(key)?.flush()
 

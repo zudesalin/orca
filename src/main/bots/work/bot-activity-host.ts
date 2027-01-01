@@ -36,7 +36,7 @@ import type { BotChatInputs } from '../chat-tree/bot-chat-tree-base'
 export { activityStatus, readBotHandedAgents } from './bot-handed-agents'
 
 /** The chats and panes whose Dispatches are the bot's workers. */
-export type BotWorkerCreators = { orcaSessionIds: string[]; paneKeys: string[] }
+type BotWorkerCreators = { orcaSessionIds: string[]; paneKeys: string[] }
 
 export type BotActivityHost = {
   bots: () => readonly Bot[]

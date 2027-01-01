@@ -1,4 +1,7 @@
-import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
+import {
+  sliceAtCodeUnitLimit,
+  sliceTailAtCodeUnitLimit
+} from '../../text/surrogate-safe-text-slice'
 
 /** The serialized room history a member turn quotes, at most. */
 export const BOT_GROUP_CONTEXT_MAX = 24_000
@@ -36,47 +39,57 @@ export function shrinkRoomText<T extends { text: string }>(
   return JSON.stringify(empty).length <= limit ? empty : null
 }
 
-function fitLineEncoded(line: unknown, limit: number): string | null {
-  if (!line || typeof line !== 'object' || Array.isArray(line)) {
-    return null
+/** A line cut shorter than this says too little to keep. */
+const SHORTENED_LINE_MIN = 200
+
+/** Room history lines serialized under the context budget, newest first: the first line past it loses
+ *  its middle and the ones before go. Never the last `kept` (lines a turn must see, such as the reply
+ *  that handed it the turn). */
+export function fitBotGroupContext(lines: readonly unknown[], kept = 0): string {
+  const whole = JSON.stringify(lines)
+  if (whole.length <= BOT_GROUP_CONTEXT_MAX) {
+    return whole
   }
-  const record = line as { text?: unknown }
-  if (typeof record.text !== 'string') {
-    return null
+  const tail: string[] = []
+  // Count the opening bracket, then each line and its comma or closing bracket.
+  let room = BOT_GROUP_CONTEXT_MAX - 1
+  let index = lines.length - 1
+  for (; index >= 0; index--) {
+    const encoded = JSON.stringify(lines[index]) ?? 'null'
+    if (encoded.length >= room && index < lines.length - kept) {
+      break
+    }
+    tail.push(encoded)
+    room -= encoded.length + 1
   }
-  const shrunk = shrinkRoomText(record as { text: string }, limit)
-  return shrunk ? JSON.stringify(shrunk) : null
+  const shortened = index >= 0 ? shortenedLine(lines[index], room - 1) : null
+  if (shortened) {
+    tail.push(shortened)
+  }
+  return `[${tail.toReversed().join(',')}]`
 }
 
-/** Room history lines serialized under the context budget: the oldest go first, never the last
- *  `kept` (lines a turn must see, such as the reply that handed it the turn). A newest line that
- *  alone exceeds the budget keeps its start and marks itself truncated. */
-export function fitBotGroupContext(lines: readonly unknown[], kept = 0): string {
-  const context = JSON.stringify(lines)
-  if (context.length <= BOT_GROUP_CONTEXT_MAX) {
-    return context
+/** `line` serialized within `room`, its text's start and end around an ellipsis; null when little fits. */
+function shortenedLine(line: unknown, room: number): string | null {
+  if (typeof line !== 'object' || !line || !('text' in line) || typeof line.text !== 'string') {
+    return null
   }
-  const requiredFrom = lines.length - Math.min(Math.max(kept, 0), lines.length)
-  const selected: string[] = []
-  let used = 2
-  for (let index = lines.length - 1; index >= 0; index--) {
-    const encoded = JSON.stringify(lines[index]) ?? 'null'
-    const comma = selected.length > 0 ? 1 : 0
-    if (used + comma + encoded.length <= BOT_GROUP_CONTEXT_MAX) {
-      selected.push(encoded)
-      used += comma + encoded.length
-      continue
+  const { text } = line
+  const cut = (length: number): string =>
+    JSON.stringify({
+      ...line,
+      text: `${sliceAtCodeUnitLimit(text, Math.floor(length / 2))}…${sliceTailAtCodeUnitLimit(text, Math.floor(length / 2))}`
+    })
+  // Color codes and quotes take several characters each when encoded, so look for the longest cut that fits.
+  let fits = 0
+  let tooLong = Math.min(text.length, room) + 1
+  while (tooLong - fits > 1) {
+    const length = Math.floor((fits + tooLong) / 2)
+    if (cut(length).length <= room) {
+      fits = length
+    } else {
+      tooLong = length
     }
-    const required = index === lines.length - 1 || index >= requiredFrom
-    if (!required) {
-      break
-    }
-    const shrunk = fitLineEncoded(lines[index], BOT_GROUP_CONTEXT_MAX - used - comma)
-    if (shrunk === null) {
-      break
-    }
-    selected.push(shrunk)
-    used += comma + shrunk.length
   }
-  return `[${selected.toReversed().join(',')}]`
+  return fits < SHORTENED_LINE_MIN ? null : cut(fits)
 }

@@ -5,14 +5,23 @@ import {
 } from '../transport/connection/host-status-probe-operations'
 import type { PairingCandidateClient } from './mobile-relay-physical-client'
 import type { HostStatusReply } from '../transport/hosts/host-status-reply-schema'
-import { PairedE2EEAuthenticationError } from '../../../src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
+import { PairedE2EEAuthenticationError } from '#shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
+import { isExplicitCredentialRejection } from '../transport/relay/relay-credential-eligibility'
 import { AUTH_REJECTED } from '../transport/rpc/rpc-client-authentication-retry'
 import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
 
-/** The desktop refused the scanned code: it expired or a newer code replaced it. */
+/** The scanned code was refused: it expired, was used, or a newer code replaced it. */
 export class PairingCodeRejectedError extends Error {
+  /** False when only the relay refused its invite, which says nothing of a direct route. */
+  constructor(readonly byDesktop: boolean) {
+    super(`${byDesktop ? 'desktop' : 'relay'} rejected the pairing code`)
+  }
+}
+
+/** No way to the desktop worked, and none said why. */
+export class PairingUnreachableError extends Error {
   constructor() {
-    super('desktop rejected the pairing code')
+    super('direct and relay pairing paths both failed')
   }
 }
 
@@ -48,6 +57,9 @@ export class PairingStageTimeoutError extends Error {
   }
 }
 
+// The relay refuses a used code at once. A direct route gets this long to show the code still works.
+const DIRECT_AFTER_REFUSAL_MS = 8_000
+
 export function racePairingCandidates(
   candidates: readonly PairingCandidate[],
   options: { timeoutMs?: number; tier?: PairingDirectTier } = {}
@@ -55,10 +67,12 @@ export function racePairingCandidates(
   return new Promise((resolve, reject) => {
     const successes: PairingCandidateWinner[] = []
     let failures = 0
-    let codeRejected = false
+    let desktopRefused = false
+    let relayRefused = false
     let settled = false
     let selectionQueued = false
     let timer: ReturnType<typeof setTimeout> | null = null
+    let lastWait: ReturnType<typeof setTimeout> | null = null
     const closeAll = (except?: PairingCandidateClient): void => {
       for (const candidate of candidates) {
         if (candidate.client !== except) {
@@ -72,6 +86,7 @@ export function racePairingCandidates(
           return
         }
         settled = true
+        clearLastWait()
         closeAll()
         reject(new PairingStageTimeoutError(options.tier))
       }, options.timeoutMs)
@@ -85,7 +100,7 @@ export function racePairingCandidates(
           }
           if (!hostAnsweredStatusProbe(reply)) {
             failures++
-            codeRejected ||= isRefusedReply(reply)
+            desktopRefused ||= isRefusedReply(reply)
             candidate.client.close()
             rejectIfFinished()
             return
@@ -105,6 +120,7 @@ export function racePairingCandidates(
             if (timer) {
               clearTimeout(timer)
             }
+            clearLastWait()
             const winner = successes.find(({ path }) => path === 'direct') ?? successes[0]!
             closeAll(winner.client)
             resolve(winner)
@@ -115,25 +131,44 @@ export function racePairingCandidates(
             return
           }
           failures++
-          codeRejected ||= isRefusedError(error)
+          desktopRefused ||= isRefusedError(error)
+          relayRefused ||= isExplicitCredentialRejection(error)
           rejectIfFinished()
+          if (relayRefused && !settled) {
+            lastWait ??= setTimeout(giveUp, DIRECT_AFTER_REFUSAL_MS)
+          }
         }
       )
     }
 
-    function rejectIfFinished(): void {
-      if (!settled && failures === candidates.length && successes.length === 0) {
-        settled = true
-        if (timer) {
-          clearTimeout(timer)
-        }
-        closeAll()
-        reject(
-          codeRejected
-            ? new PairingCodeRejectedError()
-            : new Error('direct and relay pairing paths both failed')
-        )
+    function clearLastWait(): void {
+      if (lastWait !== null) {
+        clearTimeout(lastWait)
+        lastWait = null
       }
+    }
+
+    function rejectIfFinished(): void {
+      if (failures === candidates.length) {
+        giveUp()
+      }
+    }
+
+    function giveUp(): void {
+      if (settled || successes.length > 0) {
+        return
+      }
+      settled = true
+      if (timer) {
+        clearTimeout(timer)
+      }
+      clearLastWait()
+      closeAll()
+      reject(
+        desktopRefused || relayRefused
+          ? new PairingCodeRejectedError(desktopRefused)
+          : new PairingUnreachableError()
+      )
     }
   })
 }

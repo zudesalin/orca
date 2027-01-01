@@ -4,7 +4,7 @@ import { BotFaceIcon } from '@/components/icons/BotFaceIcon'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
-import type { Worktree } from '../../../../../shared/worktree/types'
+import type { Worktree } from '#shared/worktree/types'
 import { openHandToBot } from './hand-to-bot-open'
 
 /** Opens the picker: git worktrees move under the bot's home, folder workspaces hand into its main chat. */

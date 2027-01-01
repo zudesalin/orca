@@ -18,7 +18,7 @@ import {
   setHostUsesRelay
 } from '../../host-descriptors/direct-pairing-installations'
 import { clearPersistedHostInstallation } from '../../host-descriptors/host-descriptor-persistence'
-import { isTailscaleEndpoint } from '../../../../src/shared/remote-runtime/remote-runtime-tailscale-hint'
+import { isTailscaleEndpoint } from '#shared/remote-runtime/remote-runtime-tailscale-hint'
 import { createUndialableDirectClient } from './undialable-direct-endpoint'
 import { hostDirectEndpointCandidates } from './host-direct-endpoints'
 import { recordHostGoodPath } from './host-path-memory'

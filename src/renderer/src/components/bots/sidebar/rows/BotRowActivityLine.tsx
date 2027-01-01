@@ -4,6 +4,7 @@ import { botTarget } from '@/lib/bot-hosts'
 import { buildWorktreeAgentRows } from '@/store/slices/agent-status/projection/worktree-agent-rows'
 import { selectLiveAgentStatusEntriesForWorktree } from '@/lib/workspace/activity/worktree-agent-row-selectors'
 import { useNow, useNowSnapshot } from '@/lib/window-activity/use-now'
+import { withLocalClock } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import type { BotHostDown } from '@/lib/bot-host-views'
 import {
@@ -39,7 +40,11 @@ import {
   botRowLineText,
   botRowReplyingAt
 } from '../../../../../../shared/bots/sidebar/bot-row-line'
-import { countLiveBotWorkspaces } from '../../../../../../shared/bots/sidebar/bot-sidebar-workspaces'
+import { useBotsWorkersElsewhere } from '../../work/use-bot-workers-elsewhere'
+import {
+  countLiveBotWorkspaces,
+  type BotWorkspaceLiveCounts
+} from '../../../../../../shared/bots/sidebar/bot-sidebar-workspaces'
 import {
   useBotStatusWorkerWorkspaces,
   useLiveWorkspaceStatuses
@@ -72,6 +77,8 @@ export function useBotRowLine(
     readonly skipHostReads?: boolean
     readonly skipIdleTicks?: boolean
     readonly asks?: number
+    /** Its workers in workspaces that aren't its own, as the list counts them; left out, read here. */
+    readonly elsewhere?: BotWorkspaceLiveCounts
   }
 ): {
   line: BotRowLine | null
@@ -162,7 +169,20 @@ export function useBotRowLine(
     [bot.paused, home.id, workerIds]
   )
   const [stop] = useBotUsageLimitStops(bot, stopWorkspaces)
-  const workers = useMemo(() => countLiveBotWorkspaces(workerStatuses.values()), [workerStatuses])
+  const given = options?.elsewhere
+  const readsElsewhere = !given && !skipHostReads && !bot.paused
+  const [found] = useBotsWorkersElsewhere(
+    useMemo(() => (readsElsewhere ? [{ bot, home }] : []), [readsElsewhere, bot, home]),
+    useMemo(() => [statusWorkers], [statusWorkers])
+  )
+  const workers = useMemo(
+    () =>
+      countLiveBotWorkspaces(
+        [...workerStatuses.values(), ...(found ?? []).map((worker) => worker.status)],
+        given
+      ),
+    [workerStatuses, found, given]
+  )
   // Sidebar ages tick separately. The panel also needs the clock for its next scheduled action.
   const now = useNow(
     60_000,
@@ -321,6 +341,7 @@ export function BotRowLineText({
   quietPlace?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   if (down) {
     return <>{botHostDownText(t, down)}</>
   }
@@ -333,7 +354,7 @@ export function BotRowLineText({
             {' · '}
           </>
         ) : null}
-        {usageLimitStopText(t, limit.stop)}
+        {usageLimitStopText(t, limit.stop, withLocalClock(intlLocale))}
       </>
     )
   }
@@ -370,7 +391,7 @@ export function BotHoverLatestLine({
   }
   const age =
     line.kind === 'activity' && line.at !== null
-      ? formatUiRelativeTime(line.at - now, intlLocale)
+      ? formatUiRelativeTime(Math.min(0, line.at - now), intlLocale)
       : null
   const text = lineText(t, line, now)
   return (

@@ -1,23 +1,31 @@
 import { openOrchestrationWorker, revealWorkerPane } from '@/lib/open-orchestration-worker'
 import { ensureBotWorkerTabInBotHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
-import type { BotWorkerRow } from '../../../../../shared/bots/work/bot-activity-model'
-import type { BotHomeOwner } from '../../../../../shared/bots/workspaces/bot-homes'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { botTarget, type BotOnHost } from '@/lib/bot-hosts'
+import { botOpensAgentAt } from '@/lib/workspace/ownership/bot-member-limit'
+import type { Bot } from '#shared/bot-types'
+import type { BotWorkerRow } from '#shared/bots/work/bot-activity-model'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 
 /** What a click on a bot's worker row opens, wherever the row is listed; null when nothing can.
- *  `target` is the host that runs the bot, where its workers' Dispatches live. */
+ *  The bot's own host is where its workers' Dispatches live. */
 export function botWorkerRowOpener(
   row: BotWorkerRow,
-  target: RuntimeClientTarget,
-  signal?: AbortSignal,
-  bot?: BotHomeOwner
+  bot: BotOnHost & Pick<Bot, 'shareViewer' | 'folderWorkspaceId'>,
+  signal?: AbortSignal
 ): (() => boolean | Promise<boolean>) | null {
   const { worker, workspaceId } = row
+  if (
+    !botOpensAgentAt(
+      bot,
+      worker && { worktreeId: worker.worktreeId, sessionId: worker.chatSessionId }
+    )
+  ) {
+    return null
+  }
   const executionHostId =
-    row.hostId ?? (bot && bot.hostId !== LOCAL_EXECUTION_HOST_ID ? bot.hostId : undefined)
+    row.hostId ?? (bot.hostId !== LOCAL_EXECUTION_HOST_ID ? bot.hostId : undefined)
   const openHome = (): boolean => {
-    if (!bot || !workspaceId || signal?.aborted) {
+    if (!workspaceId || signal?.aborted) {
       return false
     }
     return ensureBotWorkerTabInBotHome(
@@ -45,7 +53,7 @@ export function botWorkerRowOpener(
     openHome()
     const opened = await openOrchestrationWorker(
       worker ?? { ...row, worktreeId: workspaceId, chatSessionId: null },
-      target,
+      botTarget(bot),
       signal
     )
     openHome()

@@ -7,8 +7,8 @@ import {
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_TURN_STOP_REPORTS_RUNTIME_CAPABILITY
-} from '../../../../shared/orchestration/orchestration-runtime-capabilities'
-import { orchestrationMigrationData } from '../../../../shared/orchestration/orchestration-rpc-contract'
+} from '#shared/orchestration/orchestration-runtime-capabilities'
+import { orchestrationMigrationData } from '#shared/orchestration/orchestration-rpc-contract'
 import { OrchestrationError } from '../orchestration-error'
 import {
   assertWorkerLaunchPreferencesCreateTerminal,
@@ -18,15 +18,14 @@ import {
 } from '../../rpc/methods/orchestration/worker/start/launch/worker-launch-preferences'
 import { callRemoteStartWithRetryLaunchFallback } from '../../rpc/methods/orchestration/worker/start/worker-retry-launch-defaults'
 import { validateFederatedWorkerStartPlacement } from '../../rpc/methods/orchestration/worker/start/launch/worker-start-validation'
-import { applyBotChatLaunchDefaults } from '../../rpc/methods/orchestration/worker/start/launch/worker-bot-chat-launch-defaults'
 import { resolveFederatedWorkerStartBudgets } from '../../rpc/methods/orchestration/worker/start/launch/worker-start-budgets'
 import { startingDispatchCreator } from '../../rpc/methods/orchestration/runs/dispatch-creator'
 import {
   isReadyRemoteFederatedWorkerStartReceipt,
   parseRemoteFederatedWorkerStartReceipt
 } from './federated-attach-receipt'
-import { isWorkerStartTimeoutWithinTimerLimit } from '../../../../shared/orchestration/orchestration-timing-budgets'
-import { errorMessage } from '../../../../shared/errors/error-message'
+import { isWorkerStartTimeoutWithinTimerLimit } from '#shared/orchestration/orchestration-timing-budgets'
+import { errorMessage } from '#shared/errors/error-message'
 import {
   federatedFailedReceipt,
   federatedFailedStartReason,
@@ -74,11 +73,6 @@ export async function startFederatedWorker(
   const createsWorktree = createMode !== undefined
   assertWorkerLaunchPreferencesCreateTerminal(params)
   validateFederatedWorkerStartPlacement(params, createsWorktree)
-  const { params: launchParams } = await applyBotChatLaunchDefaults({
-    runtime,
-    caller: args.callerSession,
-    params
-  })
   const server = await runtime.parts.orchestration.resolveOrchestrationWorkerServer(
     params.on as string
   )
@@ -106,7 +100,7 @@ export async function startFederatedWorker(
     )
   }
   const launchPlan = resolveFederatedWorkerLaunchPreferences({
-    params: launchParams,
+    params,
     createsWorktree,
     // Legacy federated worker-start runs terminals only, so reject Chat-only overrides before creating a Dispatch.
     surface: 'terminal',
@@ -194,8 +188,8 @@ export async function startFederatedWorker(
   try {
     const called = await callRemoteStartWithRetryLaunchFallback({
       ...launchPlan,
-      inherited: launchParams.inheritedLaunchPreferences,
-      retryWorktree: { ...launchParams, effectsApplied: true },
+      inherited: params.inheritedLaunchPreferences,
+      retryWorktree: { ...params, effectsApplied: true },
       onFallback: (dropped) => {
         launch = dropped.requestedLaunch
         warning = joinWorkerStartWarnings(dropped.warning, childWarning)

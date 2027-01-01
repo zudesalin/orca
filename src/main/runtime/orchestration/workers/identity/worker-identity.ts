@@ -1,9 +1,9 @@
 import {
   buildOrchestrationTaskDisplayMetadata,
   orchestrationWorkerFallbackTitle
-} from '../../../../../shared/orchestration/orchestration-task-display'
-import type { AgentType } from '../../../../../shared/agent-status/contracts/agent-status-types'
-import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
+} from '#shared/orchestration/orchestration-task-display'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { TaskRow } from '../../db/orchestration-records'
 import { getRemoteDispatch } from '../../db/remote-owned/remote-dispatch-records'

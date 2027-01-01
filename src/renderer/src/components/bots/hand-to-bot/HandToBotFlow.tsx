@@ -24,17 +24,17 @@ import { useWorktreeAgentRows } from '@/components/sidebar/workspace-card/activi
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { BOTS_TAKE_OVER_MAIN_CHAT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
-import { botHostHas } from '@/lib/bot-host-status'
 import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { BOT_TAKE_OVER_GOAL_MAX } from '../../../../../shared/bots/work/bot-take-over'
+import { botHostHas } from '@/lib/bot-host-status'
 import {
   worktreeOwnerHostIds,
   worktreeOwnerMatchesHost
 } from '@/lib/workspace/ownership/workspace-catalog-owner-index'
-import type { Bot } from '../../../../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import { BotAvatar } from '../avatars/BotAvatar'
 import { BotCreateButton } from '../create/BotCreateButton'
 import { BotPickAvatar } from '../BotPickAvatar'
@@ -57,7 +57,7 @@ import {
   suggestedBotAgent,
   suggestedBotName,
   suggestedBotPurpose
-} from '../../../../../shared/bots/work/hand-over-workspace'
+} from '#shared/bots/work/hand-over-workspace'
 
 const NEW_BOT_TILE =
   'flex size-7 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground'

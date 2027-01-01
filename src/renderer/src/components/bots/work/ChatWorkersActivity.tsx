@@ -1,6 +1,7 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
+import { useOpensAgentAt } from '@/lib/bots/use-bot-member-limit'
 import { openOrchestrationWorker } from '@/lib/open-orchestration-worker'
 import { ensureBotWorkerTabInChatHome } from '@/lib/workspace/activation/bot-worker-chat-tab'
 import { canStopOrchestrationWorker } from '@/lib/stop-orchestration-worker'
@@ -11,8 +12,8 @@ import {
   sessionWorkerIsRunning,
   sessionWorkerNeverStarted,
   type OrchestrationSessionWorker
-} from '../../../../../shared/orchestration-session-workers'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/orchestration-session-workers'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { ActivitySection, workersHeading } from './ActivitySection'
 import { WorkerActivityRow } from './WorkerActivityRow'
 import { handToBotWorkerDetails, openWorkerHandToBot } from '../hand-to-bot/hand-to-bot-open'
@@ -21,6 +22,7 @@ import { handToBotWorkerDetails, openWorkerHandToBot } from '../hand-to-bot/hand
 export function ChatWorkersActivity(): React.JSX.Element | null {
   const t = useTranslate()
   const { tab, target, workers } = useFocusedChatWorkers(true)
+  const opensAt = useOpensAgentAt(tab?.worktreeId ?? null)
   if (!tab || workers.length === 0) {
     return null
   }
@@ -35,7 +37,23 @@ export function ChatWorkersActivity(): React.JSX.Element | null {
       target={target}
       origin={origin}
       chatName={chatName}
-      chatSessionId={tab.entityId}
+      onOpen={
+        sessionWorkerNeverStarted(worker) ||
+        !opensAt({ worktreeId: worker.worktreeId, sessionId: worker.chatSessionId })
+          ? undefined
+          : () => {
+              const openInHome = () => {
+                if (worker.worktreeId) {
+                  ensureBotWorkerTabInChatHome(tab.entityId, worker.worktreeId)
+                }
+              }
+              openInHome()
+              void Promise.resolve(openOrchestrationWorker(worker, target)).then(
+                openInHome,
+                openInHome
+              )
+            }
+      }
     />
   )
   return (
@@ -67,13 +85,13 @@ function ChatWorkerRow({
   target,
   origin,
   chatName,
-  chatSessionId
+  onOpen
 }: {
   worker: OrchestrationSessionWorker
   target: RuntimeClientTarget
   origin: string
   chatName: string
-  chatSessionId: string
+  onOpen?: () => void
 }): React.JSX.Element {
   const botsEnabled = useBotsEnabled()
   const worktree = useAppStore((state) =>
@@ -108,22 +126,7 @@ function ChatWorkerRow({
       canStop={canStopOrchestrationWorker(target)}
       target={target}
       onHandToBot={onHandToBot}
-      onOpen={
-        sessionWorkerNeverStarted(worker)
-          ? undefined
-          : () => {
-              const openInHome = () => {
-                if (worker.worktreeId) {
-                  ensureBotWorkerTabInChatHome(chatSessionId, worker.worktreeId)
-                }
-              }
-              openInHome()
-              void Promise.resolve(openOrchestrationWorker(worker, target)).then(
-                openInHome,
-                openInHome
-              )
-            }
-      }
+      onOpen={onOpen}
     />
   )
 }

@@ -283,7 +283,7 @@ describe('fitBotGroupContext', () => {
     expect(kept[0]?.sequence).toBeGreaterThan(1)
   })
 
-  it('shrinks a newest line that alone exceeds the budget and marks it truncated', () => {
+  it('shortens a newest line that alone exceeds the budget around its middle', () => {
     const newest = {
       author: { kind: 'owner' as const },
       sender: 'Owner',
@@ -296,9 +296,11 @@ describe('fitBotGroupContext', () => {
     expect(encoded.length).toBeLessThanOrEqual(BOT_GROUP_CONTEXT_MAX)
     const kept = JSON.parse(encoded) as (typeof newest)[]
     expect(kept).toHaveLength(1)
-    expect(kept[0]).toMatchObject({ sequence: 2, messageId: 'm2', truncated: true })
+    expect(kept[0]).toMatchObject({ sequence: 2, messageId: 'm2' })
     expect(kept[0]?.text.length).toBeLessThan(30_000)
-    expect(kept[0]?.text.endsWith('…')).toBe(true)
+    expect(kept[0]?.text).toContain('…')
+    expect(kept[0]?.text.startsWith('yyy')).toBe(true)
+    expect(kept[0]?.text.endsWith('yyy')).toBe(true)
   })
 
   it('keeps the required tail lines when they share the budget', () => {
@@ -308,8 +310,8 @@ describe('fitBotGroupContext', () => {
     }))
     const kept = JSON.parse(fitBotGroupContext(lines, 2)) as typeof lines
     expect(kept.map(({ sequence }) => sequence)).toEqual([2, 3])
-    expect(kept[0]).toMatchObject({ truncated: true })
-    expect(kept[1]).not.toHaveProperty('truncated')
+    expect(kept[0]?.text).toBe(lines[1]?.text)
+    expect(kept[1]?.text).toBe(lines[2]?.text)
   })
 })
 
