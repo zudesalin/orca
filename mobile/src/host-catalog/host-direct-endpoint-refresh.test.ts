@@ -94,6 +94,8 @@ describe('switching between LAN and Tailscale without re-pairing', () => {
     answering: ReadonlySet<string>
     onRelay: () => boolean
     now?: () => number
+    onCandidatesChanged?: (endpoints: readonly string[]) => void
+    onEndpointAdopted?: (endpoint: string) => void
   }) {
     const host = createFakeRpcClient()
     const dialed: string[] = []
@@ -113,7 +115,9 @@ describe('switching between LAN and Tailscale without re-pairing', () => {
       },
       isForeground: () => true,
       onRelay: args.onRelay,
-      now: args.now ?? (() => 1_000)
+      now: args.now ?? (() => 1_000),
+      onCandidatesChanged: args.onCandidatesChanged,
+      onEndpointAdopted: args.onEndpointAdopted
     })
     const answer = async (read: number, endpoints: readonly string[]): Promise<void> => {
       await vi.waitFor(() => expect(host.requests).toHaveLength(read))
@@ -224,6 +228,29 @@ describe('switching between LAN and Tailscale without re-pairing', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(follower.directEndpoint()).toBe(LAN)
     expect(await loadStoredHostProfiles()).toEqual([expect.objectContaining({ endpoint: LAN })])
+    follower.stop()
+  })
+
+  it('exposes desktop endpoint changes and notifies when a replacement address is adopted', async () => {
+    await savedRow(LAN)
+    const updates: (readonly string[])[] = []
+    const adopted: string[] = []
+    const { follower, answer, settleDial } = follow({
+      saved: LAN,
+      answering: new Set([TAILNET]),
+      onRelay: () => true,
+      onCandidatesChanged: (endpoints) => updates.push(endpoints),
+      onEndpointAdopted: (endpoint) => adopted.push(endpoint)
+    })
+    follower.onConnected()
+    await answer(1, [TAILNET, LAN])
+    await settleDial(1)
+    await settleDial(2)
+    await vi.waitFor(() => expect(follower.directEndpoint()).toBe(TAILNET))
+
+    expect(follower.knownEndpoints()).toEqual([TAILNET, LAN])
+    expect(updates).toEqual([[TAILNET, LAN]])
+    expect(adopted).toEqual([TAILNET])
     follower.stop()
   })
 })

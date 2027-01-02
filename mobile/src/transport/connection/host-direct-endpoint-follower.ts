@@ -38,6 +38,8 @@ const MAX_REPLACEMENT_DIALS_PER_READ = 3
 export type HostDirectEndpointFollower = {
   /** The saved direct endpoint, moved once the desktop's replacement answered from this phone. */
   directEndpoint(): string
+  /** The desktop-listed direct addresses from the last successful read. */
+  knownEndpoints(): readonly string[]
   onConnected(): void
   /** The phone joined another network, where a recent miss may now answer: one fresh round, on Relay. */
   onNetworkMoved(): void
@@ -63,12 +65,17 @@ export function createHostDirectEndpointFollower(args: {
   /** On Relay the saved endpoint may be down, so the desktop's other path is worth a dial. */
   onRelay: () => boolean
   now: () => number
+  /** The desktop advertised a different address list; a new LAN candidate is worth a fresh probe. */
+  onCandidatesChanged?: (endpoints: readonly string[]) => void
+  /** The saved endpoint moved to a replacement the desktop advertised and this phone reached. */
+  onEndpointAdopted?: (endpoint: string) => void
 }): HostDirectEndpointFollower {
   const { client, hostId } = args
   // The last settled host list is storage as of its read, until a write clears it; the opener's copy may be older.
   const settledRow = peekHosts()?.find((host) => host.id === hostId)
   const { endpoint, directEndpointOrigin } = settledRow ?? args.saved
   let saved: HostDirectEndpointFields = { endpoint, directEndpointOrigin }
+  let knownEndpoints: readonly string[] = []
   let syncedWithStorage = settledRow !== undefined
   // After one answer only a desktop-owned row can change, so manual and unknown rows stop asking.
   let answered = false
@@ -124,7 +131,11 @@ export function createHostDirectEndpointFollower(args: {
       // Direct came back while this dial ran; the saved endpoint answered there, so keep it.
       return 'abandoned'
     }
-    adoptSaved(await adoptHostDirectEndpoint(hostId, saved.endpoint, replacement))
+    const previous = saved.endpoint
+    adoptSaved(await adoptHostDirectEndpoint(hostId, previous, replacement))
+    if (saved.endpoint !== previous) {
+      args.onEndpointAdopted?.(saved.endpoint)
+    }
     return 'reached'
   }
   const tryReplacements = async (candidates: readonly string[]): Promise<void> => {
@@ -150,11 +161,16 @@ export function createHostDirectEndpointFollower(args: {
       return
     }
     const { endpoints } = pairingDirectEndpointsRead.interpret(reply)
+    const changed = !sameEndpoints(knownEndpoints, endpoints)
+    knownEndpoints = endpoints
     if (!syncedWithStorage || directEndpointListedByHost(saved, endpoints)) {
       adoptSaved(await markHostDirectEndpointListed(hostId, endpoints))
       syncedWithStorage = true
     }
     answered = true
+    if (changed) {
+      args.onCandidatesChanged?.(endpoints)
+    }
     if (missedAt !== null && args.now() - missedAt < FAILED_REPLACEMENT_RETRY_MS) {
       return
     }
@@ -193,6 +209,7 @@ export function createHostDirectEndpointFollower(args: {
   }
   return {
     directEndpoint: () => saved.endpoint,
+    knownEndpoints: () => knownEndpoints,
     onConnected() {
       // A new connection may be on a new network: restart the list once the throttle allows.
       connection += 1
@@ -219,4 +236,8 @@ export function createHostDirectEndpointFollower(args: {
       verifying?.abort()
     }
   }
+}
+
+function sameEndpoints(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((endpoint, index) => endpoint === right[index])
 }

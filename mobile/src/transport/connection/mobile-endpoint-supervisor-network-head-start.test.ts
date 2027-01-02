@@ -34,6 +34,7 @@ function createHarness(
     readLocalNetwork?: MobileEndpointSupervisorDependencies['readLocalNetwork']
     recordGoodPath?: MobileEndpointSupervisorDependencies['recordGoodPath']
     lastGoodPathWasDirectHere?: MobileEndpointSupervisorDependencies['lastGoodPathWasDirectHere']
+    hasLanDirectCandidate?: MobileEndpointSupervisorDependencies['hasLanDirectCandidate']
   } = {}
 ) {
   let localNetwork: string | null =
@@ -60,7 +61,10 @@ function createHarness(
       openDirect,
       recordGoodPath,
       readLocalNetwork: vi.fn(options.readLocalNetwork ?? (async () => localNetwork)),
-      lastGoodPathWasDirectHere
+      lastGoodPathWasDirectHere,
+      ...(options.hasLanDirectCandidate
+        ? { hasLanDirectCandidate: options.hasLanDirectCandidate }
+        : {})
     })
   )
   return {
@@ -256,6 +260,137 @@ describe('direct-grace head start across network changes', () => {
       h.supervisor.setForeground(true)
       // The failure cooldown still has ~45 s left here, so only a replayed arrival reaches LAN.
       await vi.advanceTimersByTimeAsync(15_000)
+      expect(h.logical.getActivePath()).toBe('lan')
+    } finally {
+      h.supervisor.stop()
+    }
+  })
+})
+
+describe('LAN preference while connected through Relay', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('upgrades a connected Relay on the first authenticated direct probe even when Relay is as fast', async () => {
+    vi.useFakeTimers()
+    const h = createHarness({
+      initialPath: 'relay',
+      initialState: 'connected',
+      directHere: false,
+      openDirect: () => new FakeSession('connected')
+    })
+    try {
+      await h.supervisor.start()
+      await vi.advanceTimersByTimeAsync(15_000)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(h.logical.getActivePath()).toBe('lan')
+      expect(h.logical.migrateTo).toHaveBeenCalledTimes(1)
+    } finally {
+      h.supervisor.stop()
+    }
+  })
+
+  it('keeps Relay when LAN is unreachable and waits out the failure cooldown before retrying', async () => {
+    vi.useFakeTimers()
+    let dials = 0
+    const openDirect = vi.fn(() => {
+      dials += 1
+      throw new Error('unreachable')
+    })
+    const h = createHarness({
+      initialPath: 'relay',
+      initialState: 'connected',
+      directHere: false,
+      openDirect
+    })
+    try {
+      await h.supervisor.start()
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(dials).toBe(1)
+      expect(h.logical.getActivePath()).toBe('relay')
+      expect(h.logical.getState()).toBe('connected')
+
+      await vi.advanceTimersByTimeAsync(59_999)
+      expect(dials).toBe(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(dials).toBe(2)
+      expect(h.logical.getActivePath()).toBe('relay')
+    } finally {
+      h.supervisor.stop()
+    }
+  })
+
+  it('re-evaluates and upgrades to LAN when the phone joins Wi-Fi while Relay is live', async () => {
+    vi.useFakeTimers()
+    const h = createHarness({
+      initialPath: 'relay',
+      initialState: 'connected',
+      localNetwork: null,
+      directHere: false,
+      openDirect: () => new FakeSession('connected')
+    })
+    try {
+      await h.supervisor.start()
+      await vi.advanceTimersByTimeAsync(0)
+
+      h.setNetwork('WIFI:192.168.5', true)
+      h.supervisor.nudge('network-change')
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(h.logical.getActivePath()).toBe('lan')
+      expect(h.logical.getState()).toBe('connected')
+    } finally {
+      h.supervisor.stop()
+    }
+  })
+
+  it('upgrades to LAN on app resume even after a recent failed probe cooldown', async () => {
+    vi.useFakeTimers()
+    let dials = 0
+    const openDirect = vi.fn(() => {
+      dials += 1
+      if (dials === 1) {
+        throw new Error('unreachable')
+      }
+      return new FakeSession('connected')
+    })
+    const h = createHarness({
+      initialPath: 'relay',
+      initialState: 'connected',
+      directHere: false,
+      openDirect
+    })
+    try {
+      await h.supervisor.start()
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(dials).toBe(1)
+      expect(h.logical.getActivePath()).toBe('relay')
+
+      h.supervisor.setForeground(false)
+      await vi.advanceTimersByTimeAsync(5_000)
+      h.supervisor.setForeground(true)
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(dials).toBe(2)
+      expect(h.logical.getActivePath()).toBe('lan')
+    } finally {
+      h.supervisor.stop()
+    }
+  })
+
+  it('upgrades an active Tailscale session to LAN when a LAN candidate is available', async () => {
+    vi.useFakeTimers()
+    const h = createHarness({
+      initialPath: 'tailscale',
+      initialState: 'connected',
+      hasLanDirectCandidate: () => true,
+      openDirect: () => new FakeSession('connected')
+    })
+    try {
+      await h.supervisor.start()
+      await vi.advanceTimersByTimeAsync(15_000)
+      await vi.advanceTimersByTimeAsync(0)
+
       expect(h.logical.getActivePath()).toBe('lan')
     } finally {
       h.supervisor.stop()

@@ -78,7 +78,11 @@ export class MobileRelayBackgroundGraceTimer {
 }
 
 type Clearable = { clear(): void }
-type DirectProbe = Clearable & { schedule(delayMs?: number): void; pause(): void }
+type DirectProbe = Clearable & {
+  schedule(delayMs?: number): void
+  pause(): void
+  resume(): void
+}
 type DirectGrace = Clearable & { arm(): void; stop(): void }
 
 export class MobileRelayBackgroundGrace {
@@ -119,14 +123,19 @@ export class MobileRelayBackgroundGrace {
       if (isBackgroundReturn) {
         this.resumedFromBackground = true
       }
+      const returning = !wasForeground || isBackgroundReturn
+      if (returning) {
+        this.directProbe.resume()
+      } else {
+        this.directProbe.schedule(0)
+      }
+      this.directGrace.arm()
       this.relayReconnect.handleForeground(this.logical, wasForeground, isBackgroundReturn)
       if (isBackgroundReturn || (graceExpired && !wasForeground && !fromBackground)) {
         // After an OS freeze past the background grace deadline, race the replacement dial immediately alongside the probe.
         this.armForegroundHedge(false, graceExpired ? 0 : RELAY_FOREGROUND_HEDGE_MS)
       }
-      this.directProbe.schedule(0)
-      this.directGrace.arm()
-      if (!wasForeground || isBackgroundReturn) {
+      if (returning) {
         this.onForegroundReturn()
       }
     } else {

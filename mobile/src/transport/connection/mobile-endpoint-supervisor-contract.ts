@@ -17,6 +17,8 @@ export type MobileEndpointSupervisorDependencies = {
   directFallbackGraceMs?: number
   /** The stored direct endpoint can never answer (link-local), so never probe a return to it. */
   directUnavailable?: boolean
+  /** A LAN candidate is still known, so an active Tailscale session can upgrade to LAN. */
+  hasLanDirectCandidate?: () => boolean
   openRelay: (
     relay: MobileRelayEndpoint,
     credential: { token: string; version: number },

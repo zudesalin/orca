@@ -30,7 +30,8 @@ export function connectTimeoutMsForEndpoint(endpoint: string): number {
 }
 
 /**
- * Ordered dial list: a remembered endpoint first, then LAN, Tailscale and any other route.
+ * Ordered dial list: LAN, then Tailscale, then any other route. A remembered endpoint leads its
+ * own tier so a remembered Tailscale address never delays a reachable LAN.
  * Desktop order is kept within a tier.
  */
 export function orderDirectEndpoints(
@@ -41,10 +42,14 @@ export function orderDirectEndpoints(
   const ordered = (['lan', 'tailscale', 'other'] as const).flatMap((tier) =>
     unique.filter((endpoint) => directEndpointTier(endpoint) === tier)
   )
-  const preferredIndex = preferred ? ordered.indexOf(preferred) : -1
-  if (preferredIndex > 0) {
-    ordered.splice(preferredIndex, 1)
-    ordered.unshift(preferred!)
+  if (preferred && ordered.includes(preferred)) {
+    const index = ordered.indexOf(preferred)
+    const tier = directEndpointTier(preferred)
+    const tierStart = ordered.findIndex((endpoint) => directEndpointTier(endpoint) === tier)
+    if (index > tierStart) {
+      ordered.splice(index, 1)
+      ordered.splice(tierStart, 0, preferred)
+    }
   }
   return ordered
 }

@@ -1,6 +1,5 @@
 import { MobileEndpointNudgeRouter } from './mobile-endpoint-nudge-router'
 import { DirectReturnProbe } from '../relay/mobile-direct-return-probe'
-import { sampleRoundTripMs } from '../relay/mobile-direct-path-latency'
 import type { MobileEndpointSupervisorDependencies } from './mobile-endpoint-supervisor-contract'
 import type { MobileEndpointHysteresis } from './mobile-endpoint-hysteresis'
 import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
@@ -29,17 +28,18 @@ export function createSupervisorDirectReturnProbe(args: {
   onDirectMigrated: () => Promise<void>
   logRelay: RelayRecoveryLog
 }): DirectReturnProbe {
+  const canUpgradePath = (): boolean => {
+    const path = args.logical.getActivePath()
+    return (
+      path === 'relay' ||
+      (path === 'tailscale' && args.dependencies.hasLanDirectCandidate?.() === true)
+    )
+  }
   return new DirectReturnProbe(args.dependencies, {
     hysteresis: args.hysteresis,
-    canSchedule: () =>
-      !args.dependencies.directUnavailable &&
-      args.isActive() &&
-      args.logical.getActivePath() === 'relay',
-    canAttempt: () =>
-      args.isActive() && !args.isOperationInFlight() && args.logical.getActivePath() === 'relay',
-    adoptsAtOnce: () => args.logical.getState() !== 'connected',
-    sampleRelayRoundTripMs: (signal) =>
-      sampleRoundTripMs(args.logical, args.dependencies.now, signal),
+    canSchedule: () => !args.dependencies.directUnavailable && args.isActive() && canUpgradePath(),
+    canAttempt: () => args.isActive() && !args.isOperationInFlight() && canUpgradePath(),
+    isCurrentPath: (path) => args.logical.getActivePath() === path,
     onProbeResult: (reachable) => args.directGrace().recordDirectProbe(reachable),
     beginOperation: args.onBeginOperation,
     migrate: (client, path, abort) => args.logical.migrateTo(client, path, undefined, abort),
@@ -69,7 +69,8 @@ export function createSupervisorNudgeRouter(args: {
     isForeground: args.isForeground,
     setForeground: args.setForeground,
     hedgeNetworkChange: args.hedgeNetworkChange,
-    scheduleDirectProbe: () => args.directProbe().schedule(0),
+    scheduleDirectProbe: () => args.directProbe().recheck(),
+    resumeDirectProbe: () => args.directProbe().resume(),
     readLocalNetwork: args.dependencies.readLocalNetwork,
     onNetworkChange: () => void args.directGrace().refreshLastGoodPath(),
     onNetworkMoved: args.dependencies.onNetworkMoved,
