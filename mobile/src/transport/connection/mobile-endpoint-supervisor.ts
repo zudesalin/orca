@@ -173,6 +173,7 @@ export class MobileEndpointSupervisor {
   private isActive = (): boolean => !this.stopped && this.backgroundGrace.isForeground()
   nudge = (reason: ForegroundNudgeReason): void => this.nudgeRouter.nudge(reason)
   setHeld = (held: boolean): void => this.relayReconnect.setHeld(held)
+  onDirectCandidate = (): void => this.directProbe.recheck(true)
 
   private clearQueuedWork(): void {
     this.dialAbort.abortAll()

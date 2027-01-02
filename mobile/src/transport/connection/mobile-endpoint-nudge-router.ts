@@ -22,6 +22,7 @@ export class MobileEndpointNudgeRouter {
       setForeground: (foreground: boolean, fromBackground?: boolean) => void
       hedgeNetworkChange: () => void
       scheduleDirectProbe: () => void
+      resumeDirectProbe: () => void
       readLocalNetwork: () => Promise<string | null>
       onNetworkChange: () => void
       onNetworkMoved?: () => void
@@ -55,6 +56,8 @@ export class MobileEndpointNudgeRouter {
     args.controller.handleActiveNudge(args.logical, reason)
     if (reason === 'network-change') {
       args.hedgeNetworkChange()
+    } else if (reason === 'app-resume') {
+      args.resumeDirectProbe()
     } else {
       args.scheduleDirectProbe()
     }
@@ -97,9 +100,12 @@ export class MobileEndpointNudgeRouter {
       // Non-LAN networks (cellular, Android VPN without IPv4) all map to null, so still re-check path memory.
       if (network === null) {
         this.args.onNetworkChange()
+        this.args.scheduleDirectProbe()
       } else if (this.arrivalPending && this.args.isForeground()) {
         this.arrivalPending = false
         this.args.onLocalNetworkArrival()
+      } else {
+        this.args.scheduleDirectProbe()
       }
       return
     }

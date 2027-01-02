@@ -9,6 +9,7 @@ import { hostDirectEndpointCandidates } from '../connection/host-direct-endpoint
 import type { HostProfile } from '../../host-catalog/host-profile'
 
 const lan = 'ws://192.168.1.5:6768'
+const otherLan = 'ws://192.168.1.6:6768'
 const tailscale = 'ws://100.101.1.2:6768'
 const tunnel = 'ws://203.0.113.5:6768'
 
@@ -23,12 +24,18 @@ describe('direct endpoint ordering and timeouts', () => {
     expect(directEndpointsConnectBudgetMs([lan, tailscale, tunnel])).toBe(20_000)
   })
 
-  it('orders LAN before Tailscale before other tunnels, with a remembered endpoint first', () => {
+  it('orders LAN before Tailscale before other tunnels, preferring a remembered endpoint within its tier', () => {
     expect(orderDirectEndpoints([tunnel, tailscale, lan])).toEqual([lan, tailscale, tunnel])
+    // A remembered Tailscale address must not delay LAN on a network that can reach it.
     expect(orderDirectEndpoints([tunnel, tailscale, lan], tailscale)).toEqual([
-      tailscale,
       lan,
+      tailscale,
       tunnel
+    ])
+    expect(orderDirectEndpoints([lan, otherLan, tailscale], otherLan)).toEqual([
+      otherLan,
+      lan,
+      tailscale
     ])
     expect(orderDirectEndpoints([lan, lan, tailscale], lan)).toEqual([lan, tailscale])
   })
@@ -44,7 +51,8 @@ describe('direct endpoint ordering and timeouts', () => {
       lastConnected: 0
     }
     expect(hostDirectEndpointCandidates(host)).toEqual([lan, tailscale, tunnel])
-    expect(hostDirectEndpointCandidates(host, tailscale)).toEqual([tailscale, lan, tunnel])
+    expect(hostDirectEndpointCandidates(host, tailscale)).toEqual([lan, tailscale, tunnel])
+    expect(hostDirectEndpointCandidates(host, lan)).toEqual([lan, tailscale, tunnel])
 
     const relay = {
       v: 1 as const,
